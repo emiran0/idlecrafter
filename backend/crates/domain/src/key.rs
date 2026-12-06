@@ -49,6 +49,13 @@ fn is_valid(key: &str) -> bool {
         })
 }
 
+/// A placeholder (`unset`) so rule structs can derive `Default`; real rules always set it.
+impl Default for ContentKey {
+    fn default() -> Self {
+        Self("unset".to_owned())
+    }
+}
+
 impl TryFrom<String> for ContentKey {
     type Error = ContentKeyError;
     fn try_from(value: String) -> Result<Self, Self::Error> {

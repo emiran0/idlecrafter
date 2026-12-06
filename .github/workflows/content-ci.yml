@@ -29,6 +29,34 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
       - run: cargo run --locked -p content -- check --strict
-      # Phase 2: balance diff posted as a PR comment.
-      #   Run `content simulate` on the base and head commits, diff the reports, and post the
-      #   diff with a job that has `pull-requests: write` (and only that job).
+
+  # CONTENT §5: before/after balance report. Shown in the job summary, so this job needs no
+  # write permission while it builds and runs the PR's code.
+  balance:
+    name: balance diff
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+      - name: simulate (head)
+        run: cargo run --locked --release -p content -- simulate --days 7 > "$RUNNER_TEMP/head.txt"
+      - name: simulate (base)
+        run: |
+          git worktree add "$RUNNER_TEMP/base" "$BASE_SHA"
+          cd "$RUNNER_TEMP/base"
+          cargo run --locked --release -p content -- simulate --days 7 > "$RUNNER_TEMP/base.txt" \
+            || echo "(the base commit has no simulator)" > "$RUNNER_TEMP/base.txt"
+      - name: diff
+        run: |
+          {
+            echo "## Balance diff (content simulate, 7 days, seed 1)"
+            echo '```diff'
+            diff -u "$RUNNER_TEMP/base.txt" "$RUNNER_TEMP/head.txt" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

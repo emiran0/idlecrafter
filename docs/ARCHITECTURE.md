@@ -85,27 +85,29 @@ admin-cli ─▶ db, content, domain
 auth middleware → rate limit → idempotency check
 → BEGIN
 → SELECT player FOR UPDATE
-→ domain::settle(state, content, now)          # catch up producers, jobs, energy
-→ domain::<action>(state, content, input, rng) # returns new state + events
-→ subscribers(events)                          # quests, achievements, stats, rank
+→ domain::apply(state, rules, now, action)    # settle → subscribers → action → subscribers
+     settle:      catch up producers, jobs, energy, buffs
+     action:      checked first, run on a copy; a refusal leaves only the settle
+     subscribers: quests, achievements, stats, rank
 → persist diff + audit_log + outbox(events)
 → COMMIT
 → NOTIFY player.events
 → respond with fresh snapshot (or delta)
 ```
 
-Reads (`GET /me/state`) run the same settle and persist the result, so progress is always written down.
+Reads (`GET /me/state`) call `domain::catch_up` (settle + subscribers) and persist the result, so progress is always written down. `rules` is the engine's `domain::Rules`, built once from content by `Content::rules()` (D25).
 
 ## 6. Events
 
 - Defined as one enum in `domain::events` (e.g. `ItemProduced`, `ItemCrafted`, `ItemConsumed`, `EnergyChanged`, `EquipmentUpgraded`, `BattleWon`, `BattleLost`, `MonsterDefeated`, `LevelUp`, `TradeCompleted`, `QuestProgressed`, `QuestCompleted`, `AchievementUnlocked`, `FriendRequestReceived`).
-- Subscribers are pure functions `fn(&State, &Event, &Content) -> Vec<Change>`. They run inside the same transaction.
+- Subscribers are pure functions `fn(&PlayerState, &Event, &Rules) -> Vec<Change>`. One applier turns changes into state and follow-up events (`StatChanged` → `AchievementUnlocked` → `XpGained` → `LevelUp` → `RankChanged`) in a bounded worklist (D28). They run inside the same transaction.
+- Every change to gold or items is an event that carries the amount (`ItemProduced`, `ItemsConsumed`, `GoldSpent`, …), so `Ledger::of(events)` must equal the state diff (conservation, GAME_DESIGN §14).
 - Events that need to leave the process (WS push, v2 push notifications) go through an `outbox` table plus `NOTIFY`, so they're delivered at least once.
 
 ## 7. Time, randomness, determinism
 
 - `now` comes from the request (`Clock` trait). Tests use a fake clock.
-- Randomness is counter-based: tick *i* of a producer uses `ChaCha8Rng` seeded from `(slot_seed, i)`, and each battle has its own stored seed. Replaying a seed reproduces the result, and settling in steps equals settling once.
+- Randomness is counter-based: tick *i* of a producer uses `ChaCha8Rng` seeded from `(slot_seed, i)`, and each battle has its own stored seed. `slot_seed`s and instance ids derive from the player's `seed` and an id counter in the state (D29). Replaying a seed reproduces the result, and settling in steps equals settling once.
 - If tick counts ever get too large, switch to binomial sampling per aligned window of ticks. Record that as a decision first, because it changes the determinism guarantees.
 - Offline progress is capped (`config.offline_cap_hours`).
 

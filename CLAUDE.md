@@ -41,8 +41,9 @@ colima start                               # macOS: start the Docker runtime fir
 docker compose up -d                       # local Postgres (healthcheck: docker compose ps)
 cargo run -p content -- check              # validate game content (--strict = CI: missing icons fail)
 cargo run -p gen-icons                     # placeholder icons for new content keys
-cargo run -p content -- simulate           # balance report
+cargo run --release -p content -- simulate # balance report (--days N --seed S)
 cargo nextest run --workspace              # backend tests
+cargo llvm-cov nextest -p domain --fail-under-lines 90   # domain coverage gate
 cargo run -p api                           # run API on :8080
 cargo run -p api -- openapi > openapi/openapi.json
 ```

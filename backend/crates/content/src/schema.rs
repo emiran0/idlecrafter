@@ -13,40 +13,8 @@ pub type LevelReq = BTreeMap<ContentKey, u32>;
 /// `stat name → value`, e.g. `{ attack = 8, speed = 1 }`.
 pub type Stats = BTreeMap<String, f64>;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Op {
-    Add,
-    Mul,
-}
-
-/// Stats that modifiers and potion effects can change. These are mechanics, so they live in
-/// code; player and monster stats are content (`config.stats`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ModifierStat {
-    ProductionChance,
-    TickSpeed,
-    CraftSpeed,
-    XpGain,
-    LootMult,
-    EnergyCost,
-}
-
-impl ModifierStat {
-    pub const ALL: [(&'static str, ModifierStat); 6] = [
-        ("production_chance", Self::ProductionChance),
-        ("tick_speed", Self::TickSpeed),
-        ("craft_speed", Self::CraftSpeed),
-        ("xp_gain", Self::XpGain),
-        ("loot_mult", Self::LootMult),
-        ("energy_cost", Self::EnergyCost),
-    ];
-
-    pub fn parse(s: &str) -> Option<Self> {
-        Self::ALL.iter().find(|(n, _)| *n == s).map(|(_, v)| *v)
-    }
-}
+/// `Op` and `ModifierStat` are engine mechanics, defined once in `domain` (D25).
+pub use domain::rules::{ModifierStat, Op};
 
 // ---------------------------------------------------------------------------------------------
 // config.toml
@@ -87,6 +55,10 @@ pub struct MarketConfig {
 pub struct CombatConfig {
     pub max_turns: u32,
     pub defence_factor: f64,
+    /// `[lo, hi]`: attack is multiplied by a uniform roll in this range.
+    pub damage_roll: [f64; 2],
+    /// Category that gets fight XP; its level is the combat level (D26).
+    pub category: ContentKey,
     pub player: PlayerCombat,
 }
 

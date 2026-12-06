@@ -26,10 +26,10 @@ Docs: CONTENT, GAME_DESIGN, DESIGN_UI §3
 
 ## Phase 2: Domain engine + simulator
 Docs: ARCHITECTURE §5–8, GAME_DESIGN
-- [ ] Newtypes, `PlayerState`, `settle` (producers, converters, energy, effects expiry), modifiers
-- [ ] Actions: craft, queue/cancel, enable/disable, equip/upgrade, use consumable, sell, fight (battle sim), quest accept/turn-in
-- [ ] Events and subscribers: quests, achievements, stats, rank
-- [ ] `content simulate` with a greedy bot and a report
+- [x] Newtypes, `PlayerState`, `settle` (producers, converters, energy, effects expiry), modifiers
+- [x] Actions: craft, queue/cancel, enable/disable, equip/upgrade, use consumable, sell, fight (battle sim), quest accept/turn-in
+- [x] Events and subscribers: quests, achievements, stats, rank
+- [x] `content simulate` with a greedy bot and a report
 - **Done when:** the property tests in GAME_DESIGN §14 pass, battle log snapshots are stable, and `domain` has at least 90 % line coverage.
 
 ## Phase 3: Database + auth

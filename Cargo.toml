@@ -22,6 +22,12 @@ sha2 = "0.11.3"
 csv = "1.4.0"
 png = "0.18.1"
 
+# Phase 2 (approved): deterministic game RNG, property and snapshot tests
+rand_core = "0.10.1"
+rand_chacha = "0.10.0"
+proptest = "1.12.0"
+insta = "1.49.0"
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 

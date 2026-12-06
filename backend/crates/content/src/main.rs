@@ -1,32 +1,61 @@
 //! `cargo run -p content -- check [--dir <path>] [--strict]`
+//! `cargo run -p content -- simulate [--dir <path>] [--days N] [--seed S] [--step-secs N]`
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use content::sim;
+
 const USAGE: &str = "usage: content check [--dir <path>] [--strict]
+       content simulate [--dir <path>] [--days N] [--seed S] [--step-secs N]
 
-  --dir <path>   content directory (default: $CONTENT_DIR, else ./content)
-  --strict       treat missing icons as errors (CI)";
+  --dir <path>     content directory (default: $CONTENT_DIR, else ./content)
+  --strict         treat missing icons as errors (CI)
+  --days N         simulated days (default 7)
+  --seed S         player and fight seed (default 1)
+  --step-secs N    how often the bot plays, in seconds (default 60)";
 
+#[derive(Debug, PartialEq)]
+enum Command {
+    Check,
+    Simulate,
+}
+
+#[derive(Debug)]
 struct Args {
+    command: Command,
     dir: Option<PathBuf>,
     strict: bool,
+    sim: sim::Options,
+}
+
+fn number<T: std::str::FromStr>(flag: &str, v: Option<String>) -> Result<T, String> {
+    v.ok_or_else(|| format!("{flag} needs a value"))?
+        .parse()
+        .map_err(|_| format!("{flag} needs a number"))
 }
 
 fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
-    match args.next().as_deref() {
-        Some("check") => {}
+    let command = match args.next().as_deref() {
+        Some("check") => Command::Check,
+        Some("simulate") => Command::Simulate,
         Some(other) => return Err(format!("unknown subcommand `{other}`")),
         None => return Err("missing subcommand".into()),
-    }
+    };
     let mut out = Args {
+        command,
         dir: None,
         strict: false,
+        sim: sim::Options::default(),
     };
     while let Some(arg) = args.next() {
+        let simulate = out.command == Command::Simulate;
         match arg.as_str() {
-            "--strict" => out.strict = true,
+            "--strict" if !simulate => out.strict = true,
             "--dir" => out.dir = Some(args.next().ok_or("--dir needs a path")?.into()),
+            "--days" if simulate => out.sim.days = number("--days", args.next())?,
+            "--seed" if simulate => out.sim.seed = number("--seed", args.next())?,
+            "--step-secs" if simulate => out.sim.step_secs = number("--step-secs", args.next())?,
             _ => return Err(format!("unknown argument `{arg}`")),
         }
     }
@@ -42,7 +71,28 @@ fn main() -> ExitCode {
         }
     };
     let dir = content::resolve_dir(args.dir);
-    let report = match content::check_dir(&dir, args.strict) {
+    match args.command {
+        Command::Check => check(&dir, args.strict),
+        Command::Simulate => simulate(&dir, args.sim),
+    }
+}
+
+fn simulate(dir: &std::path::Path, opts: sim::Options) -> ExitCode {
+    let rules = content::load_dir(dir).and_then(|(c, _)| c.rules());
+    match rules.and_then(|r| sim::simulate(&r, opts)) {
+        Ok(report) => {
+            print!("{report}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn check(dir: &std::path::Path, strict: bool) -> ExitCode {
+    let report = match content::check_dir(dir, strict) {
         Ok(r) => r,
         Err(e) => {
             eprintln!("error: can't read {}: {e}", dir.display());
@@ -91,7 +141,24 @@ mod tests {
     fn parses_check_flags() {
         let a = args(&["check", "--strict", "--dir", "x"]).unwrap();
         assert!(a.strict);
+        assert_eq!(a.command, Command::Check);
         assert_eq!(a.dir, Some(PathBuf::from("x")));
+    }
+
+    #[test]
+    fn parses_simulate_flags() {
+        let a = args(&[
+            "simulate",
+            "--days",
+            "3",
+            "--seed",
+            "9",
+            "--step-secs",
+            "30",
+        ])
+        .unwrap();
+        assert_eq!(a.command, Command::Simulate);
+        assert_eq!((a.sim.days, a.sim.seed, a.sim.step_secs), (3, 9, 30));
     }
 
     #[test]
@@ -100,5 +167,9 @@ mod tests {
         assert!(args(&["nope"]).is_err());
         assert!(args(&["check", "--dir"]).is_err());
         assert!(args(&["check", "--bogus"]).is_err());
+        assert!(args(&["check", "--days", "3"]).is_err());
+        assert!(args(&["simulate", "--strict"]).is_err());
+        assert!(args(&["simulate", "--days", "x"]).is_err());
+        assert!(args(&["simulate", "--seed"]).is_err());
     }
 }

@@ -55,8 +55,8 @@ deploy/
 
 | Workflow | Trigger | Steps |
 |---|---|---|
-| `backend-ci` | PR + main | fmt, clippy, nextest (with a Postgres service), sqlx offline check, `content check`, openapi diff, cargo-deny, cargo-audit |
-| `content-ci` | PR touching `content/` | `content check`, `content simulate` with the before/after diff posted as a PR comment |
+| `backend-ci` | PR + main | fmt, clippy, nextest (with a Postgres service), sqlx offline check, `content check`, openapi diff, `domain` line coverage ≥ 90 % (cargo-llvm-cov), cargo-deny, cargo-audit |
+| `content-ci` | PR touching `content/`, the content or domain crate | `content check`, `content simulate` on the base and head commits with the before/after diff in the job summary (no write permission) |
 | `ios-ci` | PR touching `ios/` or `openapi/` | regenerate the client, `xcodebuild test` on the iOS 26 simulator (macOS runner) |
 | `security` | PR + weekly | gitleaks, Trivy image scan |
 | `release` | tag `v*` | build and push the image to GHCR, deploy to staging (Portainer webhook over Tailscale via `tailscale/github-action`), smoke `/readyz`. Prod deploy needs **manual approval** (GitHub environment): SSH over Tailscale, `docker compose pull && up -d`, migrations run at API startup, smoke test, automatic rollback to the previous tag on failure |

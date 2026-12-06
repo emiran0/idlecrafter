@@ -1,5 +1,5 @@
 # Pinned so local builds and CI use the same compiler. Bump deliberately in its own PR.
 [toolchain]
 channel = "1.100.1"
-components = ["rustfmt", "clippy"]
+components = ["rustfmt", "clippy", "llvm-tools-preview"]   # llvm-tools: cargo-llvm-cov
 profile = "minimal"

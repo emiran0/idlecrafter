@@ -377,8 +377,19 @@ impl V<'_> {
                 "listing_hours and offline_cap_hours must be > 0",
             );
         }
+        let combat = cfg.combat.category.clone();
+        self.category_ref(f, k, "combat.category", &combat);
         if cfg.combat.max_turns == 0 {
             self.err("bad-value", f, k, "combat.max_turns must be > 0");
+        }
+        let [lo, hi] = cfg.combat.damage_roll;
+        if !(lo.is_finite() && hi.is_finite() && lo > 0.0 && lo <= hi) {
+            self.err(
+                "bad-value",
+                f,
+                k,
+                "combat.damage_roll must be [lo, hi] with 0 < lo ≤ hi",
+            );
         }
         if !(cfg.combat.defence_factor.is_finite() && cfg.combat.defence_factor >= 0.0) {
             self.err("bad-value", f, k, "combat.defence_factor must be ≥ 0");
@@ -1557,7 +1568,7 @@ fn check_png(bytes: &[u8]) -> Result<(), String> {
 }
 
 /// `(date, time)` of a full UTC timestamp, for ordering.
-fn utc(dt: &toml::value::Datetime) -> Option<(u16, u8, u8, u8, u8, u8, u32)> {
+pub(crate) fn utc(dt: &toml::value::Datetime) -> Option<(u16, u8, u8, u8, u8, u8, u32)> {
     let (date, time) = (dt.date?, dt.time?);
     if dt.offset != Some(toml::value::Offset::Z) {
         return None;

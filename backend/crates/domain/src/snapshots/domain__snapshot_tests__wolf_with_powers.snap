@@ -1,0 +1,26 @@
+---
+source: backend/crates/domain/src/snapshot_tests.rs
+expression: "battle(\"wolf\", 1.0, 3, 0)"
+---
+LOST in 6 turns (player 0 hp, monster 43 hp)
+t1  Monster > Monster Shield      5  (60 hp)
+t1  Monster > Player  Crit       16  (39 hp)
+t1  Player  > Monster Absorbed    5  (58 hp)
+t1  Player  > Monster Crit        2  (58 hp)
+t2  Monster > Monster Buff        1  (58 hp)
+t2  Monster > Player  Attack      9  (30 hp)
+t2  Player  > Monster Attack      5  (53 hp)
+t3  Monster > Player  Dot         2  (30 hp)
+t3  Monster > Player  Attack      7  (23 hp)
+t3  Player  > Player  Dot         2  (21 hp)
+t3  Player  > Monster Attack      5  (48 hp)
+t4  Monster > Player  Stun        1  (21 hp)
+t4  Monster > Monster Buff        1  (48 hp)
+t4  Monster > Player  Attack      8  (13 hp)
+t4  Player  > Player  Dot         2  (11 hp)
+t4  Player  > Player  Stunned     0  (11 hp)
+t5  Monster > Player  Attack      8  (3 hp)
+t5  Player  > Monster Attack      5  (43 hp)
+t6  Monster > Player  Dot         2  (3 hp)
+t6  Monster > Monster Buff        1  (43 hp)
+t6  Monster > Player  Attack      9  (0 hp)

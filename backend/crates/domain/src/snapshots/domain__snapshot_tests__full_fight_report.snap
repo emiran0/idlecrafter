@@ -1,0 +1,13 @@
+---
+source: backend/crates/domain/src/snapshot_tests.rs
+expression: "format!(\"monster {} gold {} items {:?} xp {} energy {}\\n{}\", b.monster,\nb.gold, b.items, b.xp, b.energy_spent, b.log.render())"
+---
+monster rat gold 1 items {} xp 30 energy 5
+WON in 4 turns (player 46 hp, monster 0 hp)
+t1  Player  > Monster Attack      7  (13 hp)
+t1  Monster > Player  Attack      3  (52 hp)
+t2  Player  > Monster Attack      6  (7 hp)
+t2  Monster > Player  Attack      3  (49 hp)
+t3  Player  > Monster Attack      6  (1 hp)
+t3  Monster > Player  Attack      3  (46 hp)
+t4  Player  > Monster Attack      6  (0 hp)

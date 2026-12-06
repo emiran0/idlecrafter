@@ -1,0 +1,10 @@
+---
+source: backend/crates/domain/src/snapshot_tests.rs
+expression: "battle(\"rat\", 1.0, 1, 0)"
+---
+WON in 3 turns (player 50 hp, monster 0 hp)
+t1  Player  > Monster Crit        9  (11 hp)
+t1  Monster > Player  Attack      3  (52 hp)
+t2  Player  > Monster Attack      6  (5 hp)
+t2  Monster > Player  Attack      2  (50 hp)
+t3  Player  > Monster Attack      7  (0 hp)

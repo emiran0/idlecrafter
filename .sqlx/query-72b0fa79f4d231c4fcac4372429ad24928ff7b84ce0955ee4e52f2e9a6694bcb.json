@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE email_codes SET consumed_at = $3\n         WHERE user_id = $1 AND purpose = $2 AND consumed_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "72b0fa79f4d231c4fcac4372429ad24928ff7b84ce0955ee4e52f2e9a6694bcb"
+}

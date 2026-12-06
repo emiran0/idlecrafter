@@ -5,6 +5,7 @@
 
 mod diag;
 mod load;
+mod raw;
 mod rules;
 pub mod schema;
 pub mod sim;
@@ -16,6 +17,7 @@ use std::path::{Path, PathBuf};
 
 pub use diag::{Diagnostic, ERROR_CODES, Severity, WARNING_CODES};
 pub use load::{CONFIG_FILE, Content, Entry, IconOwner, IconRef, Map};
+pub use raw::{RawEntry, raw_entries};
 pub use source::{ICON_DIR, Sources};
 pub use version::{content_version, icon_manifest};
 

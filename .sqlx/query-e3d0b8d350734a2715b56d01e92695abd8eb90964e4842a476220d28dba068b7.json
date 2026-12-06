@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE users SET username = $2::text::citext, email = NULL, password_hash = NULL,\n                email_verified_at = NULL, deleted_at = $3\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e3d0b8d350734a2715b56d01e92695abd8eb90964e4842a476220d28dba068b7"
+}

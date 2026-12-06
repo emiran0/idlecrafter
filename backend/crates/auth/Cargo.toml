@@ -6,7 +6,13 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+# No database, no clock: callers pass `now` and persist through `db` (ARCHITECTURE §3).
 [dependencies]
+argon2.workspace = true
+base64.workspace = true
+getrandom.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
 
 [lints]
 workspace = true

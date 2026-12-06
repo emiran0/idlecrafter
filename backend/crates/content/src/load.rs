@@ -120,7 +120,7 @@ const DIRS: &[(&str, &[&str])] = &[
     ("modifiers", &["modifier"]),
 ];
 
-enum FileKind {
+pub(crate) enum FileKind {
     Config,
     Toml(&'static [&'static str]),
     Icon(String),
@@ -139,7 +139,7 @@ pub(crate) fn is_content_file(path: &str) -> bool {
 
 // Extensions are matched exactly: content files must be lowercase `.toml` / `.png` / `.md`.
 #[allow(clippy::case_sensitive_file_extension_comparisons)]
-fn classify(path: &str) -> FileKind {
+pub(crate) fn classify(path: &str) -> FileKind {
     if path == CONFIG_FILE {
         return FileKind::Config;
     }

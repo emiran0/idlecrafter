@@ -7,16 +7,16 @@
 | Runtime / HTTP / WS | tokio, axum, tower-http (trace, timeout, body limit, compression, request-id) |
 | Database | PostgreSQL 17, sqlx (offline mode with `.sqlx/` checked in, migrations in `backend/crates/db/migrations`) |
 | Serialization | serde, serde_json, toml |
-| Validation | domain newtypes + `validator` derive on DTOs |
+| Validation | domain and `auth` newtypes (D33) |
 | Passwords | argon2 (Argon2id, m=19 MiB, t=2, p=1 or stronger) |
 | Randomness | rand_chacha (game), `getrandom`/`OsRng` (tokens, codes) |
-| Rate limiting | tower_governor |
+| Rate limiting | in-house `auth::throttle` (D32) |
 | Email | lettre (SMTP) behind a `Mailer` trait; `MAILER=log` in dev |
 | OpenAPI | utoipa (+ utoipa-axum) |
 | Errors | thiserror (libs), one `ApiError` → RFC 9457 `application/problem+json` |
 | Logging / metrics | tracing, tracing-subscriber (JSON), metrics + Prometheus exporter |
 | Config | env vars into one typed `Config` struct; secrets as `secrecy::SecretString` |
-| Tests | cargo-nextest, proptest, `#[sqlx::test]`, insta, reqwest for API tests |
+| Tests | cargo-nextest, proptest, `#[sqlx::test]`, insta; API tests drive the router with `tower::ServiceExt::oneshot` |
 | Lints | `#![forbid(unsafe_code)]`, clippy `pedantic` (sensible allows), `-D warnings` |
 
 Pin versions with `Cargo.lock`. Toolchain pinned in `rust-toolchain.toml`. Adding a dependency needs a reason in the PR and must pass `cargo deny check`.
@@ -82,17 +82,20 @@ Features don't import each other. Shared needs go into `domain`, `db` or `api::c
 
 ## 5. Database schema (core)
 
-All tables use `snake_case` and `timestamptz`. Primary keys are `uuid` (v7) for users and records, `bigint` identity for high-volume rows.
+Migrations live in `backend/crates/db/migrations/` and run at API startup; each phase adds the tables it uses (Phase 3: `users`, `sessions`, `email_codes`, `content_*`, `audit_log`). All tables use `snake_case` and `timestamptz`. Primary keys are `uuid` (v7) for users and records, `bigint` identity for high-volume rows.
 
 ```
-users(id, username citext UNIQUE, email citext UNIQUE, email_verified_at, password_hash,
-      created_at, deleted_at)
+users(id, username citext UNIQUE, email citext UNIQUE NULL, email_verified_at, password_hash NULL,
+      created_at, deleted_at)                             -- email + hash are NULL once deleted (D34)
 sessions(id, user_id FK, access_hash UNIQUE, access_expires_at, refresh_hash UNIQUE,
          refresh_expires_at, family_id, rotated_at, revoked_at, created_at, user_agent, ip_hash)
-email_codes(id, user_id FK, purpose, code_hash, expires_at, attempts, consumed_at)
+                                                          -- INDEX(user_id), INDEX(family_id)
+email_codes(id, user_id FK, purpose, code_hash, created_at, expires_at, attempts, consumed_at)
+                                                          -- INDEX(user_id, purpose, created_at DESC)
 
 content_versions(version PK, loaded_at)
-content_entries(key, kind, version, data jsonb, deprecated, PK(key, version))
+content_entries(key, kind, version FK, data jsonb, deprecated, PK(key, kind, version))
+                                                          -- producers keyed `<equipment>@<tier>`, config.toml as `config`
 
 players(user_id PK FK, gold bigint CHECK ≥ 0, energy int CHECK ≥ 0, energy_settled_at,
         settled_at, version int)                          -- version = optimistic check
@@ -122,7 +125,7 @@ chat_mutes(user_id, muted_user_id, created_at, PK(user_id, muted_user_id))
 chat_reports(id, message_id, reporter_id, reason, status, created_at, UNIQUE(message_id, reporter_id))
 user_sanctions(id, user_id, kind, reason, until, created_by, created_at)   -- global mute/ban
 
-audit_log(id, user_id, action, request_id, payload jsonb, created_at)
+audit_log(id, user_id, action, request_id, payload jsonb, created_at)   -- INDEX(user_id, created_at)
 idempotency_keys(user_id, key, request_hash, response jsonb, created_at, PK(user_id, key))
 outbox(id, topic, payload jsonb, created_at, delivered_at)
 ```
@@ -144,9 +147,12 @@ PUBLIC_BASE_URL, ASSET_BASE_URL               # domain pending (D20)
 TRUSTED_PROXIES=<caddy ip/cidr>               # only these may set X-Forwarded-For
 MAILER=log|smtp, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, MAIL_FROM   # pending (D20)
 CONTENT_DIR=/app/content
+IP_HASH_SECRET=<≥16 chars>                    # keys sessions.ip_hash (D34)
 RUST_LOG=info
 ```
-Startup fails fast if a required variable is missing or invalid. Secrets are never logged.
+Required: `DATABASE_URL`, `PUBLIC_BASE_URL`, `ASSET_BASE_URL`, `IP_HASH_SECRET`. Startup fails fast if a required variable is missing or invalid (`MAILER=smtp` too, until D20 is settled). Secrets are `SecretString` and never logged. In debug builds `cargo run -p api` also reads `.env`. Throttle values live in `api::core::config::Limits` (SECURITY §2).
+
+Commands: `cargo run -p api` (serve), `cargo run -p api -- openapi` (print the spec).
 
 ## 8. Testing
 

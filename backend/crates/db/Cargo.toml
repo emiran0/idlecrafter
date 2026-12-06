@@ -8,6 +8,10 @@ publish.workspace = true
 
 # May depend on `domain` for types only (ARCHITECTURE §3).
 [dependencies]
+serde_json.workspace = true
+sqlx.workspace = true
+time.workspace = true
+uuid.workspace = true
 
 [lints]
 workspace = true

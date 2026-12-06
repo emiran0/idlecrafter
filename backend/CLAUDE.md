@@ -16,7 +16,7 @@ Read first: `../docs/BACKEND.md`, `../docs/ARCHITECTURE.md`. If the change touch
 ```bash
 cargo nextest run --workspace
 cargo clippy --all-targets -- -D warnings
-cargo sqlx prepare --workspace          # after changing queries (offline metadata)
+cargo sqlx prepare --workspace          # after changing queries or migrations (offline metadata in .sqlx/; CI builds with SQLX_OFFLINE=true)
 cargo run -p api -- openapi > ../openapi/openapi.json
 cargo deny check
 cargo llvm-cov nextest -p domain --fail-under-lines 90   # coverage gate (CI)

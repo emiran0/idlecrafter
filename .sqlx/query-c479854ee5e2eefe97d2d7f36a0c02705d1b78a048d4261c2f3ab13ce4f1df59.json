@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO content_versions (version, loaded_at) VALUES ($1, $2)\n         ON CONFLICT (version) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c479854ee5e2eefe97d2d7f36a0c02705d1b78a048d4261c2f3ab13ce4f1df59"
+}

@@ -1,0 +1,11 @@
+//! Shared plumbing for every feature: config, clock, errors, extractors, mailer, rate
+//! limits and the application state.
+
+pub mod clock;
+pub mod config;
+pub mod error;
+pub mod extract;
+pub mod mailer;
+pub mod rate_limit;
+pub mod session;
+pub mod state;

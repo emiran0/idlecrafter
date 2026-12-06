@@ -29,7 +29,6 @@ pub struct Config {
     pub energy: EnergyConfig,
     pub market: MarketConfig,
     pub combat: CombatConfig,
-    pub quests: QuestsConfig,
     pub friends: FriendsConfig,
     pub starting_kit: StartingKit,
 }
@@ -73,12 +72,6 @@ pub struct PlayerCombat {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct QuestsConfig {
-    pub max_active: u32,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct FriendsConfig {
     pub max: u32,
     pub max_pending: u32,
@@ -93,7 +86,6 @@ pub struct StartingKit {
     pub items: QtyMap,
     #[serde(default)]
     pub equipment: Vec<ContentKey>,
-    pub first_quest: ContentKey,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -463,24 +455,59 @@ pub struct Drop {
 #[serde(deny_unknown_fields)]
 pub struct Quest {
     pub key: ContentKey,
-    pub chain: ContentKey,
+    /// A `[[quest_group]]` key: where the app shows it.
+    pub group: ContentKey,
     pub title: String,
     #[serde(default)]
     pub text: String,
+    /// When it opens. Absent = open from the start. No accept step (D31).
     #[serde(default)]
-    pub requires: Vec<ContentKey>,
-    pub objective: Objective,
+    pub unlock: QuestUnlock,
+    /// All must be met before the reward can be claimed.
+    pub objectives: Vec<Objective>,
+    #[serde(default)]
+    pub count: CountMode,
     #[serde(default)]
     pub rewards: Rewards,
-    pub next: Option<ContentKey>,
     #[serde(default)]
     pub deprecated: bool,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QuestUnlock {
+    /// All of these must be claimed.
+    #[serde(default)]
+    pub quests: Vec<ContentKey>,
+    /// At least one of these must be claimed.
+    #[serde(default)]
+    pub any_of: Vec<ContentKey>,
+    /// `category → level`.
+    #[serde(default)]
+    pub level: LevelReq,
+}
+
+/// `lifetime` (default): everything the player ever did counts. `since_unlock`: only what
+/// happens after the quest opens.
+pub use domain::rules::CountMode;
+
+/// A display section of the quest tree (a tab or a tree root in the app).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QuestGroup {
+    pub key: ContentKey,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    /// Sort order in the app (lower first).
+    #[serde(default)]
+    pub order: u32,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Objective {
-    /// Items are consumed on turn-in.
+    /// Items are taken when the reward is claimed.
     DeliverItems {
         items: QtyMap,
     },
@@ -611,6 +638,8 @@ pub(crate) struct FileDoc {
     #[serde(default)]
     pub quest: Vec<Quest>,
     #[serde(default)]
+    pub quest_group: Vec<QuestGroup>,
+    #[serde(default)]
     pub achievement: Vec<Achievement>,
     #[serde(default)]
     pub modifier: Vec<Modifier>,
@@ -636,6 +665,7 @@ impl FileDoc {
         add(!self.biome.is_empty(), "biome");
         add(!self.loot_table.is_empty(), "loot_table");
         add(!self.quest.is_empty(), "quest");
+        add(!self.quest_group.is_empty(), "quest_group");
         add(!self.achievement.is_empty(), "achievement");
         add(!self.modifier.is_empty(), "modifier");
         s

@@ -65,7 +65,7 @@ Features don't import each other. Shared needs go into `domain`, `db` or `api::c
 | Equipment | `POST /equipment/{id}/equip`, `/unequip`, `/upgrade` |
 | Inventory | `POST /inventory/sell` `{ item, qty }`, `POST /items/{key}/use` `{ qty }` |
 | Combat | `GET /combat/biomes`, `POST /combat/fights` `{ biome, difficulty }`, `GET /combat/fights/{id}` |
-| Quests | `GET /quests`, `POST /quests/{key}/accept`, `POST /quests/{key}/turn-in` |
+| Quests | `GET /quests` (open quests with per-goal progress, claimed list, groups), `POST /quests/{key}/claim` |
 | Achievements | `GET /achievements` |
 | Leaderboard | `GET /leaderboard`, `GET /leaderboard/me` |
 | Friends | `GET /friends`, `DELETE /friends/{user_id}`, `GET /friends/requests`, `POST /friends/requests` `{ username }`, `POST /friends/requests/{id}/accept`, `/decline`, `DELETE /friends/requests/{id}` |
@@ -107,7 +107,7 @@ category_xp(user_id, category, xp bigint, level int, PK(user_id, category))
 player_rank(user_id PK, total_level, total_xp, reached_at)   -- INDEX(total_level DESC, total_xp DESC, reached_at)
 player_stats(user_id, stat_key, value bigint, PK(user_id, stat_key))
 
-quest_progress(user_id, quest_key, state, progress jsonb, accepted_at, completed_at, PK(user_id, quest_key))
+quest_progress(user_id, quest_key, unlocked_at, baselines jsonb, ready bool, claimed_at, PK(user_id, quest_key))   -- progress itself is derived from stats (D31)
 achievement_unlocks(user_id, achievement_key, tier, unlocked_at, PK(user_id, achievement_key, tier))
 battles(id, user_id, biome_key, difficulty, seed, won, log jsonb, created_at)
 

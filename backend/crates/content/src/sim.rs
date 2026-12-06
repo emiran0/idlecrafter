@@ -35,9 +35,8 @@ pub struct Report {
     pub options: (u32, u64, u32),
     /// `(category, level) → time` it was first reached.
     pub levels: BTreeMap<(ContentKey, u32), u64>,
-    /// Main-chain quests in completion order.
-    pub main_quests: Vec<(ContentKey, u64)>,
-    pub side_quests: u32,
+    /// Claimed quests in order: `(group, quest, time)`.
+    pub claimed: Vec<(ContentKey, ContentKey, u64)>,
     /// Gold at the end of each day.
     pub gold_by_day: Vec<i64>,
     pub meals_eaten: u64,
@@ -50,7 +49,8 @@ pub struct Report {
     pub gold_earned: BTreeMap<String, i64>,
     pub final_total_level: u64,
     pub final_gold: i64,
-    pub current_quest: Option<ContentKey>,
+    /// Quests still open at the end (unlocked, not claimed).
+    pub open_quests: Vec<ContentKey>,
 }
 
 impl Report {
@@ -61,10 +61,8 @@ impl Report {
                     self.levels.entry((category.clone(), *level)).or_insert(t);
                 }
                 Event::QuestCompleted { quest } => {
-                    if rules.quests.get(quest).is_some_and(|q| rules.is_main(q)) {
-                        self.main_quests.push((quest.clone(), t));
-                    } else {
-                        self.side_quests += 1;
+                    if let Some(q) = rules.quests.get(quest) {
+                        self.claimed.push((q.group.clone(), quest.clone(), t));
                     }
                 }
                 Event::ItemUsed { item, qty } => {
@@ -125,14 +123,15 @@ impl fmt::Display for Report {
             f,
             "# Balance report: {days} days, seed {seed}, step {step}s\n"
         )?;
-        writeln!(f, "## Main quests ({} completed)", self.main_quests.len())?;
-        for (q, t) in &self.main_quests {
-            writeln!(f, "  {:<12} {q}", hms(*t))?;
+        writeln!(f, "## Quests claimed ({})", self.claimed.len())?;
+        for (g, q, t) in &self.claimed {
+            writeln!(f, "  {:<12} {g:<10} {q}", hms(*t))?;
         }
-        if let Some(q) = &self.current_quest {
-            writeln!(f, "  (stuck on)   {q}")?;
+        if !self.open_quests.is_empty() {
+            let open: Vec<&str> = self.open_quests.iter().map(ContentKey::as_str).collect();
+            writeln!(f, "  still open: {}", open.join(", "))?;
         }
-        writeln!(f, "  side quests completed: {}\n", self.side_quests)?;
+        writeln!(f)?;
         writeln!(f, "## Category levels (time first reached)")?;
         let mut by_cat: BTreeMap<&ContentKey, Vec<(u32, u64)>> = BTreeMap::new();
         for ((c, l), t) in &self.levels {
@@ -310,7 +309,7 @@ impl Bot<'_> {
         }
     }
 
-    /// Works on the objective of an active main quest.
+    /// Works on one goal of an open quest.
     fn chase(&mut self, objective: &Objective) {
         match objective {
             Objective::CraftItems { item, .. } => {
@@ -362,27 +361,25 @@ impl Bot<'_> {
         let ev = catch_up(&mut self.state, self.rules, self.now);
         self.report.record(self.rules, t, &ev);
 
-        let quests: Vec<ContentKey> = self.state.quests.active.keys().cloned().collect();
-        for q in &quests {
-            self.act(&Action::TurnInQuest { quest: q.clone() });
-        }
-        let side: Vec<ContentKey> = self
-            .rules
+        // No accept step (D31): claim whatever is ready, then work on every open quest.
+        let ready: Vec<ContentKey> = self
+            .state
             .quests
+            .open
             .iter()
-            .filter(|(_, q)| !self.rules.is_main(q))
+            .filter(|(_, oq)| oq.ready)
             .map(|(k, _)| k.clone())
             .collect();
-        for q in side {
-            self.act(&Action::AcceptQuest { quest: q });
+        for q in ready {
+            self.act(&Action::ClaimQuest { quest: q });
         }
         let active: Vec<Objective> = self
             .state
             .quests
-            .active
+            .open
             .keys()
             .filter_map(|k| self.rules.quests.get(k))
-            .map(|q| q.objective.clone())
+            .flat_map(|q| q.objectives.iter().cloned())
             .collect();
         for o in &active {
             self.chase(o);
@@ -503,8 +500,8 @@ fn needed_items(rules: &Rules) -> BTreeSet<ContentKey> {
             n.extend(o.inputs.keys().cloned());
         }
     }
-    for q in rules.quests.values() {
-        match &q.objective {
+    for o in rules.quests.values().flat_map(|q| &q.objectives) {
+        match o {
             Objective::DeliverItems { items } => n.extend(items.keys().cloned()),
             Objective::SellItems { item, .. } | Objective::UseItems { item, .. } => {
                 n.insert(item.clone());
@@ -545,12 +542,6 @@ pub fn simulate(rules: &Rules, opts: Options) -> Result<Report, String> {
     }
     bot.report.final_total_level = bot.state.rank.total_level;
     bot.report.final_gold = bot.state.gold.get();
-    bot.report.current_quest = bot
-        .state
-        .quests
-        .active
-        .keys()
-        .find(|k| rules.quests.get(*k).is_some_and(|q| rules.is_main(q)))
-        .cloned();
+    bot.report.open_quests = bot.state.quests.open.keys().cloned().collect();
     Ok(bot.report)
 }

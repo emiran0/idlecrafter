@@ -29,9 +29,6 @@ category = "combat"          # gets fight XP; its level is the combat level (D26
 base = { hp = 50, attack = 5, defence = 2, speed = 3, crit_chance = 0.05, crit_mult = 1.5 }
 per_level = { hp = 5, attack = 1, defence = 0.5 }
 
-[quests]
-max_active = 3
-
 [friends]
 max = 100
 max_pending = 20
@@ -42,4 +39,3 @@ gold = 10
 energy = 50                   # ten forest fights before the first meal is needed
 items = { "mining.stone" = 10 }
 equipment = ["core.player_hands"]
-first_quest = "main.001_a_real_tool"

@@ -99,7 +99,7 @@ Reads (`GET /me/state`) call `domain::catch_up` (settle + subscribers) and persi
 
 ## 6. Events
 
-- Defined as one enum in `domain::events` (e.g. `ItemProduced`, `ItemCrafted`, `ItemConsumed`, `EnergyChanged`, `EquipmentUpgraded`, `BattleWon`, `BattleLost`, `MonsterDefeated`, `LevelUp`, `TradeCompleted`, `QuestProgressed`, `QuestCompleted`, `AchievementUnlocked`, `FriendRequestReceived`).
+- Defined as one enum in `domain::events` (e.g. `ItemProduced`, `ItemCrafted`, `ItemConsumed`, `EnergyChanged`, `EquipmentUpgraded`, `BattleWon`, `BattleLost`, `MonsterDefeated`, `LevelUp`, `TradeCompleted`, `QuestUnlocked`, `QuestReady`, `QuestCompleted`, `AchievementUnlocked`, `FriendRequestReceived`).
 - Subscribers are pure functions `fn(&PlayerState, &Event, &Rules) -> Vec<Change>`. One applier turns changes into state and follow-up events (`StatChanged` → `AchievementUnlocked` → `XpGained` → `LevelUp` → `RankChanged`) in a bounded worklist (D28). They run inside the same transaction.
 - Every change to gold or items is an event that carries the amount (`ItemProduced`, `ItemsConsumed`, `GoldSpent`, …), so `Ledger::of(events)` must equal the state diff (conservation, GAME_DESIGN §14).
 - Events that need to leave the process (WS push, v2 push notifications) go through an `outbox` table plus `NOTIFY`, so they're delivered at least once.

@@ -1,0 +1,6 @@
+[[quest]]
+key = "mining.second_pick"
+group = "mining"
+title = "Another Pick"
+objectives = [{ kind = "craft_items", item = "mining.pickaxe", qty = 1 }]
+count = "since_unlock"

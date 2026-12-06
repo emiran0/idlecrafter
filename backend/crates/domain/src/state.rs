@@ -88,11 +88,22 @@ pub struct ActiveEffect {
     pub expires_at: Timestamp,
 }
 
+/// The quest tree as this player sees it (D31). Progress isn't stored: it is derived from
+/// `stats`, so patched goals apply at once.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QuestLog {
-    /// Active quest → progress counted since acceptance.
-    pub active: BTreeMap<ContentKey, u64>,
-    pub completed: BTreeSet<ContentKey>,
+    /// Unlocked, not yet claimed.
+    pub open: BTreeMap<ContentKey, OpenQuest>,
+    pub claimed: BTreeSet<ContentKey>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpenQuest {
+    pub unlocked_at: Timestamp,
+    /// `since_unlock` quests: stat value when it opened (or when a patched goal first showed up).
+    pub baselines: BTreeMap<String, u64>,
+    /// Goals were met at some point and `QuestReady` was sent (claiming re-checks them).
+    pub ready: bool,
 }
 
 /// Leaderboard key (GAME_DESIGN §10).
@@ -141,10 +152,7 @@ impl PlayerState {
                 });
             }
         }
-        if let Some(q) = rules.quests.get(&kit.first_quest) {
-            let progress = crate::actions::quests::initial_progress(&s, rules, q);
-            s.quests.active.insert(kit.first_quest.clone(), progress);
-        }
+        crate::actions::quests::refresh(&mut s, rules, now);
         s.rank = Rank {
             total_level: progression::total_level(rules, &s.xp),
             total_xp: progression::total_xp(&s.xp),
@@ -278,7 +286,7 @@ mod tests {
         assert_eq!(s.equipment.len(), 1);
         let hands = s.equipment.values().next().unwrap();
         assert!(hands.enabled && hands.clock.is_some());
-        assert!(s.quests.active.contains_key(&k("q.one")));
+        assert!(s.quests.open.contains_key(&k("q.one")));
         assert_eq!(s.rank.total_level, 3);
     }
 

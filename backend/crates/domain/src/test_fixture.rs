@@ -6,10 +6,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::rules::{
-    Achievement, Biome, Category, CombatConfig, Config, Craft, Difficulty, Drop, Effect, Equipment,
-    EquipmentKind, EquipmentTier, Item, LevelCurve, LootTable, MaterialGrowth, ModifierStat,
-    Monster, Objective, Op, Power, Producer, ProducerOutput, Quest, Recipe, Rewards, Rules,
-    StartingKit, StatRef, Target, Trigger, Unlock, UpgradeTable,
+    Achievement, Biome, Category, CombatConfig, Config, CountMode, Craft, Difficulty, Drop, Effect,
+    Equipment, EquipmentKind, EquipmentTier, Item, LevelCurve, LootTable, MaterialGrowth,
+    ModifierStat, Monster, Objective, Op, Power, Producer, ProducerOutput, Quest, QuestUnlock,
+    Recipe, Rewards, Rules, StartingKit, StatRef, Target, Trigger, Unlock, UpgradeTable,
 };
 use crate::types::{QtyMap, Stats};
 use crate::{ContentKey, Gold};
@@ -81,18 +81,21 @@ fn equipment(
 }
 
 fn quest(
-    chain: &str,
-    requires: &[&str],
-    objective: Objective,
+    group: &str,
+    after: &[&str],
+    objectives: Vec<Objective>,
+    count: CountMode,
     rewards: Rewards,
-    next: Option<&str>,
 ) -> Quest {
     Quest {
-        chain: k(chain),
-        requires: requires.iter().map(|s| k(s)).collect(),
-        objective,
+        group: k(group),
+        unlock: QuestUnlock {
+            quests: after.iter().map(|s| k(s)).collect(),
+            ..QuestUnlock::default()
+        },
+        objectives,
+        count,
         rewards,
-        next: next.map(k),
     }
 }
 
@@ -140,13 +143,11 @@ pub fn rules() -> Rules {
                 ]),
                 per_level: stats(&[("hp", 5.0), ("attack", 1.0)]),
             },
-            quests_max_active: 1,
             starting_kit: StartingKit {
                 gold: g(100),
                 energy: 20,
                 items: qty(&[("ore", 10)]),
                 equipment: vec![k("hands")],
-                first_quest: k("q.one"),
             },
         },
         ..Rules::default()
@@ -476,53 +477,54 @@ pub fn rules() -> Rules {
         gold: g(gold),
         ..Rewards::default()
     };
+    // A small tree: q.one → q.two → q.three (tutorial), plus side quests open from the start.
     r.quests.insert(
         k("q.one"),
         quest(
-            "main",
+            "tutorial",
             &[],
-            Objective::CraftItems {
+            vec![Objective::CraftItems {
                 item: k("pick"),
                 qty: 1,
-            },
+            }],
+            CountMode::Lifetime,
             Rewards {
                 gold: g(10),
                 xp: [(k("mining"), 5)].into_iter().collect(),
                 ..Rewards::default()
             },
-            Some("q.two"),
         ),
     );
     r.quests.insert(
         k("q.two"),
         quest(
-            "main",
-            &[],
-            Objective::ProduceItems {
+            "tutorial",
+            &["q.one"],
+            vec![Objective::ProduceItems {
                 item: k("ore"),
                 qty: 5,
-            },
+            }],
+            CountMode::SinceUnlock,
             Rewards {
                 items: qty(&[("relic", 1)]),
                 equipment: vec![k("helm")],
                 ..Rewards::default()
             },
-            Some("q.three"),
         ),
     );
     r.quests.insert(
         k("q.three"),
         quest(
-            "main",
+            "tutorial",
             &["q.two"],
-            Objective::DeliverItems {
+            vec![Objective::DeliverItems {
                 items: qty(&[("ore", 3)]),
-            },
+            }],
+            CountMode::Lifetime,
             reward(5),
-            None,
         ),
     );
-    let side = |obj| quest("side", &[], obj, reward(1), None);
+    let side = |obj| quest("side", &[], vec![obj], CountMode::Lifetime, reward(1));
     r.quests.insert(
         k("side.sell"),
         side(Objective::SellItems {
@@ -569,16 +571,16 @@ pub fn rules() -> Rules {
         }),
     );
     r.quests.insert(
-        k("side.smelt"),
+        k("side.relic"),
         quest(
             "side",
-            &["q.one"],
-            Objective::CraftItems {
-                item: k("bar"),
+            &["q.three"],
+            vec![Objective::ProduceItems {
+                item: k("relic"),
                 qty: 1,
-            },
+            }],
+            CountMode::SinceUnlock,
             reward(1),
-            None,
         ),
     );
 

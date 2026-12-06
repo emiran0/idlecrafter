@@ -1,0 +1,2 @@
+code = "bad-value"
+contains = "can softlock"

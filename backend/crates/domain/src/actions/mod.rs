@@ -62,10 +62,8 @@ pub enum Action {
         difficulty: ContentKey,
         seed: u64,
     },
-    AcceptQuest {
-        quest: ContentKey,
-    },
-    TurnInQuest {
+    /// Collect the rewards of an open quest whose goals are met (D31).
+    ClaimQuest {
         quest: ContentKey,
     },
 }
@@ -105,8 +103,7 @@ pub(crate) fn run(
             let (ev, report) = fight::fight(s, rules, now, biome, difficulty, *seed)?;
             return Ok((ev, Some(report)));
         }
-        Action::AcceptQuest { quest } => quests::accept(s, rules, quest)?,
-        Action::TurnInQuest { quest } => quests::turn_in(s, rules, now, quest)?,
+        Action::ClaimQuest { quest } => quests::claim(s, rules, now, quest)?,
     };
     Ok((ev, None))
 }

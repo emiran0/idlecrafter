@@ -25,8 +25,7 @@ enum Step {
     Use(&'static str, u64),
     Sell(&'static str, u64),
     Fight(&'static str, &'static str, u64),
-    Accept(&'static str),
-    TurnIn(&'static str),
+    Claim(&'static str),
 }
 
 const ITEMS: [&str; 6] = ["ore", "bar", "meal", "potion", "relic", "pelt"];
@@ -41,7 +40,7 @@ const QUESTS: [&str; 11] = [
     "side.upgrade",
     "side.clear",
     "side.eat",
-    "side.smelt",
+    "side.relic",
 ];
 
 fn step() -> impl Strategy<Value = Step> {
@@ -63,8 +62,7 @@ fn step() -> impl Strategy<Value = Step> {
         3 => (prop::sample::select(vec!["forest", "cave"]),
               prop::sample::select(vec!["normal", "hard"]), any::<u64>())
             .prop_map(|(b, d, s)| Step::Fight(b, d, s)),
-        1 => quest.clone().prop_map(Step::Accept),
-        2 => quest.prop_map(Step::TurnIn),
+        3 => quest.prop_map(Step::Claim),
     ]
 }
 
@@ -130,8 +128,7 @@ fn to_action(s: &PlayerState, step: &Step) -> Option<Action> {
             difficulty: key(d),
             seed: *seed,
         },
-        Step::Accept(q) => Action::AcceptQuest { quest: key(q) },
-        Step::TurnIn(q) => Action::TurnInQuest { quest: key(q) },
+        Step::Claim(q) => Action::ClaimQuest { quest: key(q) },
     })
 }
 

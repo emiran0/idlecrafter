@@ -1,0 +1,5 @@
+[[quest]]
+key = "mining.empty"
+group = "mining"
+title = "Nothing To Do"
+objectives = []

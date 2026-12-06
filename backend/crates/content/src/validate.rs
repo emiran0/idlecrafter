@@ -10,7 +10,8 @@ use domain::ContentKey;
 use crate::diag::Diags;
 use crate::load::{CONFIG_FILE, Content};
 use crate::schema::{
-    Effect, EquipmentKind, LevelCurve, ModifierStat, Objective, QtyMap, Stats, Trigger, Unlock,
+    CountMode, Effect, EquipmentKind, LevelCurve, ModifierStat, Objective, QtyMap, Stats, Trigger,
+    Unlock,
 };
 use crate::source::Sources;
 
@@ -400,13 +401,8 @@ impl V<'_> {
         if base.get("hp").copied().unwrap_or(0.0) <= 0.0 && self.is_player_stat("hp") {
             self.err("bad-value", f, k, "combat.player.base.hp must be > 0");
         }
-        if cfg.quests.max_active == 0 || cfg.friends.max == 0 {
-            self.err(
-                "bad-value",
-                f,
-                k,
-                "quests.max_active and friends.max must be > 0",
-            );
+        if cfg.friends.max == 0 {
+            self.err("bad-value", f, k, "friends.max must be > 0");
         }
         let kit = &cfg.starting_kit;
         if kit.energy > cfg.energy.max {
@@ -422,17 +418,6 @@ impl V<'_> {
                     format!("starting_kit equipment `{e}` is not defined"),
                 );
             }
-        }
-        if !self.c.quests.contains_key(&kit.first_quest) {
-            self.err(
-                "dangling-ref",
-                f,
-                k,
-                format!(
-                    "starting_kit.first_quest `{}` is not a defined quest",
-                    kit.first_quest
-                ),
-            );
         }
     }
 
@@ -1074,27 +1059,47 @@ impl V<'_> {
         let c = self.c;
         for (key, q) in &c.quests {
             let (f, k) = (q.file.as_str(), key.as_str());
-            for r in &q.requires {
+            if !c.quest_groups.contains_key(&q.group) {
+                self.err(
+                    "dangling-ref",
+                    f,
+                    k,
+                    format!("quest group `{}` is not defined", q.group),
+                );
+            }
+            for r in q.unlock.quests.iter().chain(&q.unlock.any_of) {
                 if !c.quests.contains_key(r) {
                     self.err(
                         "dangling-ref",
                         f,
                         k,
-                        format!("required quest `{r}` is not defined"),
+                        format!("unlock quest `{r}` is not defined"),
                     );
                 }
             }
-            if let Some(n) = &q.next
-                && !c.quests.contains_key(n)
-            {
-                self.err(
-                    "dangling-ref",
-                    f,
-                    k,
-                    format!("next quest `{n}` is not defined"),
-                );
+            self.level_req(f, k, &q.unlock.level);
+            if q.objectives.is_empty() {
+                self.err("bad-value", f, k, "a quest needs at least one objective");
             }
-            self.objective(f, k, &q.objective);
+            for o in &q.objectives {
+                self.objective(f, k, o);
+                // Counting from unlock can't see an equipment piece made earlier, and
+                // `max_instances` may forbid making another: a softlock (D31).
+                if q.count == CountMode::SinceUnlock
+                    && let Objective::CraftItems { item, .. } = o
+                    && c.equipment.contains_key(item)
+                {
+                    self.err(
+                        "bad-value",
+                        f,
+                        k,
+                        format!(
+                            "`count = \"since_unlock\"` can't be used with craft_items on equipment \
+                             (`{item}`): it can softlock; use `lifetime`"
+                        ),
+                    );
+                }
+            }
             self.qty_map(f, k, "reward item", &q.rewards.items);
             for e in &q.rewards.equipment {
                 if !c.equipment.contains_key(e) {
@@ -1118,14 +1123,11 @@ impl V<'_> {
 
     fn quest_graph(&mut self) {
         let c = self.c;
-        // Edges: prerequisite → quest, and quest → its `next`.
+        // Edges: unlock prerequisite (all-of or any-of) → quest.
         let mut edges: BTreeMap<&ContentKey, Vec<&ContentKey>> = BTreeMap::new();
         for (key, q) in &c.quests {
-            for r in &q.requires {
+            for r in q.unlock.quests.iter().chain(&q.unlock.any_of) {
                 edges.entry(r).or_default().push(key);
-            }
-            if let Some(n) = &q.next {
-                edges.entry(key).or_default().push(n);
             }
         }
         // Cycle detection (iterative three-colour DFS).
@@ -1149,7 +1151,7 @@ impl V<'_> {
                                     "quest-cycle",
                                     &q.file,
                                     n.as_str(),
-                                    format!("quest chain loops back to `{n}` (via `{node}`)"),
+                                    format!("quest unlocks loop back to `{n}` (via `{node}`)"),
                                 );
                                 reported = true;
                                 break;
@@ -1171,7 +1173,6 @@ impl V<'_> {
         if reported {
             return;
         }
-        let first = &c.config.starting_kit.first_quest;
         let reach = reachable_quests(c);
         for (key, q) in &c.quests {
             if !reach.contains(key) && !q.deprecated {
@@ -1179,7 +1180,7 @@ impl V<'_> {
                     "quest-unreachable",
                     &q.file,
                     key.as_str(),
-                    format!("no path leads to this quest from the first quest `{first}`"),
+                    "its unlock can never be met: no path of claimable quests leads to it",
                 );
             }
         }
@@ -1324,8 +1325,10 @@ impl V<'_> {
                 }
             }
             for b in c.biomes.values() {
+                // A deprecated unlock quest counts as met (D31), like in `Content::rules`.
                 let unlock_quest = b.unlock.as_ref().and_then(|u| u.quest.as_ref());
-                if unlock_quest.is_some_and(|q| !quests.contains(q)) {
+                let deprecated = |q: &ContentKey| c.quests.get(q).is_some_and(|q| q.deprecated);
+                if unlock_quest.is_some_and(|q| !quests.contains(q) && !deprecated(q)) {
                     continue;
                 }
                 for wm in &b.monsters {
@@ -1402,14 +1405,16 @@ impl V<'_> {
             }
         }
         for (key, q) in &c.quests {
-            let wanted: QtyMap = match &q.objective {
-                Objective::DeliverItems { items } => items.clone(),
-                Objective::ProduceItems { item, qty }
-                | Objective::SellItems { item, qty }
-                | Objective::UseItems { item, qty } => [(item.clone(), *qty)].into(),
-                _ => QtyMap::new(),
-            };
-            need(&q.file, key.as_str(), &wanted, &items);
+            for o in &q.objectives {
+                let wanted: QtyMap = match o {
+                    Objective::DeliverItems { items } => items.clone(),
+                    Objective::ProduceItems { item, qty }
+                    | Objective::SellItems { item, qty }
+                    | Objective::UseItems { item, qty } => [(item.clone(), *qty)].into(),
+                    _ => QtyMap::new(),
+                };
+                need(&q.file, key.as_str(), &wanted, &items);
+            }
         }
         for (file, key, item) in missing {
             self.err(
@@ -1488,26 +1493,29 @@ impl V<'_> {
 
 /// Quests a player can reach: the first quest, then along `next`; a quest whose prerequisites
 /// are all reachable is reachable too, as is a side-chain start without prerequisites.
+/// Quests a player can open and claim: a fixpoint from the quests with no quest
+/// prerequisites. A deprecated prerequisite counts as met (D31); levels are assumed reachable
+/// (`level_req` checks they exist on the curve).
 fn reachable_quests(c: &Content) -> BTreeSet<&ContentKey> {
-    let first = &c.config.starting_kit.first_quest;
     let mut reach: BTreeSet<&ContentKey> = BTreeSet::new();
-    if c.quests.contains_key(first) {
-        reach.insert(first);
-    }
+    let ok = |reach: &BTreeSet<&ContentKey>, r: &ContentKey| {
+        reach.contains(r) || c.quests.get(r).is_some_and(|q| q.deprecated)
+    };
     loop {
         let before = reach.len();
         for (key, q) in &c.quests {
-            if reach.contains(key) {
-                if let Some(n) = &q.next
-                    && c.quests.contains_key(n)
-                {
-                    reach.insert(n);
-                }
+            if reach.contains(key) || q.deprecated {
                 continue;
             }
-            let side_start = q.requires.is_empty() && q.chain.as_str() != "main";
-            let reqs_met = !q.requires.is_empty() && q.requires.iter().all(|r| reach.contains(r));
-            if side_start || reqs_met {
+            let all = q.unlock.quests.iter().all(|r| ok(&reach, r));
+            let live_any: Vec<&ContentKey> = q
+                .unlock
+                .any_of
+                .iter()
+                .filter(|r| c.quests.get(*r).is_some_and(|q| !q.deprecated))
+                .collect();
+            let any = live_any.is_empty() || live_any.iter().any(|r| reach.contains(*r));
+            if all && any {
                 reach.insert(key);
             }
         }
@@ -1541,6 +1549,14 @@ fn check_stat(c: &Content, tags: &BTreeSet<&str>, stat: &str) -> Result<(), Stri
         }
         "produced_tag" => tags.contains(arg),
         "defeated" => key.is_some_and(|k| c.monsters.contains_key(&k)),
+        "sold" | "used" => key.is_some_and(|k| c.items.contains_key(&k)),
+        // `cleared:<biome>:<difficulty>` (fights won there).
+        "cleared" => arg.split_once(':').is_some_and(|(b, d)| {
+            ContentKey::new(b)
+                .ok()
+                .and_then(|b| c.biomes.get(&b))
+                .is_some_and(|b| b.difficulties.iter().any(|x| x.key.as_str() == d))
+        }),
         _ => return Err(format!("unknown stat kind `{kind}` in `{stat}`")),
     };
     if exists {

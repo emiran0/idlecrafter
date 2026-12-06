@@ -37,12 +37,10 @@ pub enum ActionError {
     MaxLevel,
     #[error("not unlocked yet")]
     Locked,
-    #[error("this quest can't be accepted now")]
-    QuestNotAvailable,
-    #[error("too many active side quests")]
-    QuestLimit,
-    #[error("this quest isn't active")]
-    QuestNotActive,
+    #[error("this quest isn't unlocked yet")]
+    QuestLocked,
+    #[error("this quest's reward was already claimed")]
+    QuestAlreadyClaimed,
     #[error("the quest objective isn't complete")]
     ObjectiveIncomplete,
     #[error("a value is out of range")]
@@ -70,9 +68,8 @@ impl ActionError {
             Self::NotConsumable => "not_consumable",
             Self::MaxLevel => "max_level",
             Self::Locked => "locked",
-            Self::QuestNotAvailable => "quest_not_available",
-            Self::QuestLimit => "quest_limit",
-            Self::QuestNotActive => "quest_not_active",
+            Self::QuestLocked => "quest_locked",
+            Self::QuestAlreadyClaimed => "quest_already_claimed",
             Self::ObjectiveIncomplete => "objective_incomplete",
             Self::Overflow => "overflow",
         }
@@ -113,9 +110,8 @@ mod tests {
             ActionError::NotConsumable,
             ActionError::MaxLevel,
             ActionError::Locked,
-            ActionError::QuestNotAvailable,
-            ActionError::QuestLimit,
-            ActionError::QuestNotActive,
+            ActionError::QuestLocked,
+            ActionError::QuestAlreadyClaimed,
             ActionError::ObjectiveIncomplete,
             ActionError::Overflow,
         ];

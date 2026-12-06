@@ -1,139 +1,147 @@
-# Main chain, tutorial part (001–015). Teaches the core loop in order (GAME_DESIGN §1, §8):
-# craft a tool → produce → sell → smelt → fish → cook → eat → fight → gear up.
-# Each quest takes minutes; rewards top up what the next step needs so nobody stalls.
+# Tutorial (001–015). A quest tree with no accept step (D31): each quest opens when the one
+# before it is claimed, progress counts everything the player has ever done (`count`
+# defaults to "lifetime"), and the player claims the reward. It teaches the core loop in
+# order (GAME_DESIGN §1, §8): craft a tool → produce → sell → smelt → fish → cook → eat →
+# fight → gear up. Each quest takes minutes; rewards top up what the next step needs.
+
+[[quest_group]]
+key = "tutorial"
+name = "Tutorial"
+description = "Learn the loop: gather, craft, cook, fight."
+order = 1
 
 [[quest]]
 key = "main.001_a_real_tool"
-chain = "main"
+group = "tutorial"
 title = "A Real Tool"
 text = "Your hands can only gather so much. Turn your 10 stones into a pickaxe, then enable it."
-objective = { kind = "craft_items", item = "mining.pickaxe", qty = 1 }
+objectives = [{ kind = "craft_items", item = "mining.pickaxe", qty = 1 }]
 rewards = { gold = 10, xp = { mining = 50 } }
-next = "main.002_strike_the_rock"
 
 [[quest]]
 key = "main.002_strike_the_rock"
-chain = "main"
+group = "tutorial"
 title = "Strike the Rock"
+unlock = { quests = ["main.001_a_real_tool"] }
 text = "Let the pickaxe work. Come back when it has dug up 25 stone."
-objective = { kind = "produce_items", item = "mining.stone", qty = 25 }
+objectives = [{ kind = "produce_items", item = "mining.stone", qty = 25 }]
 rewards = { gold = 20, items = { "mining.stone" = 50 } }
-next = "main.003_first_sale"
 
 [[quest]]
 key = "main.003_first_sale"
-chain = "main"
+group = "tutorial"
 title = "First Sale"
+unlock = { quests = ["main.002_strike_the_rock"] }
 text = "Stone is cheap, but gold is gold. Sell 10 stone to the merchant."
-objective = { kind = "sell_items", item = "mining.stone", qty = 10 }
+objectives = [{ kind = "sell_items", item = "mining.stone", qty = 10 }]
 rewards = { gold = 30 }
-next = "main.004_copper_vein"
 
 [[quest]]
 key = "main.004_copper_vein"
-chain = "main"
+group = "tutorial"
 title = "Copper Vein"
+unlock = { quests = ["main.003_first_sale"] }
 text = "Keep digging. Copper ore shows up about one tick in four."
-objective = { kind = "produce_items", item = "mining.copper_ore", qty = 10 }
+objectives = [{ kind = "produce_items", item = "mining.copper_ore", qty = 10 }]
 # The furnace needs 200 stone; this covers most of it.
 rewards = { items = { "mining.stone" = 150 } }
-next = "main.005_into_the_fire"
 
 [[quest]]
 key = "main.005_into_the_fire"
-chain = "main"
+group = "tutorial"
 title = "Into the Fire"
+unlock = { quests = ["main.004_copper_vein"] }
 text = "Ore is worth more once it's smelted. Build a furnace."
-objective = { kind = "craft_items", item = "mining.furnace", qty = 1 }
+objectives = [{ kind = "craft_items", item = "mining.furnace", qty = 1 }]
 rewards = { gold = 50, xp = { mining = 200 } }
-next = "main.006_bars_of_copper"
 
 [[quest]]
 key = "main.006_bars_of_copper"
-chain = "main"
+group = "tutorial"
 title = "Bars of Copper"
+unlock = { quests = ["main.005_into_the_fire"] }
 text = "Queue copper ore in the furnace and smelt 5 bars."
-objective = { kind = "craft_items", item = "mining.copper_bar", qty = 5 }
+objectives = [{ kind = "craft_items", item = "mining.copper_bar", qty = 5 }]
 # Enough ore for the rod and stove bars that come next.
 rewards = { items = { "mining.copper_ore" = 15 } }
-next = "main.007_cast_a_line"
 
 [[quest]]
 key = "main.007_cast_a_line"
-chain = "main"
+group = "tutorial"
 title = "Cast a Line"
+unlock = { quests = ["main.006_bars_of_copper"] }
 text = "Copper and stone make a decent fishing rod."
-objective = { kind = "craft_items", item = "fishing.rod", qty = 1 }
+objectives = [{ kind = "craft_items", item = "fishing.rod", qty = 1 }]
 rewards = { gold = 30 }
-next = "main.008_catch_of_the_day"
 
 [[quest]]
 key = "main.008_catch_of_the_day"
-chain = "main"
+group = "tutorial"
 title = "Catch of the Day"
+unlock = { quests = ["main.007_cast_a_line"] }
 text = "Enable the rod and catch 3 trout."
-objective = { kind = "produce_items", item = "fishing.trout", qty = 3 }
+objectives = [{ kind = "produce_items", item = "fishing.trout", qty = 3 }]
 rewards = { xp = { fishing = 100 } }
-next = "main.009_a_proper_kitchen"
 
 [[quest]]
 key = "main.009_a_proper_kitchen"
-chain = "main"
+group = "tutorial"
 title = "A Proper Kitchen"
+unlock = { quests = ["main.008_catch_of_the_day"] }
 text = "Raw fish won't keep you going. Build a stove."
-objective = { kind = "craft_items", item = "cooking.stove", qty = 1 }
+objectives = [{ kind = "craft_items", item = "cooking.stove", qty = 1 }]
 rewards = { gold = 40 }
-next = "main.010_first_meal"
 
 [[quest]]
 key = "main.010_first_meal"
-chain = "main"
+group = "tutorial"
 title = "First Meal"
+unlock = { quests = ["main.009_a_proper_kitchen"] }
 text = "Grill 2 trout on the stove."
-objective = { kind = "craft_items", item = "cooking.grilled_trout", qty = 2 }
+objectives = [{ kind = "craft_items", item = "cooking.grilled_trout", qty = 2 }]
 rewards = { xp = { cooking = 100 } }
-next = "main.011_eat_up"
 
 [[quest]]
 key = "main.011_eat_up"
-chain = "main"
+group = "tutorial"
 title = "Eat Up"
+unlock = { quests = ["main.010_first_meal"] }
 text = "Fighting costs energy, and meals are the only way to get it back. Eat a grilled trout."
-objective = { kind = "use_items", item = "cooking.grilled_trout", qty = 1 }
+objectives = [{ kind = "use_items", item = "cooking.grilled_trout", qty = 1 }]
 rewards = { items = { "fishing.trout" = 3 } }
-next = "main.012_first_blood"
 
 [[quest]]
 key = "main.012_first_blood"
-chain = "main"
+group = "tutorial"
 title = "First Blood"
+unlock = { quests = ["main.011_eat_up"] }
 text = "Head into the Whispering Forest and win a fight on Normal."
-objective = { kind = "clear_biome", biome = "forest", difficulty = "normal", qty = 1 }
+objectives = [{ kind = "clear_biome", biome = "forest", difficulty = "normal", qty = 1 }]
 rewards = { gold = 50, xp = { combat = 200 } }
-next = "main.013_armed"
 
 [[quest]]
 key = "main.013_armed"
-chain = "main"
+group = "tutorial"
 title = "Armed"
+unlock = { quests = ["main.012_first_blood"] }
 text = "Fists only go so far. Forge a copper sword and equip it."
-objective = { kind = "craft_items", item = "combat.copper_sword", qty = 1 }
+objectives = [{ kind = "craft_items", item = "combat.copper_sword", qty = 1 }]
 rewards = { items = { "mining.copper_bar" = 5 } }
-next = "main.014_hunters_meal"
 
 [[quest]]
 key = "main.014_hunters_meal"
-chain = "main"
+group = "tutorial"
 title = "Hunter's Meal"
+unlock = { quests = ["main.013_armed"] }
 text = "Wolves drop meat. Cook 3 wolf steaks."
-objective = { kind = "craft_items", item = "cooking.wolf_steak", qty = 3 }
+objectives = [{ kind = "craft_items", item = "cooking.wolf_steak", qty = 3 }]
 rewards = { gold = 75, xp = { cooking = 150 } }
-next = "main.015_clear_the_forest"
 
 [[quest]]
 key = "main.015_clear_the_forest"
-chain = "main"
+group = "tutorial"
 title = "Clear the Forest"
+unlock = { quests = ["main.014_hunters_meal"] }
 text = "Win 10 fights in the forest. Finishing this opens the Echoing Caves and the forest's Elite difficulty."
-objective = { kind = "clear_biome", biome = "forest", difficulty = "normal", qty = 10 }
+objectives = [{ kind = "clear_biome", biome = "forest", difficulty = "normal", qty = 10 }]
 rewards = { gold = 200, items = { "quest.ancient_whetstone" = 1 }, xp = { combat = 1000 } }

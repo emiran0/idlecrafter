@@ -140,14 +140,15 @@ pub enum Event {
         category: ContentKey,
         level: u32,
     },
-    QuestAccepted {
+    /// A quest opened (its unlock was met). No accept step (D31).
+    QuestUnlocked {
         quest: ContentKey,
     },
-    QuestProgressed {
+    /// Every goal of an open quest is met: the app shows "claim reward". Sent once.
+    QuestReady {
         quest: ContentKey,
-        progress: u64,
-        target: u64,
     },
+    /// The player claimed the quest's rewards.
     QuestCompleted {
         quest: ContentKey,
     },

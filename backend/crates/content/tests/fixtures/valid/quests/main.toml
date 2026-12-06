@@ -1,35 +1,49 @@
+[[quest_group]]
+key = "main"
+name = "Main"
+order = 1
+
+[[quest_group]]
+key = "mining"
+name = "Mining"
+order = 2
+
 [[quest]]
 key = "main.001_first_tool"
-chain = "main"
+group = "main"
 title = "First Tool"
-objective = { kind = "craft_items", item = "mining.pickaxe", qty = 1 }
+objectives = [{ kind = "craft_items", item = "mining.pickaxe", qty = 1 }]
 rewards = { gold = 20, xp = { mining = 50 } }
-next = "main.002_first_fight"
 
 [[quest]]
 key = "main.002_first_fight"
-chain = "main"
+group = "main"
 title = "First Fight"
-objective = { kind = "clear_biome", biome = "forest", difficulty = "normal", qty = 1 }
+unlock = { quests = ["main.001_first_tool"] }
+objectives = [{ kind = "clear_biome", biome = "forest", difficulty = "normal", qty = 1 }]
+count = "since_unlock"
 rewards = { items = { "mining.stone" = 5 }, equipment = ["combat.copper_sword"] }
-next = "main.003_eat"
 
 [[quest]]
 key = "main.003_eat"
-chain = "main"
+group = "main"
 title = "Eat Up"
-objective = { kind = "use_items", item = "cooking.stone_soup", qty = 1 }
+unlock = { quests = ["main.002_first_fight"] }
+objectives = [{ kind = "use_items", item = "cooking.stone_soup", qty = 1 }]
 
 [[quest]]
 key = "mining.side_sell"
-chain = "mining"
+group = "mining"
 title = "A Little Trade"
-objective = { kind = "sell_items", item = "mining.stone", qty = 5 }
+objectives = [{ kind = "sell_items", item = "mining.stone", qty = 5 }]
 rewards = { gold = 5 }
 
 [[quest]]
 key = "mining.side_after"
-chain = "mining"
+group = "mining"
 title = "Keep Going"
-requires = ["mining.side_sell", "main.001_first_tool"]
-objective = { kind = "upgrade_equipment", equipment = "mining.pickaxe", level = 2 }
+unlock = { quests = ["mining.side_sell"], any_of = ["main.001_first_tool", "main.003_eat"], level = { mining = 2 } }
+objectives = [
+  { kind = "upgrade_equipment", equipment = "mining.pickaxe", level = 2 },
+  { kind = "pay_gold", gold = 10 },
+]

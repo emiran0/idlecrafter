@@ -404,6 +404,18 @@ impl V<'_> {
         if cfg.friends.max == 0 {
             self.err("bad-value", f, k, "friends.max must be > 0");
         }
+        let chat = &cfg.chat;
+        if chat.max_len == 0 || chat.max_len > 300 {
+            self.err("bad-value", f, k, "chat.max_len must be 1..=300");
+        }
+        if chat.max_mutes == 0 || chat.history_page_max == 0 {
+            self.err(
+                "bad-value",
+                f,
+                k,
+                "chat.max_mutes and chat.history_page_max must be > 0",
+            );
+        }
         let kit = &cfg.starting_kit;
         if kit.energy > cfg.energy.max {
             self.err("bad-value", f, k, "starting_kit.energy is above energy.max");

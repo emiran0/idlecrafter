@@ -98,15 +98,27 @@ pub async fn run(config: Config) -> Result<(), String> {
         mailer,
         hasher,
     });
+    tokio::spawn(crate::core::realtime::dispatch::run(state.clone()));
+    let hub = Arc::clone(&state.hub);
     let app = crate::router(state).into_make_service_with_connect_info::<SocketAddr>();
     let listener = tokio::net::TcpListener::bind(bind)
         .await
         .map_err(|e| format!("bind {bind}: {e}"))?;
     tracing::info!(%bind, "listening");
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown())
+    let closing = Arc::clone(&hub);
+    let served = axum::serve(listener, app)
+        .with_graceful_shutdown(async move {
+            shutdown().await;
+            // Upgraded sockets aren't tracked by `serve`: close them ourselves (code 1001).
+            closing.shutdown();
+        })
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string());
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(3);
+    while !hub.is_empty() && tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    served
 }
 
 /// Purges expired rows every 10 minutes; one instance at a time (advisory lock).
@@ -203,8 +215,33 @@ mod tests {
             .await
             .unwrap();
         }
+        // Chat: an old message goes, unless it's under an open report (D41).
+        for (age_d, reported) in [(31, false), (31, true), (1, false)] {
+            let id: i64 = sqlx::query_scalar(
+                "INSERT INTO chat_messages (user_id, body, created_at) VALUES ($1, 'hi', $2) RETURNING id",
+            )
+            .bind(user)
+            .bind(now - time::Duration::days(age_d))
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            if reported {
+                sqlx::query(
+                    "INSERT INTO chat_reports (id, message_id, reporter_id, reason, created_at)
+                     VALUES ($1, $2, $3, 'spam', $4)",
+                )
+                .bind(uuid::Uuid::now_v7())
+                .bind(id)
+                .bind(user)
+                .bind(now)
+                .execute(&pool)
+                .await
+                .unwrap();
+            }
+        }
         let p = db::housekeeping::run(&pool, now).await.unwrap().unwrap();
         assert_eq!(p.idempotency_keys, 1);
+        assert_eq!(p.chat_messages, 1);
         let left: i64 = sqlx::query_scalar("SELECT count(*) FROM idempotency_keys")
             .fetch_one(&pool)
             .await

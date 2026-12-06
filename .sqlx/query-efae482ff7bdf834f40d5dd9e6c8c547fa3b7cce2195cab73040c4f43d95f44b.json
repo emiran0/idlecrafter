@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE outbox SET delivered_at = $2 WHERE id = ANY($1) AND delivered_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "efae482ff7bdf834f40d5dd9e6c8c547fa3b7cce2195cab73040c4f43d95f44b"
+}

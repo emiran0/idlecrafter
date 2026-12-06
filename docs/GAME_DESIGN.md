@@ -110,7 +110,7 @@ Gather (producers) → process (converters) → cook (meals) → eat (energy) �
 ## 12. Social
 
 - **Friends**: send a request by username, accept, decline, cancel, remove. Lists of friends and pending requests. Limits in config: `friends.max` (checked for both people) and `friends.max_pending` (your outgoing requests). If they already asked you, sending a request makes you friends at once. A declined request can be sent again (D39).
-- **Chat**: global channel, max 300 characters, rate-limited. **Personal mute**: the muted user's messages are hidden for you on every device. **Report** a message: it goes into the report queue for the admin CLI.
+- **Chat**: global channel, max 300 characters (`[chat] max_len`), 5 messages per 10 s, verified email to send. History is kept 30 days. **Personal mute**: the muted user's messages are hidden for you on every device, live and in history (up to `max_mutes`). **Report** a message (spam, abuse, other + an optional note): it goes into the report queue for the admin CLI and the message is kept while the report is open.
 
 ## 13. Starting state
 

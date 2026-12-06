@@ -70,19 +70,20 @@ Features don't import each other. Shared needs go into `domain`, `db` or `api::c
 | Leaderboard | `GET /leaderboard?cursor=&limit=` (≤ 100, default 50; `{ entries: [{ rank, user_id, username, total_level, total_xp }], next_cursor }`; first page cached 30 s), `GET /leaderboard/me` (`{ rank, total_level, total_xp, players }`, exact) |
 | Friends | `GET /friends`, `DELETE /friends/{user_id}`, `GET /friends/requests` (`incoming`, `outgoing`), `POST /friends/requests` `{ username }` (201 pending, or 200 accepted when they had asked you), `POST /friends/requests/{id}/accept`, `/decline`, `DELETE /friends/requests/{id}`. Codes: `user_not_found`, `cannot_friend_self`, `already_friends`, `request_exists`, `friend_limit`, `pending_limit`, `request_not_found`, `not_friends` (D39) |
 | Market | `GET /market/listings?item=&cursor=&limit=` (active, cheapest first), `POST /market/listings` `{ item, qty, unit_price }` or `{ instance, unit_price }` → `{ state, events, listing }`, `DELETE /market/listings/{id}` (own, escrow back at once), `POST /market/listings/{id}/buy` `{ qty }` → `{ state, events, trade }`, `GET /market/me` (active listings, recent trades; collects first), `GET /market/history?item=&from=&to=` (daily min/max/avg/volume, ≤ 90 days). Listing and buying need a verified email (D22). Codes: `email_not_verified`, `untradable`, `price_out_of_range`, `instance_in_use`, `invalid_listing`, `listing_not_found`, `listing_unavailable`, `cannot_buy_own`, `insufficient_quantity`, `insufficient_gold` (D40) |
-| Chat | `GET /chat/history?before=`, `GET /chat/mutes`, `POST /chat/mutes` `{ user_id }`, `DELETE /chat/mutes/{user_id}`, `POST /chat/reports` `{ message_id, reason }` |
-| Realtime | `POST /ws/ticket` → `GET /ws?ticket=` |
+| Chat | `GET /chat/history?before=&limit=` (≤ 100, default 50; newest first, `next_before`; hides deleted messages and users you muted), `GET /chat/mutes`, `POST /chat/mutes` `{ user_id }` (204, idempotent), `DELETE /chat/mutes/{user_id}` (204, idempotent), `POST /chat/reports` `{ message_id, reason: spam\|abuse\|other, note? }` (201). Sending is over the socket (`chat.send`). Sending and reporting need a verified email (D22); reading doesn't. Codes: `email_not_verified`, `empty_message`, `message_too_long`, `rate_limited`, `cannot_mute_self`, `user_not_found`, `mute_limit`, `message_not_found`, `cannot_report_own`, `already_reported`, `note_too_long`, `invalid_limit` (D41) |
+| Realtime | `POST /ws/ticket` → `{ ticket, expires_in }`, then `GET /ws?ticket=` (rate class `ws`: 60 upgrades/min per IP). Refusals: 401 `unauthorized` (missing, used, expired or revoked ticket), 409 `too_many_connections` (5 per user), 503 `server_busy` (`WS_MAX_CONNECTIONS`) |
 | Ops | `GET /healthz`, `GET /readyz`. `/metrics` only on the internal listener |
 
 ### WebSocket protocol
-- Getting a ticket needs a normal access token. The ticket is single-use and lasts 30 s.
-- Frames are JSON `{ "type": "...", "data": {...} }`. Server → client: `chat.message`, `chat.deleted`, `player.event`, `ping`. Client → server: `chat.send { text }`, `pong`.
-- The server pings every 25 s and drops a client after 2 missed pongs. Each client has a bounded send buffer (e.g. 256 frames). When it's full, the client is disconnected and never blocks others.
-- Multiple instances fan out through Postgres `LISTEN/NOTIFY` (`chat_global`, `player_<uuid>`).
+- Getting a ticket needs a normal access token. The ticket is single-use (even if the upgrade then fails), lasts 30 s and is stored hashed (`ws_tickets`), so any instance can accept it.
+- Frames are JSON `{ "type": "...", "seq"?: <outbox id>, "data": {...} }`. Server → client: `chat.message { id, user_id, username, body, created_at }`, `chat.deleted { user_id }`, `chat.mute { user_id, muted }` (your mute list changed on another device), `player.event` (the outbox payload: `{ events }` from gameplay, or a `friend_event` / `market_event` note), `ping`, `error { code, detail, retry_after? }`. Client → server: `chat.send { text }`, `pong`. A client frame may carry `"ref"` (≤ 64 chars), echoed on its `error`.
+- Delivery is at least once and only to open sockets: drop a repeated `seq`, and resync with `GET /me/state` and `GET /chat/history` after (re)connecting.
+- The server pings every `WS_PING_SECS` (25 s). Two unanswered pings close the socket (4000); each ping also re-checks the session, so logout, logout-all, a password change or account deletion close it (4001). Each socket has a bounded queue (`WS_BUFFER`, 256 frames); a full queue kicks that client (close 1008, or a plain disconnect if a write was in flight) and never blocks others. A client frame's handler gets 5 s (`timeout`). Every write has a 10 s timeout. Inbound: text only, ≤ 4 KiB, ≤ 30 frames per 10 s; 10 malformed or unknown frames within 10 s close the socket (1008). Rate-limited sends get `error { code: rate_limited, retry_after }`. Shutdown closes sockets with 1001.
+- Fan-out (D41): every realtime message is an `outbox` row written in its writer's transaction, announced with `NOTIFY outbox <id>` (delivered on commit). Each instance has one `LISTEN outbox` task (`api::core::realtime::dispatch`) that fetches the rows and routes them: `player.<uuid>` to that user's sockets, `chat` to everyone except users who muted the sender, `mutes.<uuid>` to that user's sockets (updating their live mute sets). After a lost listener connection it catches up on rows it missed. Client frame types are answered by the feature that registered them (`app.rs`).
 
 ## 5. Database schema (core)
 
-Migrations live in `backend/crates/db/migrations/` and run at API startup; each phase adds the tables it uses (Phase 3: `users`, `sessions`, `email_codes`, `content_*`, `audit_log`; Phase 4: `players`, `player_rank`, `idempotency_keys`, `outbox`; Phase 5: `battles`; Phase 6: `friend_requests`, `friendships`; Phase 7: `market_listings`, `market_trades`). Player data is one jsonb document per player plus projections for anything other features query in SQL (D35); the market adds its own listing/escrow tables in Phase 7. All tables use `snake_case` and `timestamptz`. Primary keys are `uuid` (v7) for users and records, `bigint` identity for high-volume rows.
+Migrations live in `backend/crates/db/migrations/` and run at API startup; each phase adds the tables it uses (Phase 3: `users`, `sessions`, `email_codes`, `content_*`, `audit_log`; Phase 4: `players`, `player_rank`, `idempotency_keys`, `outbox`; Phase 5: `battles`; Phase 6: `friend_requests`, `friendships`; Phase 7: `market_listings`, `market_trades`; Phase 8: `chat_messages`, `chat_mutes`, `chat_reports`, `ws_tickets`). Player data is one jsonb document per player plus projections for anything other features query in SQL (D35); the market adds its own listing/escrow tables in Phase 7. All tables use `snake_case` and `timestamptz`. Primary keys are `uuid` (v7) for users and records, `bigint` identity for high-volume rows.
 
 ```
 users(id, username citext UNIQUE, email citext UNIQUE NULL, email_verified_at, password_hash NULL,
@@ -112,14 +113,17 @@ market_trades(id, listing_id FK, buyer_id, seller_id, item_key, instance jsonb N
 
 friend_requests(id, from_id, to_id, created_at, UNIQUE(from_id, to_id), CHECK(from_id <> to_id))   -- pending only (D39); INDEX(to_id)
 friendships(user_low, user_high, since, PK(user_low, user_high))   -- user_low < user_high; INDEX(user_high)
-chat_messages(id, user_id, body varchar(300), created_at, deleted_at)
-chat_mutes(user_id, muted_user_id, created_at, PK(user_id, muted_user_id))
-chat_reports(id, message_id, reporter_id, reason, status, created_at, UNIQUE(message_id, reporter_id))
-user_sanctions(id, user_id, kind, reason, until, created_by, created_at)   -- global mute/ban
+chat_messages(id bigint identity, user_id FK, body varchar(300), created_at, deleted_at)
+                                                          -- INDEX(id DESC) WHERE live; kept 30 d unless under an open report
+chat_mutes(user_id, muted_user_id, created_at, PK(user_id, muted_user_id), CHECK <>)   -- INDEX(muted_user_id)
+chat_reports(id, message_id FK, reporter_id FK, reason spam|abuse|other, note varchar(300), status open|closed,
+             created_at, UNIQUE(message_id, reporter_id))
+ws_tickets(hash PK, user_id FK, session_id FK, expires_at)   -- single use, 30 s
+user_sanctions(id, user_id, kind, reason, until, created_by, created_at)   -- global mute/ban (Phase 11)
 
 audit_log(id, user_id, action, request_id, payload jsonb, created_at)   -- INDEX(user_id, created_at)
 idempotency_keys(user_id, key uuid, request_hash, status, response jsonb, created_at, PK(user_id, key))
-outbox(id, topic, payload jsonb, created_at, delivered_at)   -- topic `player.<uuid>`; NOTIFY outbox on insert
+outbox(id, topic, payload jsonb, created_at, delivered_at)   -- topics `player.<uuid>`, `chat`, `mutes.<uuid>`; NOTIFY outbox <id> on insert
 ```
 
 ## 6. Transactions and concurrency
@@ -128,7 +132,7 @@ outbox(id, topic, payload jsonb, created_at, delivered_at)   -- topic `player.<u
 - Cross-player operations lock rows **in a fixed order** to avoid deadlocks: friends writes lock both `users` rows by id ascending; the market never locks two players: a request locks its own player row, then listing rows (D40); sellers collect proceeds and returned escrow in their own next request.
 - Second line of defence: `players.gold`/`energy` are copied out of the state with `CHECK ≥ 0`; item quantities are guarded by the engine's `Quantity` newtype and conservation tests (D35).
 - Isolation is `READ COMMITTED` plus explicit locks. Retry once on serialization or deadlock errors.
-- Housekeeping uses one tokio task with `pg_try_advisory_lock`, so only one instance runs it (`db::housekeeping`, every 10 min): purge idempotency keys (> 24 h), sessions (refresh expired > 7 d), codes (expired > 1 d) and outbox rows (delivered > 7 d, or undelivered > 3 d until Phase 8 delivers them) battles (> 7 d, `BATTLE_RETENTION_DAYS`), and marks listings past `expires_at` as `expired` (their escrow returns at the seller's next request). Outbox delivery comes with Phase 8.
+- Housekeeping uses one tokio task with `pg_try_advisory_lock`, so only one instance runs it (`db::housekeeping`, every 10 min): purge idempotency keys (> 24 h), sessions (refresh expired > 7 d), codes (expired > 1 d) outbox rows (routed > 1 d, or never routed > 3 d), battles (> 7 d, `BATTLE_RETENTION_DAYS`), expired WS tickets and chat messages (> 30 d, `CHAT_RETENTION_DAYS`, unless under an open report), and marks listings past `expires_at` as `expired` (their escrow returns at the seller's next request).
 
 ## 7. Configuration (env)
 
@@ -142,6 +146,8 @@ CONTENT_DIR=/app/content
 IP_HASH_SECRET=<≥16 chars>                    # keys sessions.ip_hash (D34)
 SERVE_ASSETS=false                            # true in dev: the API serves /assets/<hash>.png
 REQUEST_TIMEOUT_SECS=15                       # whole request, including the player-lock wait
+WS_PING_SECS=25, WS_BUFFER=256, WS_MAX_CONNECTIONS=5000   # per instance (D41)
+WS_UPGRADES_PER_IP_PER_MIN=60                 # raise only for load tests from one address
 RUST_LOG=info
 ```
 Required: `DATABASE_URL`, `PUBLIC_BASE_URL`, `ASSET_BASE_URL`, `IP_HASH_SECRET`. Startup fails fast if a required variable is missing or invalid (`MAILER=smtp` too, until D20 is settled). Secrets are `SecretString` and never logged. In debug builds `cargo run -p api` also reads `.env`. Throttle values live in `api::core::config::Limits` (SECURITY §2).
@@ -154,4 +160,5 @@ Commands: `cargo run -p api` (serve), `cargo run -p api -- openapi` (print the s
 - **content**: valid fixtures pass, a broken fixture for every validation rule fails with the expected message.
 - **db and api**: `#[sqlx::test]` gives each test a fresh database. Integration tests per feature go through the HTTP router.
 - **Concurrency tests**: parallel crafts on the same station, 20 buyers racing for 10 units, parallel energy spends. Assert no double-spend.
-- **Load**: a k6 or Rust load script in `tools/load/`. Targets: p95 under 100 ms for gameplay endpoints at 200 req/s on a 2 vCPU / 4 GB box, and 1k WebSocket clients.
+- **Realtime**: `TestApp::serve()` runs the router on a loopback port with the dispatcher; tests drive real sockets (`tokio-tungstenite`).
+- **Load**: `tools/ws-load` (sockets: opens N clients, chats at the rate limit, reports delivery latency; dev/staging only, it seeds and deletes its own users in the database). Gameplay load script still to come (Phase 11). Targets: p95 under 100 ms for gameplay endpoints at 200 req/s on a 2 vCPU / 4 GB box, and 1k WebSocket clients.

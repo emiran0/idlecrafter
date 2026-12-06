@@ -11,6 +11,7 @@ use tower_http::timeout::TimeoutLayer;
 use tower_http::trace::TraceLayer;
 
 use crate::core::error::{self, REQUEST_ID};
+use crate::core::realtime::WsHandlers;
 use crate::core::state::AppState;
 use crate::features;
 
@@ -33,7 +34,9 @@ pub fn router(state: AppState) -> Router {
         .merge(features::achievements::router())
         .merge(features::leaderboard::router())
         .merge(features::friends::router())
-        .merge(features::market::router());
+        .merge(features::market::router())
+        .merge(features::chat::router())
+        .merge(features::realtime::router(&state, ws_handlers()));
 
     let mut root = Router::new()
         .route("/healthz", get(healthz))
@@ -68,6 +71,11 @@ pub fn router(state: AppState) -> Router {
                 )),
         )
         .with_state(state)
+}
+
+/// Client socket frames → the feature that answers them (features never import each other).
+fn ws_handlers() -> WsHandlers {
+    WsHandlers::new(features::chat::ws_handlers())
 }
 
 async fn strip_request_id(mut req: Request) -> Request {

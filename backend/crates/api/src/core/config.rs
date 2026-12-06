@@ -41,6 +41,11 @@ pub struct Limits {
     pub public_per_ip_per_min: u32,
     /// Concurrent Argon2 computations (each holds 19 MiB).
     pub max_concurrent_hashes: usize,
+    /// Chat messages per user per `chat_window_secs` (D10).
+    pub chat_per_window: u32,
+    pub chat_window_secs: u32,
+    /// `GET /ws` upgrades per client IP per minute.
+    pub ws_per_ip_per_min: u32,
 }
 
 impl Default for Limits {
@@ -56,6 +61,9 @@ impl Default for Limits {
             user_per_min: 120,
             public_per_ip_per_min: 600,
             max_concurrent_hashes: 4,
+            chat_per_window: 5,
+            chat_window_secs: 10,
+            ws_per_ip_per_min: 60,
         }
     }
 }
@@ -86,7 +94,21 @@ pub struct Config {
     pub serve_assets: bool,
     /// Whole-request timeout, including waiting for the player's row lock.
     pub request_timeout: std::time::Duration,
+    pub ws: WsConfig,
     pub limits: Limits,
+}
+
+/// `WebSocket` gateway settings (BACKEND §4, D41).
+#[derive(Debug, Clone)]
+pub struct WsConfig {
+    /// Server `ping` interval; two unanswered pings close the socket.
+    pub ping: std::time::Duration,
+    /// Frames queued per socket before a slow client is dropped.
+    pub buffer: usize,
+    /// Open sockets on this instance.
+    pub max_connections: usize,
+    /// Open sockets per user on this instance.
+    pub max_per_user: usize,
 }
 
 impl std::fmt::Debug for Config {
@@ -104,6 +126,7 @@ impl std::fmt::Debug for Config {
             .field("ip_hash_secret", &"[redacted]")
             .field("serve_assets", &self.serve_assets)
             .field("request_timeout", &self.request_timeout)
+            .field("ws", &self.ws)
             .field("limits", &self.limits)
             .finish()
     }
@@ -213,7 +236,50 @@ impl Config {
             ip_hash_secret,
             serve_assets,
             request_timeout: std::time::Duration::from_secs(timeout_secs),
-            limits: Limits::default(),
+            ws: WsConfig::from_lookup(&get)?,
+            limits: Limits::from_lookup(&get)?,
+        })
+    }
+}
+
+impl Limits {
+    /// The defaults, plus the few overridable ones. Load tests open many sockets from one
+    /// address (`WS_UPGRADES_PER_IP_PER_MIN`).
+    fn from_lookup(get: &impl Fn(&'static str) -> Option<String>) -> Result<Self, ConfigError> {
+        let mut l = Self::default();
+        if let Some(v) = get("WS_UPGRADES_PER_IP_PER_MIN") {
+            l.ws_per_ip_per_min = parse("WS_UPGRADES_PER_IP_PER_MIN", &v)?;
+        }
+        Ok(l)
+    }
+}
+
+impl WsConfig {
+    fn from_lookup(get: &impl Fn(&'static str) -> Option<String>) -> Result<Self, ConfigError> {
+        let positive = |var: &'static str, default: u64| -> Result<u64, ConfigError> {
+            let v: u64 = match get(var) {
+                Some(v) => parse(var, &v)?,
+                None => default,
+            };
+            if v == 0 {
+                return Err(ConfigError {
+                    var,
+                    reason: "must be at least 1".into(),
+                });
+            }
+            Ok(v)
+        };
+        let to_usize = |var: &'static str, v: u64| {
+            usize::try_from(v).map_err(|_| ConfigError {
+                var,
+                reason: "too large".into(),
+            })
+        };
+        Ok(Self {
+            ping: std::time::Duration::from_secs(positive("WS_PING_SECS", 25)?),
+            buffer: to_usize("WS_BUFFER", positive("WS_BUFFER", 256)?)?,
+            max_connections: to_usize("WS_MAX_CONNECTIONS", positive("WS_MAX_CONNECTIONS", 5000)?)?,
+            max_per_user: 5,
         })
     }
 }
@@ -248,6 +314,23 @@ mod tests {
         assert_eq!(c.mailer, MailerKind::Log);
         assert!(!c.serve_assets);
         assert_eq!(c.request_timeout.as_secs(), 15);
+        assert_eq!(c.ws.ping.as_secs(), 25);
+        assert_eq!(c.ws.buffer, 256);
+        assert_eq!(c.ws.max_connections, 5000);
+        assert_eq!(env(&[("WS_BUFFER", "0")]).unwrap_err().var, "WS_BUFFER");
+        assert_eq!(
+            env(&[("WS_PING_SECS", "x")]).unwrap_err().var,
+            "WS_PING_SECS"
+        );
+        assert_eq!(env(&[("WS_BUFFER", "8")]).unwrap().ws.buffer, 8);
+        assert_eq!(c.limits.ws_per_ip_per_min, 60);
+        assert_eq!(
+            env(&[("WS_UPGRADES_PER_IP_PER_MIN", "5000")])
+                .unwrap()
+                .limits
+                .ws_per_ip_per_min,
+            5000
+        );
         assert_eq!(
             env(&[("REQUEST_TIMEOUT_SECS", "0")]).unwrap_err().var,
             "REQUEST_TIMEOUT_SECS"

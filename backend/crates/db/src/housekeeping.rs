@@ -7,6 +7,9 @@ use time::{Duration, OffsetDateTime};
 /// Fight reports are kept this long (D37).
 pub const BATTLE_RETENTION_DAYS: i64 = 7;
 
+/// Chat messages are kept this long, unless under an open report (D41).
+pub const CHAT_RETENTION_DAYS: i64 = 30;
+
 /// Arbitrary constant identifying the housekeeping advisory lock.
 const LOCK_KEY: i64 = 0x1d1e_c4af_0001;
 
@@ -18,6 +21,8 @@ pub struct Purged {
     pub outbox: u64,
     pub battles: u64,
     pub listings_expired: u64,
+    pub ws_tickets: u64,
+    pub chat_messages: u64,
 }
 
 /// Deletes expired rows. Returns `None` if another instance holds the lock.
@@ -59,11 +64,11 @@ async fn purge(conn: &mut sqlx::PgConnection, now: OffsetDateTime) -> Result<Pur
     .execute(&mut *conn)
     .await?
     .rows_affected();
-    // Until delivery exists (Phase 8) undelivered rows are dropped after 3 days too, so the
-    // table can't grow without bound.
+    // Delivery is live-only (D41): a day of routed rows is plenty for debugging. Rows no instance
+    // routed (none running) go after 3 days.
     let outbox = sqlx::query!(
         "DELETE FROM outbox WHERE delivered_at < $1 OR (delivered_at IS NULL AND created_at < $2)",
-        now - Duration::days(7),
+        now - Duration::days(1),
         now - Duration::days(3)
     )
     .execute(&mut *conn)
@@ -85,6 +90,18 @@ async fn purge(conn: &mut sqlx::PgConnection, now: OffsetDateTime) -> Result<Pur
     .execute(&mut *conn)
     .await?
     .rows_affected();
+    let ws_tickets = sqlx::query!("DELETE FROM ws_tickets WHERE expires_at < $1", now)
+        .execute(&mut *conn)
+        .await?
+        .rows_affected();
+    let chat_messages = sqlx::query!(
+        "DELETE FROM chat_messages m WHERE m.created_at < $1
+           AND NOT EXISTS (SELECT 1 FROM chat_reports r WHERE r.message_id = m.id AND r.status = 'open')",
+        now - Duration::days(CHAT_RETENTION_DAYS)
+    )
+    .execute(&mut *conn)
+    .await?
+    .rows_affected();
     Ok(Purged {
         idempotency_keys,
         sessions,
@@ -92,5 +109,7 @@ async fn purge(conn: &mut sqlx::PgConnection, now: OffsetDateTime) -> Result<Pur
         outbox,
         battles,
         listings_expired,
+        ws_tickets,
+        chat_messages,
     })
 }

@@ -60,6 +60,11 @@ per_level = { hp = 5, attack = 1, defence = 0.5 }
 max = 100
 max_pending = 20
 
+[chat]
+max_len = 300                 # ≤ 300 (the database column)
+max_mutes = 500
+history_page_max = 100
+
 [starting_kit]
 gold = 10
 energy = 50

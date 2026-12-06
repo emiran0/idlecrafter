@@ -60,7 +60,7 @@ Docs: BACKEND §3–4, §6
 - **Done when:** conservation property tests pass, and with 20 parallel buyers against a 10-unit listing exactly 10 sell.
 
 ## Phase 8: Realtime
-- [ ] WS ticket and gateway, heartbeat, bounded buffers, LISTEN/NOTIFY fan-out, chat (300 chars, rate limit), mutes, reports, player events
+- [x] WS ticket and gateway, heartbeat, bounded buffers, LISTEN/NOTIFY fan-out, chat (300 chars, rate limit), mutes, reports, player events
 - **Done when:** 1k simulated sockets stay within budget in a 4 GB container, a slow client can't stall others, and muted users are invisible to the user who muted them.
 
 ## Phase 9: iOS foundation

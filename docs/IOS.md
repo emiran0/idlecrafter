@@ -58,7 +58,8 @@ The URLs live in `.xcconfig` files and are read from Info.plist at runtime. Noth
 - **No polling.** Sync happens:
   - at launch and when returning to the foreground (`scenePhase`),
   - after every mutation (the response carries the updated state),
-  - on WebSocket `player.event` messages (craft done, level up, quest progress, item sold, friend request).
+  - on WebSocket `player.event` messages (craft done, level up, quest progress, item sold, friend request),
+  - after every (re)connect of the socket: delivery is live-only, so refetch `/me/state` and chat history (BACKEND §4). Drop frames whose `seq` was already seen.
 - Progress bars and timers are computed locally from server timestamps (`next_completion_at`, `tick_seconds`) using `TimelineView`. A resync happens when a timer completes.
 - Content: `GameContent` loads the cached bundle from disk first, then refreshes `/content` with `If-None-Match`.
 

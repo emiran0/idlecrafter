@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM chat_mutes WHERE user_id = $1 OR muted_user_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3dcdab5388b1e563c3d9906f1569268d8231280ead4ccf5d5a7842769cebbe93"
+}

@@ -139,6 +139,7 @@ MAILER=log|smtp, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, MAIL_FROM   # p
 CONTENT_DIR=/app/content
 IP_HASH_SECRET=<≥16 chars>                    # keys sessions.ip_hash (D34)
 SERVE_ASSETS=false                            # true in dev: the API serves /assets/<hash>.png
+REQUEST_TIMEOUT_SECS=15                       # whole request, including the player-lock wait
 RUST_LOG=info
 ```
 Required: `DATABASE_URL`, `PUBLIC_BASE_URL`, `ASSET_BASE_URL`, `IP_HASH_SECRET`. Startup fails fast if a required variable is missing or invalid (`MAILER=smtp` too, until D20 is settled). Secrets are `SecretString` and never logged. In debug builds `cargo run -p api` also reads `.env`. Throttle values live in `api::core::config::Limits` (SECURITY §2).

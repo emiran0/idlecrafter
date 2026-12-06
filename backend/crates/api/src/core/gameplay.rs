@@ -88,10 +88,12 @@ pub fn action_error(e: ActionError) -> ApiError {
 }
 
 /// A fresh random seed from the OS (new players, fights). Never derived from client input.
+/// Limited to `0..=i64::MAX` (2^63 values) so it fits `bigint` and decodes as `Int64` in
+/// typed clients (fight seeds are sent back with the battle).
 pub fn seed() -> Result<u64, ApiError> {
     let mut b = [0u8; 8];
     getrandom::fill(&mut b).map_err(|e| ApiError::internal(&e))?;
-    Ok(u64::from_le_bytes(b))
+    Ok(u64::from_le_bytes(b) & (i64::MAX as u64))
 }
 
 fn to_json(s: &PlayerState) -> Result<Value, ApiError> {
@@ -197,8 +199,7 @@ async fn store_battle(
             biome: report.biome.as_str(),
             difficulty: report.difficulty.as_str(),
             monster: report.monster.as_str(),
-            // Bit-for-bit: the u64 seed round-trips through bigint.
-            seed: i64::from_ne_bytes(report.seed.to_ne_bytes()),
+            seed: i64::try_from(report.seed).map_err(|e| ApiError::internal(&e))?,
             won: report.log.won,
             energy_spent: i32::try_from(report.energy_spent).unwrap_or(i32::MAX),
             gold: report.gold.get(),

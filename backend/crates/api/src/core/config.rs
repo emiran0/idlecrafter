@@ -84,6 +84,8 @@ pub struct Config {
     pub ip_hash_secret: SecretString,
     /// Serve `/assets/<hash>.png` from the API (dev only; Caddy serves them in prod).
     pub serve_assets: bool,
+    /// Whole-request timeout, including waiting for the player's row lock.
+    pub request_timeout: std::time::Duration,
     pub limits: Limits,
 }
 
@@ -101,6 +103,7 @@ impl std::fmt::Debug for Config {
             .field("content_dir", &self.content_dir)
             .field("ip_hash_secret", &"[redacted]")
             .field("serve_assets", &self.serve_assets)
+            .field("request_timeout", &self.request_timeout)
             .field("limits", &self.limits)
             .finish()
     }
@@ -187,6 +190,16 @@ impl Config {
                 });
             }
         };
+        let timeout_secs: u64 = match get("REQUEST_TIMEOUT_SECS") {
+            Some(v) => parse("REQUEST_TIMEOUT_SECS", &v)?,
+            None => 15,
+        };
+        if timeout_secs == 0 {
+            return Err(ConfigError {
+                var: "REQUEST_TIMEOUT_SECS",
+                reason: "must be at least 1".into(),
+            });
+        }
         Ok(Self {
             database_url,
             database_max_connections,
@@ -199,6 +212,7 @@ impl Config {
             content_dir,
             ip_hash_secret,
             serve_assets,
+            request_timeout: std::time::Duration::from_secs(timeout_secs),
             limits: Limits::default(),
         })
     }
@@ -233,6 +247,11 @@ mod tests {
         assert_eq!(c.bind_addr.port(), 8080);
         assert_eq!(c.mailer, MailerKind::Log);
         assert!(!c.serve_assets);
+        assert_eq!(c.request_timeout.as_secs(), 15);
+        assert_eq!(
+            env(&[("REQUEST_TIMEOUT_SECS", "0")]).unwrap_err().var,
+            "REQUEST_TIMEOUT_SECS"
+        );
         assert!(env(&[("SERVE_ASSETS", "true")]).unwrap().serve_assets);
         assert_eq!(
             env(&[("SERVE_ASSETS", "yes")]).unwrap_err().var,

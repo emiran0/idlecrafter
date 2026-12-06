@@ -124,6 +124,7 @@ async fn fights_replay_from_their_seed(pool: db::PgPool) {
     assert_eq!(stored.body, f.body["battle"], "stored report = live report");
 
     let seed = stored.body["seed"].as_u64().unwrap();
+    assert!(i64::try_from(seed).is_ok(), "seeds fit Int64 clients");
     let outcome = domain::apply(
         &mut before,
         &rules(),

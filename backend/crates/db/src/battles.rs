@@ -10,7 +10,7 @@ pub struct NewBattle<'a> {
     pub biome: &'a str,
     pub difficulty: &'a str,
     pub monster: &'a str,
-    /// The engine's u64 seed, stored bit-for-bit as `bigint`.
+    /// The fight's seed (the API draws it in `0..=i64::MAX`, D37).
     pub seed: i64,
     pub won: bool,
     pub energy_spent: i32,

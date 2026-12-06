@@ -1,0 +1,7 @@
+# Fights give 8–100 XP each and cost energy, so the legacy production curve would take
+# thousands of fights per level. Level 3 (caves) after ~100 forest fights; level 10 at ~760k XP.
+[category]
+key = "combat"
+name = "Combat"
+icon = "category.combat"
+level_curve = { kind = "geometric", first = 500, ratio = 2.5, max_level = 10 }

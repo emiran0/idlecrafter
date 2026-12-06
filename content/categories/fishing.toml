@@ -1,0 +1,6 @@
+# Fishing is passive production like Mining, so it shares the legacy curve.
+[category]
+key = "fishing"
+name = "Fishing"
+icon = "category.fishing"
+level_curve = { kind = "table", xp = [0, 5000, 20000, 80000, 320000, 1280000, 5120000, 20480000, 81920000, 327680000] }

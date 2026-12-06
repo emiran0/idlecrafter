@@ -1,0 +1,10 @@
+# Tier 2 can't be crafted, so nothing needing tier 2 can ever run.
+[[equipment]]
+key = "mining.kiln"
+name = "Kiln"
+kind = "station"
+category = "mining"
+tiers = [
+  { tier = 1, queue_slots = 1, craft = { inputs = { "mining.stone" = 1 }, seconds = 1 } },
+  { tier = 2, queue_slots = 2 },
+]

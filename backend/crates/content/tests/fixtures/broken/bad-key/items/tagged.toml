@@ -1,0 +1,6 @@
+[[item]]
+key = "mining.shiny"
+name = "Shiny"
+category = "mining"
+gold_value = 1
+tags = ["Shiny Tag"]

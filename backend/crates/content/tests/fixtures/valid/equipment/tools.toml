@@ -1,0 +1,17 @@
+[[equipment]]
+key = "core.player_hands"
+name = "Your Hands"
+kind = "tool"
+untradable = true
+tiers = [{ tier = 1 }]
+
+[[equipment]]
+key = "mining.pickaxe"
+name = "Pickaxe"
+kind = "tool"
+category = "mining"
+tiers = [
+  { tier = 1, craft = { inputs = { "mining.stone" = 10 }, seconds = 1 } },
+  { tier = 2, level_req = 2, craft = { inputs = { "mining.copper_bar" = 5 }, gold = 20, seconds = 10 } },
+]
+upgrade_table = "tools.basic"

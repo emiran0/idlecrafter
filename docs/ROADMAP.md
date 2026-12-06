@@ -18,10 +18,10 @@ Docs: ARCHITECTURE, BACKEND §1–2, INFRA §2–4
 
 ## Phase 1: Content system + icons
 Docs: CONTENT, GAME_DESIGN, DESIGN_UI §3
-- [ ] `content` crate: schemas for every kind in CONTENT §3, loader, validator, `content_version`, icon manifest
-- [ ] `tools/csv2toml`: converts the old CSVs (see LEGACY) into `content/`
-- [ ] New content: Cooking category, stove station, about 8 meals. Combat: 2 biomes × 3 difficulties, about 10 monsters, starter weapons and armour, loot tables. Main quests 001–015 (tutorial). About 10 achievements
-- [ ] `tools/gen-icons` + generated placeholder icons + `_preview.png`
+- [x] `content` crate: schemas for every kind in CONTENT §3, loader, validator, `content_version`, icon manifest
+- [x] `tools/csv2toml`: converts the old CSVs (see LEGACY) into `content/`
+- [x] New content: Cooking category, stove station, about 8 meals. Combat: 2 biomes × 3 difficulties, about 10 monsters, starter weapons and armour, loot tables. Main quests 001–015 (tutorial). About 10 achievements
+- [x] `tools/gen-icons` + generated placeholder icons + `_preview.png`
 - **Done when:** `content check` passes on real content, and each broken fixture fails with a clear message.
 
 ## Phase 2: Domain engine + simulator

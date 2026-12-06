@@ -1,0 +1,2 @@
+code = "unreachable-input"
+contains = "needs `mining.moon_rock`, but nothing a player can reach produces it"

@@ -6,6 +6,8 @@ on:
     paths:
       - "content/**"
       - "backend/crates/content/**"
+      - "backend/crates/domain/**"
+      - "tools/gen-icons/**"
       - ".github/workflows/content-ci.yml"
 
 permissions:
@@ -26,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
-      - run: cargo run --locked -p content -- check
+      - run: cargo run --locked -p content -- check --strict
       # Phase 2: balance diff posted as a PR comment.
       #   Run `content simulate` on the base and head commits, diff the reports, and post the
       #   diff with a job that has `pull-requests: write` (and only that job).

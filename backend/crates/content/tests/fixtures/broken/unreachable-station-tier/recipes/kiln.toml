@@ -1,0 +1,7 @@
+[[recipe]]
+key = "mining.fired_bar"
+station = "mining.kiln"
+min_station_tier = 2
+inputs = { "mining.stone" = 1 }
+outputs = { "mining.copper_bar" = 1 }
+seconds = 5

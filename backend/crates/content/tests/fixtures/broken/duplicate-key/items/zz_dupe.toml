@@ -1,0 +1,5 @@
+[[item]]
+key = "mining.stone"
+name = "Stone Again"
+category = "mining"
+gold_value = 1

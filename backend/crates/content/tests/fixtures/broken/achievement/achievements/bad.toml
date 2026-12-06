@@ -1,0 +1,6 @@
+[[achievement]]
+key = "mining.nope_fan"
+name = "Nope"
+category = "mining"
+stat = "produced:mining.nope"
+tiers = [{ at = 1, xp = 1 }]

@@ -1,0 +1,6 @@
+# Crafted like Cooking (one potion per job), so the same gentle curve.
+[category]
+key = "alchemy"
+name = "Alchemy"
+icon = "category.alchemy"
+level_curve = { kind = "geometric", first = 1000, ratio = 3.0, max_level = 10 }

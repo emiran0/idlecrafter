@@ -1,0 +1,12 @@
+# Converted from the legacy prototype's CSVs by tools/csv2toml (see legacy_map.toml).
+# Hand-maintained from here on: edit freely, and comment why numbers change.
+
+[[producer]]
+equipment = "core.player_hands"
+tier = 1
+tick_seconds = 5
+outputs = [
+  { item = "woodcutting.oak_tree", chance = 0.01, qty = 1 },
+  { item = "woodcutting.pine_tree", chance = 0.005, qty = 1 },
+  { item = "woodcutting.maple_tree", chance = 0.0005, qty = 1 },
+]

@@ -1,0 +1,2 @@
+code = "untradable"
+contains = "quest materials must be `untradable = true`"

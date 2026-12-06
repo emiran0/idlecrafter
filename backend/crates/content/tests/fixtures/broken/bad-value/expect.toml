@@ -1,0 +1,2 @@
+code = "bad-value"
+contains = "stat_mult must be > 0"

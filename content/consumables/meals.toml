@@ -1,0 +1,44 @@
+# D18: meals are the only source of energy. A forest fight costs 5–12 energy and a cave
+# fight 8–18, so a grilled trout pays for one easy fight and a tuna feast for several hard ones.
+# Buffs last 30 minutes (1800 s), long enough for a session of fights.
+
+[[consumable]]
+item = "cooking.grilled_trout"
+effects = [{ kind = "restore_energy", amount = 8 }]
+
+[[consumable]]
+item = "cooking.berry_mash"
+effects = [{ kind = "restore_energy", amount = 6 }]
+
+[[consumable]]
+item = "cooking.wolf_steak"
+effects = [{ kind = "restore_energy", amount = 12 }]
+
+[[consumable]]
+item = "cooking.fish_stew"
+effects = [
+  { kind = "restore_energy", amount = 20 },
+  { kind = "stat_mod", stat = "attack", op = "mul", value = 1.05, duration_seconds = 1800 },
+]
+
+[[consumable]]
+item = "cooking.salmon_fillet"
+effects = [{ kind = "restore_energy", amount = 18 }]
+
+[[consumable]]
+item = "cooking.boar_roast"
+effects = [
+  { kind = "restore_energy", amount = 30 },
+  { kind = "stat_mod", stat = "defence", op = "mul", value = 1.1, duration_seconds = 1800 },
+]
+
+[[consumable]]
+item = "cooking.hearty_pie"
+effects = [{ kind = "restore_energy", amount = 45 }]
+
+[[consumable]]
+item = "cooking.tuna_feast"
+effects = [
+  { kind = "restore_energy", amount = 60 },
+  { kind = "stat_mod", stat = "crit_chance", op = "add", value = 0.05, duration_seconds = 1800 },
+]

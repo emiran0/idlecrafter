@@ -3,64 +3,89 @@
 //!
 //! Must not touch the database.
 
-use std::fmt;
+mod diag;
+mod load;
+pub mod schema;
+mod source;
+mod validate;
+mod version;
 
-/// A CLI subcommand of the `content` binary.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Command {
-    /// Validate everything under `content/`.
-    Check,
+use std::path::{Path, PathBuf};
+
+pub use diag::{Diagnostic, ERROR_CODES, Severity, WARNING_CODES};
+pub use load::{CONFIG_FILE, Content, Entry, IconOwner, IconRef, Map};
+pub use source::{ICON_DIR, Sources};
+pub use version::{content_version, icon_manifest};
+
+/// Result of loading and validating a content tree.
+#[derive(Debug)]
+pub struct Report {
+    /// `None` when `config.toml` is missing or doesn't parse.
+    pub content: Option<Content>,
+    /// Sorted: errors first, then by file.
+    pub diagnostics: Vec<Diagnostic>,
+    pub version: String,
 }
 
-/// Why the command line could not be parsed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum UsageError {
-    Missing,
-    Unknown(String),
-}
+impl Report {
+    pub fn errors(&self) -> impl Iterator<Item = &Diagnostic> {
+        self.diagnostics
+            .iter()
+            .filter(|d| d.severity == Severity::Error)
+    }
 
-impl fmt::Display for UsageError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Missing => write!(f, "missing subcommand"),
-            Self::Unknown(cmd) => write!(f, "unknown subcommand `{cmd}`"),
-        }
+    pub fn warnings(&self) -> impl Iterator<Item = &Diagnostic> {
+        self.diagnostics
+            .iter()
+            .filter(|d| d.severity == Severity::Warning)
+    }
+
+    pub fn is_ok(&self) -> bool {
+        self.content.is_some() && self.errors().next().is_none()
     }
 }
 
-impl std::error::Error for UsageError {}
-
-/// Parses the arguments that follow the program name.
-pub fn parse_args<I, S>(args: I) -> Result<Command, UsageError>
-where
-    I: IntoIterator<Item = S>,
-    S: AsRef<str>,
-{
-    let mut args = args.into_iter();
-    match args.next() {
-        None => Err(UsageError::Missing),
-        Some(cmd) => match cmd.as_ref() {
-            "check" => Ok(Command::Check),
-            other => Err(UsageError::Unknown(other.to_owned())),
-        },
+/// Loads and validates content held in memory. With `strict`, missing icons are errors
+/// (CI); otherwise they are warnings (local development).
+pub fn check(sources: &Sources, strict: bool) -> Report {
+    let mut diags = diag::Diags::default();
+    let content = load::load(sources, &mut diags);
+    if let Some(c) = &content {
+        validate::validate(c, sources, strict, &mut diags);
+    }
+    let mut diagnostics = diags.list;
+    diagnostics.sort_by(|a, b| {
+        b.severity
+            .cmp(&a.severity)
+            .then_with(|| a.file.cmp(&b.file))
+            .then_with(|| a.key.cmp(&b.key))
+    });
+    Report {
+        content,
+        diagnostics,
+        version: content_version(sources),
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+/// Reads `dir` and validates it.
+pub fn check_dir(dir: &Path, strict: bool) -> std::io::Result<Report> {
+    Ok(check(&Sources::from_dir(dir)?, strict))
+}
 
-    #[test]
-    fn parses_check() {
-        assert_eq!(parse_args(["check"]), Ok(Command::Check));
+/// Loads content that must be valid (used by tools such as `gen-icons`). Missing icons are
+/// allowed; any error is returned as text.
+pub fn load_dir(dir: &Path) -> Result<(Content, Sources), String> {
+    let sources = Sources::from_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let report = check(&sources, false);
+    let errors: Vec<String> = report.errors().map(ToString::to_string).collect();
+    match report.content {
+        Some(c) if errors.is_empty() => Ok((c, sources)),
+        _ => Err(errors.join("\n")),
     }
+}
 
-    #[test]
-    fn rejects_missing_and_unknown() {
-        assert_eq!(parse_args(Vec::<&str>::new()), Err(UsageError::Missing));
-        assert_eq!(
-            parse_args(["nope"]),
-            Err(UsageError::Unknown("nope".to_owned()))
-        );
-    }
+/// The content directory: `--dir` flag, else `CONTENT_DIR`, else `./content`.
+pub fn resolve_dir(flag: Option<PathBuf>) -> PathBuf {
+    flag.or_else(|| std::env::var_os("CONTENT_DIR").map(PathBuf::from))
+        .unwrap_or_else(|| PathBuf::from("content"))
 }

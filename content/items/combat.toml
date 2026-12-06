@@ -1,0 +1,102 @@
+# Monster drops. Meats feed Cooking; pelts, silk, cores and hides feed gear.
+
+[[item]]
+key = "combat.slime_gel"
+name = "Slime Gel"
+description = "Wobbly. Sells for a little."
+category = "combat"
+gold_value = 2
+xp = 2
+tags = ["drop"]
+
+[[item]]
+key = "combat.rat_tail"
+name = "Rat Tail"
+description = "A trophy nobody wants."
+category = "combat"
+gold_value = 3
+xp = 2
+tags = ["drop"]
+
+[[item]]
+key = "combat.wolf_meat"
+name = "Wolf Meat"
+description = "Raw meat. Better cooked."
+category = "combat"
+gold_value = 6
+xp = 4
+tags = ["drop", "meat"]
+
+[[item]]
+key = "combat.wolf_pelt"
+name = "Wolf Pelt"
+description = "Warm grey fur for light armour."
+category = "combat"
+gold_value = 12
+xp = 5
+tags = ["drop", "pelt"]
+
+[[item]]
+key = "combat.boar_meat"
+name = "Boar Meat"
+description = "Rich, fatty meat."
+category = "combat"
+gold_value = 10
+xp = 6
+tags = ["drop", "meat"]
+
+[[item]]
+key = "combat.boar_tusk"
+name = "Boar Tusk"
+description = "Curved and sharp."
+category = "combat"
+gold_value = 18
+xp = 8
+tags = ["drop"]
+
+[[item]]
+key = "combat.bat_wing"
+name = "Bat Wing"
+description = "Leathery and thin."
+category = "combat"
+gold_value = 15
+xp = 8
+tags = ["drop"]
+
+[[item]]
+key = "combat.spider_silk"
+name = "Spider Silk"
+description = "Stronger than it looks."
+category = "combat"
+gold_value = 25
+xp = 10
+tags = ["drop"]
+
+[[item]]
+key = "combat.golem_core"
+name = "Golem Core"
+description = "Still faintly warm."
+category = "combat"
+gold_value = 80
+xp = 25
+tags = ["drop"]
+
+[[item]]
+key = "combat.troll_hide"
+name = "Troll Hide"
+description = "Thick enough to stop a blade."
+category = "combat"
+gold_value = 120
+xp = 30
+tags = ["drop"]
+
+# D15: quest materials can't be traded or quick-sold. Used for upgrade milestones
+# (upgrades/standard.toml `special`).
+[[item]]
+key = "quest.ancient_whetstone"
+name = "Ancient Whetstone"
+description = "Worn smooth by centuries of blades."
+category = "combat"
+gold_value = 0
+untradable = true
+tags = ["quest_material"]

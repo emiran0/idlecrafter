@@ -1,0 +1,55 @@
+# Forest drops make the first armour set; cave drops the next.
+
+[[equipment]]
+key = "combat.pelt_hood"
+name = "Pelt Hood"
+kind = "armour"
+slot = "head"
+category = "combat"
+tiers = [{ tier = 1, stats = { defence = 1, hp = 5 }, craft = { inputs = { "combat.wolf_pelt" = 4 }, seconds = 20 } }]
+upgrade_table = "armour.standard"
+
+[[equipment]]
+key = "combat.pelt_vest"
+name = "Pelt Vest"
+kind = "armour"
+slot = "chest"
+category = "combat"
+tiers = [{ tier = 1, stats = { defence = 3, hp = 10 }, craft = { inputs = { "combat.wolf_pelt" = 8 }, seconds = 30 } }]
+upgrade_table = "armour.standard"
+
+[[equipment]]
+key = "combat.pelt_boots"
+name = "Pelt Boots"
+kind = "armour"
+slot = "feet"
+category = "combat"
+tiers = [{ tier = 1, stats = { defence = 1, speed = 1 }, craft = { inputs = { "combat.wolf_pelt" = 3, "combat.boar_tusk" = 1 }, seconds = 20 } }]
+upgrade_table = "armour.standard"
+
+[[equipment]]
+key = "combat.copper_helm"
+name = "Copper Helm"
+kind = "armour"
+slot = "head"
+category = "combat"
+tiers = [{ tier = 1, level_req = 2, stats = { defence = 3 }, craft = { inputs = { "mining.copper_bar" = 12 }, seconds = 30 } }]
+upgrade_table = "armour.standard"
+
+[[equipment]]
+key = "combat.silk_gloves"
+name = "Silk Gloves"
+kind = "armour"
+slot = "hands"
+category = "combat"
+tiers = [{ tier = 1, level_req = 5, stats = { attack = 1, crit_chance = 0.03 }, craft = { inputs = { "combat.spider_silk" = 6 }, seconds = 40 } }]
+upgrade_table = "armour.standard"
+
+[[equipment]]
+key = "combat.troll_plate"
+name = "Troll Plate"
+kind = "armour"
+slot = "chest"
+category = "combat"
+tiers = [{ tier = 1, level_req = 8, stats = { defence = 9, hp = 30 }, craft = { inputs = { "combat.troll_hide" = 6, "mining.iron_bar" = 20 }, seconds = 120 } }]
+upgrade_table = "armour.standard"

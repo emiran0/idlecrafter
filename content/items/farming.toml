@@ -1,0 +1,92 @@
+# Converted from the legacy prototype's CSVs by tools/csv2toml (see legacy_map.toml).
+# Hand-maintained from here on: edit freely, and comment why numbers change.
+
+[[item]]
+key = "farming.moonberry_seed"
+name = "Moonberry Seed"
+description = "A seed which commonly can be found."
+category = "farming"
+gold_value = 0
+xp = 40
+tags = ["seed"]
+
+[[item]]
+key = "farming.sungrain_seed"
+name = "Sungrain Seed"
+description = "A seed which ocassionally can be found."
+category = "farming"
+gold_value = 0
+xp = 80
+tags = ["seed"]
+
+[[item]]
+key = "farming.fireleaf_seed"
+name = "Fireleaf Seed"
+description = "A seed which rarely can be found."
+category = "farming"
+gold_value = 0
+xp = 300
+tags = ["seed"]
+
+[[item]]
+key = "farming.aquasprout_seed"
+name = "Aquasprout Seed"
+description = "A seed which very rarely can be found."
+category = "farming"
+gold_value = 0
+xp = 500
+tags = ["seed"]
+
+[[item]]
+key = "farming.nightshade_seed"
+name = "Nightshade Seed"
+description = "A seed which almost never can be found."
+category = "farming"
+gold_value = 0
+xp = 1000
+tags = ["seed"]
+
+[[item]]
+key = "farming.lunar_berries"
+name = "Lunar Berries"
+description = "Used for special things."
+category = "farming"
+gold_value = 0
+xp = 80
+tags = ["crop"]
+
+[[item]]
+key = "farming.golden_sheaf"
+name = "Golden Sheaf"
+description = "Used for special things."
+category = "farming"
+gold_value = 0
+xp = 160
+tags = ["crop"]
+
+[[item]]
+key = "farming.blazeboom"
+name = "Blazeboom"
+description = "Used for special things."
+category = "farming"
+gold_value = 0
+xp = 500
+tags = ["crop"]
+
+[[item]]
+key = "farming.tidefruits"
+name = "Tidefruits"
+description = "Used for special things."
+category = "farming"
+gold_value = 0
+xp = 800
+tags = ["crop"]
+
+[[item]]
+key = "farming.midnight_petals"
+name = "Midnight Petals"
+description = "Used for special things."
+category = "farming"
+gold_value = 0
+xp = 1500
+tags = ["crop"]

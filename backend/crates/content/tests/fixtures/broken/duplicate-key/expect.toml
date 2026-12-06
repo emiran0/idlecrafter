@@ -1,0 +1,2 @@
+code = "duplicate-key"
+contains = "item `mining.stone` is already defined in items/mining.toml"

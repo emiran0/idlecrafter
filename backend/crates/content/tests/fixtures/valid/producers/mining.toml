@@ -1,0 +1,24 @@
+[[producer]]
+equipment = "core.player_hands"
+tier = 1
+tick_seconds = 10
+outputs = [{ item = "mining.stone", chance = 0.5, qty = 1 }]
+
+[[producer]]
+equipment = "mining.pickaxe"
+tier = 1
+tick_seconds = 5
+storage_cap = 500
+outputs = [
+  { item = "mining.stone", chance = 0.5, qty = 1 },
+  { item = "mining.copper_ore", chance = 0.25, qty = 1 },
+]
+
+[[producer]]
+equipment = "mining.pickaxe"
+tier = 2
+tick_seconds = 5
+outputs = [
+  { item = "mining.stone", chance = 0.6, qty = 2 },
+  { item = "mining.copper_ore", chance = 0.3, qty = 1, inputs = { "mining.stone" = 1 } },
+]

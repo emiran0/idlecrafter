@@ -1,0 +1,5 @@
+[category]
+key = "cooking"
+name = "Cooking"
+icon = "category.cooking"
+level_curve = { kind = "geometric", first = 100, ratio = 2.0, max_level = 5 }

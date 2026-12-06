@@ -1,0 +1,24 @@
+# Cost at level n = base × growth^(n−1). Milestone levels also need quest materials (D15),
+# which keeps quests relevant for late-game gear.
+
+[[upgrade_table]]
+key = "weapons.standard"
+max_level = 10
+cost = { gold = { base = 50, growth = 1.6 }, materials = [{ item = "mining.iron_bar", base = 5, growth = 1.4 }] }
+stat_growth_pct_per_level = 8
+special = { 5 = { "quest.ancient_whetstone" = 1 }, 10 = { "quest.ancient_whetstone" = 3 } }
+
+[[upgrade_table]]
+key = "armour.standard"
+max_level = 10
+cost = { gold = { base = 40, growth = 1.5 }, materials = [{ item = "mining.copper_bar", base = 4, growth = 1.4 }] }
+stat_growth_pct_per_level = 6
+special = { 5 = { "quest.ancient_whetstone" = 1 }, 10 = { "quest.ancient_whetstone" = 2 } }
+
+# Tools have no combat stats; stat growth applies to their production chances.
+[[upgrade_table]]
+key = "tools.standard"
+max_level = 5
+cost = { gold = { base = 100, growth = 1.8 }, materials = [{ item = "mining.iron_bar", base = 10, growth = 1.5 }] }
+stat_growth_pct_per_level = 5
+special = { 5 = { "quest.ancient_whetstone" = 1 } }

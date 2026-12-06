@@ -1,0 +1,6 @@
+[[item]]
+key = "mining.gravel"
+name = "Gravel"
+category = "mining"
+gold_value = 1
+colour = "grey"

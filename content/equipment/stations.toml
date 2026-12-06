@@ -1,0 +1,63 @@
+# Converted from the legacy prototype's CSVs by tools/csv2toml (see legacy_map.toml).
+# Hand-maintained from here on: edit freely, and comment why numbers change.
+
+[[equipment]]
+key = "alchemy.mortar_and_pestle"
+name = "Mortar and Pestle"
+description = "Used to grind ingredients."
+kind = "station"
+category = "alchemy"
+# Legacy had no recipe for the mortar (Phase 1 fill-in): stone and a few copper bars, like the
+# stove, so Alchemy opens up in the early game.
+tiers = [
+  { tier = 1, craft = { inputs = { "mining.stone" = 50, "mining.copper_bar" = 10 }, seconds = 10 }, queue_slots = 1 },
+  { tier = 2, queue_slots = 2 },
+  { tier = 3, queue_slots = 3 },
+]
+
+[[equipment]]
+key = "cooking.stove"
+name = "Stove"
+description = "Turns raw food into meals that restore energy."
+kind = "station"
+category = "cooking"
+# Tier 1 needs only copper so the tutorial reaches its first meal (main.009) quickly.
+tiers = [
+  { tier = 1, craft = { inputs = { "mining.stone" = 50, "mining.copper_bar" = 5 }, seconds = 10 }, queue_slots = 2 },
+  { tier = 2, level_req = 3, craft = { inputs = { "mining.iron_bar" = 30, "woodcutting.oak_log" = 40 }, seconds = 60 }, queue_slots = 3 },
+]
+
+[[equipment]]
+key = "farming.field"
+name = "Planting Field"
+description = "The area of the planting."
+kind = "station"
+category = "farming"
+max_instances = 3
+tiers = [
+  { tier = 1, craft = { inputs = { "woodcutting.oak_log" = 400 }, seconds = 1 }, queue_slots = 1 },
+]
+
+[[equipment]]
+key = "mining.furnace"
+name = "Furnace"
+description = "Used to smelt ores into metals."
+kind = "station"
+category = "mining"
+tiers = [
+  { tier = 1, craft = { inputs = { "mining.stone" = 200 }, seconds = 1 }, queue_slots = 1 },
+  { tier = 2, queue_slots = 2 },
+  { tier = 3, queue_slots = 3 },
+]
+
+[[equipment]]
+key = "woodcutting.axe"
+name = "Axe"
+description = "Used to cut trees."
+kind = "station"
+category = "woodcutting"
+tiers = [
+  { tier = 1, craft = { inputs = { "mining.iron_bar" = 50 }, seconds = 1 }, queue_slots = 1 },
+  { tier = 2, queue_slots = 2 },
+  { tier = 3, queue_slots = 3 },
+]

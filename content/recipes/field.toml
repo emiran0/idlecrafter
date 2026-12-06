@@ -1,0 +1,42 @@
+# Converted from the legacy prototype's CSVs by tools/csv2toml (see legacy_map.toml).
+# Hand-maintained from here on: edit freely, and comment why numbers change.
+
+[[recipe]]
+key = "farming.blazeboom"
+station = "farming.field"
+min_station_tier = 1
+inputs = { "farming.fireleaf_seed" = 1 }
+outputs = { "farming.blazeboom" = 3 }
+seconds = 300
+
+[[recipe]]
+key = "farming.golden_sheaf"
+station = "farming.field"
+min_station_tier = 1
+inputs = { "farming.sungrain_seed" = 1 }
+outputs = { "farming.golden_sheaf" = 5 }
+seconds = 120
+
+[[recipe]]
+key = "farming.lunar_berries"
+station = "farming.field"
+min_station_tier = 1
+inputs = { "farming.moonberry_seed" = 1 }
+outputs = { "farming.lunar_berries" = 5 }
+seconds = 60
+
+[[recipe]]
+key = "farming.midnight_petals"
+station = "farming.field"
+min_station_tier = 1
+inputs = { "farming.nightshade_seed" = 1 }
+outputs = { "farming.midnight_petals" = 1 }
+seconds = 3600
+
+[[recipe]]
+key = "farming.tidefruits"
+station = "farming.field"
+min_station_tier = 1
+inputs = { "farming.aquasprout_seed" = 1 }
+outputs = { "farming.tidefruits" = 10 }
+seconds = 600

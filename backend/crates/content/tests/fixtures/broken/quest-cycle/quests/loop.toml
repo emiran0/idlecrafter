@@ -1,0 +1,13 @@
+[[quest]]
+key = "side.a"
+chain = "side"
+title = "A"
+objective = { kind = "pay_gold", gold = 1 }
+next = "side.b"
+
+[[quest]]
+key = "side.b"
+chain = "side"
+title = "B"
+objective = { kind = "pay_gold", gold = 1 }
+next = "side.a"

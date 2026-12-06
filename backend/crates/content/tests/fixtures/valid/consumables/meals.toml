@@ -1,0 +1,7 @@
+[[consumable]]
+item = "cooking.stone_soup"
+effects = [
+  { kind = "restore_energy", amount = 10 },
+  { kind = "stat_mod", stat = "attack", op = "mul", value = 1.05, duration_seconds = 600 },
+  { kind = "stat_mod", stat = "tick_speed", op = "mul", value = 1.1, duration_seconds = 600, target = "category:mining" },
+]

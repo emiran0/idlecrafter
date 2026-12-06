@@ -1,0 +1,40 @@
+# Legacy potions had no recipes (Phase 1 fill-in). Each potion uses the crop that matches its
+# rarity, so stronger buffs need rarer seeds.
+
+[[recipe]]
+key = "alchemy.enhanced_yield"
+station = "alchemy.mortar_and_pestle"
+inputs = { "farming.lunar_berries" = 3 }
+outputs = { "alchemy.enhanced_yield" = 1 }
+seconds = 60
+
+[[recipe]]
+key = "alchemy.miners_brew"
+station = "alchemy.mortar_and_pestle"
+inputs = { "farming.golden_sheaf" = 3, "mining.copper_bar" = 1 }
+outputs = { "alchemy.miners_brew" = 1 }
+seconds = 120
+
+[[recipe]]
+key = "alchemy.lumberjacks_strength"
+station = "alchemy.mortar_and_pestle"
+level_req = { alchemy = 2 }
+inputs = { "farming.blazeboom" = 2, "woodcutting.oak_log" = 10 }
+outputs = { "alchemy.lumberjacks_strength" = 1 }
+seconds = 180
+
+[[recipe]]
+key = "alchemy.fishermans_elixir"
+station = "alchemy.mortar_and_pestle"
+level_req = { alchemy = 3 }
+inputs = { "farming.tidefruits" = 2, "fishing.trout" = 2 }
+outputs = { "alchemy.fishermans_elixir" = 1 }
+seconds = 240
+
+[[recipe]]
+key = "alchemy.smelters_draught"
+station = "alchemy.mortar_and_pestle"
+level_req = { alchemy = 4 }
+inputs = { "farming.midnight_petals" = 1, "mining.iron_bar" = 2 }
+outputs = { "alchemy.smelters_draught" = 1 }
+seconds = 300

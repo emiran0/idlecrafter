@@ -1,0 +1,8 @@
+# Meals are crafted one at a time from limited ingredients, so the curve is far gentler than
+# the production curve: level 2 after roughly 50 grilled trout. First guess; Phase 2's
+# simulator tunes it.
+[category]
+key = "cooking"
+name = "Cooking"
+icon = "category.cooking"
+level_curve = { kind = "geometric", first = 1000, ratio = 3.0, max_level = 10 }

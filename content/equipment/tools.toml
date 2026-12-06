@@ -1,0 +1,77 @@
+# Converted from the legacy prototype's CSVs by tools/csv2toml (see legacy_map.toml).
+# Hand-maintained from here on: edit freely, and comment why numbers change.
+
+[[equipment]]
+key = "farming.rake"
+name = "Rake"
+description = "Used to rake the ground."
+kind = "tool"
+category = "farming"
+tiers = [
+  { tier = 1, craft = { inputs = { "mining.iron_bar" = 40, "woodcutting.oak_log" = 100 }, seconds = 1 } },
+  { tier = 2 },
+  { tier = 3 },
+]
+upgrade_table = "tools.standard"
+
+[[equipment]]
+key = "fishing.rod"
+name = "Fishing Rod"
+description = "Used to catch fish."
+kind = "tool"
+category = "fishing"
+# Legacy had no recipe for the rod (Phase 1 fill-in). Tier 1 is cheap because the tutorial
+# (main.007) crafts it right after the first copper bars; higher tiers follow the pickaxe's
+# pattern of bars + logs.
+tiers = [
+  { tier = 1, craft = { inputs = { "mining.copper_bar" = 5, "mining.stone" = 20 }, seconds = 5 } },
+  { tier = 2, level_req = 3, craft = { inputs = { "mining.iron_bar" = 40, "woodcutting.pine_log" = 50 }, seconds = 30 } },
+  { tier = 3, level_req = 5, craft = { inputs = { "mining.silver_bar" = 40, "woodcutting.maple_log" = 60 }, seconds = 60 } },
+]
+upgrade_table = "tools.standard"
+
+[[equipment]]
+key = "mining.drill"
+name = "Drill"
+description = "Used to drill into the ground."
+kind = "tool"
+category = "mining"
+max_instances = 3
+tiers = [
+  { tier = 1, level_req = 2, craft = { inputs = { "mining.iron_bar" = 50 }, seconds = 1 } },
+]
+
+[[equipment]]
+key = "mining.oil_extractor"
+name = "Oil Extractor"
+description = "Used to extract oil from the ground."
+kind = "tool"
+category = "mining"
+tiers = [
+  { tier = 1, level_req = 2, craft = { inputs = { "mining.copper_bar" = 100, "mining.iron_bar" = 200 }, seconds = 1 } },
+  { tier = 2 },
+  { tier = 3 },
+]
+
+[[equipment]]
+key = "mining.pickaxe"
+name = "Pickaxe"
+description = "The classic mining tool, used for many things."
+kind = "tool"
+category = "mining"
+tiers = [
+  { tier = 1, craft = { inputs = { "mining.stone" = 10 }, seconds = 1 } },
+  { tier = 2, level_req = 3, craft = { inputs = { "mining.iron_bar" = 800, "mining.silver_bar" = 400, "woodcutting.pine_log" = 250 }, seconds = 1 } },
+  { tier = 3, level_req = 5, craft = { inputs = { "mining.emerald" = 5, "mining.gold_bar" = 200, "woodcutting.maple_log" = 400 }, seconds = 1 } },
+]
+upgrade_table = "tools.standard"
+
+[[equipment]]
+key = "core.player_hands"
+name = "Your Hands"
+description = "Your first tool: you, gathering what you can by hand."
+kind = "tool"
+untradable = true
+tiers = [
+  { tier = 1 },
+]

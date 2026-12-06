@@ -1,0 +1,5 @@
+[[quest]]
+key = "main.099_orphan"
+chain = "main"
+title = "Orphan"
+objective = { kind = "pay_gold", gold = 1 }

@@ -1,0 +1,14 @@
+# Gitleaks config: the default rules, plus one narrow exception.
+title = "idlecrafter"
+
+[extend]
+useDefault = true
+
+# Game content keys (`key = "main.002_strike_the_rock"`) trip the generic-api-key rule because
+# of their digits and underscores. Only a line that is *exactly* `key = "<content key>"` is
+# exempt: lowercase dotted snake_case, the format `domain::ContentKey` enforces. Nothing else in
+# those files, and no other line shape, is skipped.
+[allowlist]
+description = "content keys in game data"
+regexTarget = "line"
+regexes = ['''^\s*key\s*=\s*"[a-z0-9_]+(\.[a-z0-9_]+)+"\s*$''']

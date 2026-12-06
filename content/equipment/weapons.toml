@@ -1,0 +1,31 @@
+# Each weapon roughly doubles the previous one's damage against same-level defence.
+
+[[equipment]]
+key = "combat.copper_sword"
+name = "Copper Sword"
+description = "Soft metal, sharp edge. The tutorial's first weapon (main.013)."
+kind = "weapon"
+slot = "weapon"
+category = "combat"
+tiers = [{ tier = 1, stats = { attack = 4 }, craft = { inputs = { "mining.copper_bar" = 10, "mining.stone" = 20 }, seconds = 30 } }]
+upgrade_table = "weapons.standard"
+
+[[equipment]]
+key = "combat.iron_sword"
+name = "Iron Sword"
+description = "A reliable blade for the caves."
+kind = "weapon"
+slot = "weapon"
+category = "combat"
+tiers = [{ tier = 1, level_req = 3, stats = { attack = 8, speed = 1 }, craft = { inputs = { "mining.iron_bar" = 20, "woodcutting.oak_log" = 5 }, seconds = 60 } }]
+upgrade_table = "weapons.standard"
+
+[[equipment]]
+key = "combat.silver_rapier"
+name = "Silver Rapier"
+description = "Light and fast; finds the gaps in armour."
+kind = "weapon"
+slot = "weapon"
+category = "combat"
+tiers = [{ tier = 1, level_req = 6, stats = { attack = 12, speed = 2, crit_chance = 0.05 }, craft = { inputs = { "mining.silver_bar" = 15, "combat.golem_core" = 2 }, seconds = 120 } }]
+upgrade_table = "weapons.standard"

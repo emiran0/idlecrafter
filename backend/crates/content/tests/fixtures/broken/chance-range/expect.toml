@@ -1,0 +1,2 @@
+code = "chance-range"
+contains = "chance 1.5 must be in (0, 1]"

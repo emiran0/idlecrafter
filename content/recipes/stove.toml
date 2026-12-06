@@ -1,0 +1,65 @@
+# Meals. Energy restored grows faster than ingredient cost, so better meals are worth the
+# effort; higher Cooking levels gate the best ones.
+
+[[recipe]]
+key = "cooking.grilled_trout"
+station = "cooking.stove"
+inputs = { "fishing.trout" = 1 }
+outputs = { "cooking.grilled_trout" = 1 }
+seconds = 20
+
+[[recipe]]
+key = "cooking.berry_mash"
+station = "cooking.stove"
+inputs = { "farming.lunar_berries" = 3 }
+outputs = { "cooking.berry_mash" = 1 }
+seconds = 20
+
+[[recipe]]
+key = "cooking.wolf_steak"
+station = "cooking.stove"
+inputs = { "combat.wolf_meat" = 1 }
+outputs = { "cooking.wolf_steak" = 1 }
+seconds = 30
+
+[[recipe]]
+key = "cooking.fish_stew"
+station = "cooking.stove"
+level_req = { cooking = 2 }
+inputs = { "fishing.trout" = 2, "farming.golden_sheaf" = 1 }
+outputs = { "cooking.fish_stew" = 1 }
+seconds = 45
+
+[[recipe]]
+key = "cooking.salmon_fillet"
+station = "cooking.stove"
+level_req = { cooking = 2 }
+inputs = { "fishing.salmon" = 1 }
+outputs = { "cooking.salmon_fillet" = 1 }
+seconds = 40
+
+[[recipe]]
+key = "cooking.boar_roast"
+station = "cooking.stove"
+level_req = { cooking = 3 }
+inputs = { "combat.boar_meat" = 2, "farming.golden_sheaf" = 1 }
+outputs = { "cooking.boar_roast" = 1 }
+seconds = 60
+
+[[recipe]]
+key = "cooking.hearty_pie"
+station = "cooking.stove"
+min_station_tier = 2
+level_req = { cooking = 4 }
+inputs = { "combat.boar_meat" = 1, "combat.wolf_meat" = 1, "farming.tidefruits" = 2 }
+outputs = { "cooking.hearty_pie" = 1 }
+seconds = 90
+
+[[recipe]]
+key = "cooking.tuna_feast"
+station = "cooking.stove"
+min_station_tier = 2
+level_req = { cooking = 5 }
+inputs = { "fishing.tuna" = 1, "farming.blazeboom" = 1 }
+outputs = { "cooking.tuna_feast" = 1 }
+seconds = 120

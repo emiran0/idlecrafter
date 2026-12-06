@@ -1,0 +1,75 @@
+# Converted from the legacy prototype's CSVs by tools/csv2toml (see legacy_map.toml).
+# Hand-maintained from here on: edit freely, and comment why numbers change.
+
+[[producer]]
+equipment = "mining.drill"
+tier = 1
+tick_seconds = 5
+outputs = [
+  { item = "mining.stone", chance = 0.5, qty = 2, inputs = { "mining.oil" = 1 } },
+  { item = "mining.copper_ore", chance = 0.25, qty = 1, inputs = { "mining.oil" = 1 } },
+  { item = "mining.iron_ore", chance = 0.1, qty = 1, inputs = { "mining.oil" = 1 } },
+  { item = "mining.silver_ore", chance = 0.04, qty = 1, inputs = { "mining.oil" = 1 } },
+  { item = "mining.gold_ore", chance = 0.02, qty = 1, inputs = { "mining.oil" = 1 } },
+  # Legacy titanium had a probability but nothing produced it (Phase 1 fill-in).
+  { item = "mining.titanium_ore", chance = 0.002, qty = 1, inputs = { "mining.oil" = 1 } },
+  { item = "mining.emerald", chance = 0.0005, qty = 1, inputs = { "mining.oil" = 1 } },
+  { item = "mining.diamond", chance = 0.00002, qty = 1, inputs = { "mining.oil" = 1 } },
+]
+
+[[producer]]
+equipment = "mining.oil_extractor"
+tier = 1
+tick_seconds = 5
+storage_cap = 400
+outputs = [
+  { item = "mining.oil", chance = 1.0, qty = 2 },
+]
+
+[[producer]]
+equipment = "mining.oil_extractor"
+tier = 2
+tick_seconds = 5
+storage_cap = 1200
+outputs = [
+  { item = "mining.oil", chance = 1.0, qty = 10 },
+]
+
+[[producer]]
+equipment = "mining.oil_extractor"
+tier = 3
+tick_seconds = 5
+storage_cap = 4000
+outputs = [
+  { item = "mining.oil", chance = 1.0, qty = 24 },
+]
+
+[[producer]]
+equipment = "mining.pickaxe"
+tier = 1
+tick_seconds = 5
+outputs = [
+  { item = "mining.stone", chance = 0.5, qty = 1 },
+  { item = "mining.copper_ore", chance = 0.25, qty = 1 },
+  { item = "mining.iron_ore", chance = 0.1, qty = 1 },
+]
+
+[[producer]]
+equipment = "mining.pickaxe"
+tier = 2
+tick_seconds = 5
+outputs = [
+  { item = "mining.stone", chance = 0.6, qty = 1 },
+  { item = "mining.copper_ore", chance = 0.3, qty = 1 },
+  { item = "mining.iron_ore", chance = 0.12, qty = 1 },
+]
+
+[[producer]]
+equipment = "mining.pickaxe"
+tier = 3
+tick_seconds = 5
+outputs = [
+  { item = "mining.stone", chance = 0.75, qty = 1 },
+  { item = "mining.copper_ore", chance = 0.375, qty = 1 },
+  { item = "mining.iron_ore", chance = 0.15, qty = 1 },
+]

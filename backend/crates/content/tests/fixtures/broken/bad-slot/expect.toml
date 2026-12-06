@@ -1,0 +1,2 @@
+code = "bad-slot"
+contains = "slot `tail` is not in config.equipment_slots"

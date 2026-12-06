@@ -198,7 +198,7 @@ mod tests {
             ("DATABASE_URL", "postgres://u:p@localhost/db"),
             ("PUBLIC_BASE_URL", "http://localhost:8080"),
             ("ASSET_BASE_URL", "http://localhost:8080/assets"),
-            ("IP_HASH_SECRET", "0123456789abcdef"),
+            ("IP_HASH_SECRET", "unit-test-ip-hash-key"),
         ]
         .into_iter()
         .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -217,7 +217,7 @@ mod tests {
         assert_eq!(c.mailer, MailerKind::Log);
         let dbg = format!("{c:?}");
         assert!(!dbg.contains("u:p@"), "{dbg}");
-        assert!(!dbg.contains("0123456789abcdef"), "{dbg}");
+        assert!(!dbg.contains("unit-test-ip-hash-key"), "{dbg}");
     }
 
     #[test]

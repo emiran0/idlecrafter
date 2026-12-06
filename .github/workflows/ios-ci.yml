@@ -1,0 +1,32 @@
+# iOS checks (docs/INFRA.md §4). Stub until the Xcode project lands in Phase 9; it runs on
+# ubuntu so it costs no macOS minutes until then.
+name: ios-ci
+
+on:
+  pull_request:
+    paths:
+      - "ios/**"
+      - "openapi/**"
+      - ".github/workflows/ios-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: xcodebuild test (stub)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Skip until Phase 9
+        run: |
+          if [ -d ios/IdleCrafter.xcodeproj ]; then
+            echo "::error::ios/IdleCrafter.xcodeproj exists: replace this stub with the macOS job (regenerate APIClient, xcodebuild test on the iOS 26 simulator)."
+            exit 1
+          fi
+          echo "No Xcode project yet (Phase 9). Nothing to test."

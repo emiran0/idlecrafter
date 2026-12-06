@@ -1,0 +1,4 @@
+# Local development: `docker compose up -d` starts Postgres only.
+# The definition lives in deploy/ next to the staging and prod stacks.
+include:
+  - deploy/compose.local.yml

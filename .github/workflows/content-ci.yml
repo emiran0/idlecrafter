@@ -1,0 +1,32 @@
+# Content checks (docs/INFRA.md §4): runs when game data or the content crate changes.
+name: content-ci
+
+on:
+  pull_request:
+    paths:
+      - "content/**"
+      - "backend/crates/content/**"
+      - ".github/workflows/content-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: content check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+      - run: cargo run --locked -p content -- check
+      # Phase 2: balance diff posted as a PR comment.
+      #   Run `content simulate` on the base and head commits, diff the reports, and post the
+      #   diff with a job that has `pull-requests: write` (and only that job).

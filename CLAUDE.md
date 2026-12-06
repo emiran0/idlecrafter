@@ -37,7 +37,8 @@ docs/      Everything above
 ## Commands
 
 ```bash
-docker compose up -d                       # local Postgres
+colima start                               # macOS: start the Docker runtime first
+docker compose up -d                       # local Postgres (healthcheck: docker compose ps)
 cargo run -p content -- check              # validate game content
 cargo run -p content -- simulate           # balance report
 cargo nextest run --workspace              # backend tests

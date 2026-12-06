@@ -1,0 +1,13 @@
+[package]
+name = "api"
+description = "HTTP/WS server: router, middleware, features, OpenAPI, housekeeping"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# May depend on auth, db, content, domain (ARCHITECTURE §3).
+[dependencies]
+
+[lints]
+workspace = true

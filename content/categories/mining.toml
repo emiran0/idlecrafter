@@ -1,0 +1,8 @@
+# Converted from the legacy prototype's CSVs by tools/csv2toml (see legacy_map.toml).
+# Hand-maintained from here on: edit freely, and comment why numbers change.
+
+[category]
+key = "mining"
+name = "Mining"
+icon = "category.mining"
+level_curve = { kind = "table", xp = [0, 5000, 20000, 80000, 320000, 1280000, 5120000, 20480000, 81920000, 327680000] }

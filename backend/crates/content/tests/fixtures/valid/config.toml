@@ -1,0 +1,37 @@
+# Minimal but complete content set: every kind appears at least once, and it must validate
+# with zero diagnostics. Broken fixtures overlay files on top of this.
+offline_cap_hours = 12
+equipment_slots = ["weapon", "chest"]
+stats = ["hp", "attack", "defence", "speed", "crit_chance", "crit_mult"]
+
+[energy]
+max = 100
+regen_per_minute = 0
+
+[market]
+fee_pct = 5
+listing_hours = 72
+quick_sell_mult = 1.0
+max_unit_price = 1_000_000
+
+[combat]
+max_turns = 50
+defence_factor = 0.5
+
+[combat.player]
+base = { hp = 50, attack = 5, defence = 2, speed = 3, crit_chance = 0.05, crit_mult = 1.5 }
+per_level = { hp = 5, attack = 1 }
+
+[quests]
+max_active = 3
+
+[friends]
+max = 100
+max_pending = 20
+
+[starting_kit]
+gold = 10
+energy = 50
+items = { "mining.stone" = 10 }
+equipment = ["core.player_hands"]
+first_quest = "main.001_first_tool"

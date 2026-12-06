@@ -1,0 +1,5 @@
+[[biome]]
+key = "cave"
+name = "Cave"
+difficulties = [{ key = "normal", energy = 5, stat_mult = 0.0, loot_mult = 1.0, xp_mult = 1.0 }]
+monsters = [{ monster = "forest.slime", weight = 1 }]

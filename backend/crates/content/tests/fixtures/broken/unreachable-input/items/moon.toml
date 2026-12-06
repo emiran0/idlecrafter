@@ -1,0 +1,5 @@
+[[item]]
+key = "mining.moon_rock"
+name = "Moon Rock"
+category = "mining"
+gold_value = 1

@@ -1,0 +1,13 @@
+[[equipment]]
+key = "mining.furnace"
+name = "Furnace"
+kind = "station"
+category = "mining"
+tiers = [{ tier = 1, queue_slots = 2, craft = { inputs = { "mining.stone" = 5 }, seconds = 1 } }]
+
+[[equipment]]
+key = "cooking.stove"
+name = "Stove"
+kind = "station"
+category = "cooking"
+tiers = [{ tier = 1, queue_slots = 1, craft = { inputs = { "mining.copper_bar" = 1 }, seconds = 1 } }]

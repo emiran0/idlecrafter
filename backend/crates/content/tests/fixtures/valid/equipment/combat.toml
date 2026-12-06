@@ -1,0 +1,16 @@
+[[equipment]]
+key = "combat.copper_sword"
+name = "Copper Sword"
+kind = "weapon"
+slot = "weapon"
+category = "combat"
+tiers = [{ tier = 1, stats = { attack = 3 }, craft = { inputs = { "mining.copper_bar" = 2 }, seconds = 5 } }]
+upgrade_table = "tools.basic"
+
+[[equipment]]
+key = "combat.slime_vest"
+name = "Slime Vest"
+kind = "armour"
+slot = "chest"
+category = "combat"
+tiers = [{ tier = 1, stats = { defence = 2 }, craft = { inputs = { "combat.slime_gel" = 3 }, seconds = 5 } }]

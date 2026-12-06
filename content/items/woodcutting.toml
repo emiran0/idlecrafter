@@ -1,0 +1,56 @@
+# Converted from the legacy prototype's CSVs by tools/csv2toml (see legacy_map.toml).
+# Hand-maintained from here on: edit freely, and comment why numbers change.
+
+[[item]]
+key = "woodcutting.oak_tree"
+name = "Oak Tree"
+description = "A common tree, used for many things."
+category = "woodcutting"
+gold_value = 0
+xp = 10
+tags = ["tree"]
+
+[[item]]
+key = "woodcutting.pine_tree"
+name = "Pine Tree"
+description = "A tree which grows in colder climates, used for many things."
+category = "woodcutting"
+gold_value = 0
+xp = 40
+tags = ["tree"]
+
+[[item]]
+key = "woodcutting.maple_tree"
+name = "Maple Tree"
+description = "A tree which grows in colder climates, used for many things."
+category = "woodcutting"
+gold_value = 0
+xp = 150
+tags = ["tree"]
+
+[[item]]
+key = "woodcutting.oak_log"
+name = "Oak Log"
+description = "Used for many things."
+category = "woodcutting"
+gold_value = 10
+xp = 10
+tags = ["log"]
+
+[[item]]
+key = "woodcutting.pine_log"
+name = "Pine Log"
+description = "Used for many things."
+category = "woodcutting"
+gold_value = 30
+xp = 30
+tags = ["log"]
+
+[[item]]
+key = "woodcutting.maple_log"
+name = "Maple Log"
+description = "Used for many things."
+category = "woodcutting"
+gold_value = 100
+xp = 100
+tags = ["log"]

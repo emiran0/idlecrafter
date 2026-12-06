@@ -1,0 +1,21 @@
+# The legacy potion descriptions, expressed with the modifier stats. 30-minute duration.
+
+[[consumable]]
+item = "alchemy.enhanced_yield"
+effects = [{ kind = "stat_mod", stat = "production_chance", op = "mul", value = 1.2, duration_seconds = 1800, target = "category:farming" }]
+
+[[consumable]]
+item = "alchemy.miners_brew"
+effects = [{ kind = "stat_mod", stat = "tick_speed", op = "mul", value = 1.15, duration_seconds = 1800, target = "category:mining" }]
+
+[[consumable]]
+item = "alchemy.lumberjacks_strength"
+effects = [{ kind = "stat_mod", stat = "production_chance", op = "mul", value = 1.25, duration_seconds = 1800, target = "category:woodcutting" }]
+
+[[consumable]]
+item = "alchemy.fishermans_elixir"
+effects = [{ kind = "stat_mod", stat = "production_chance", op = "mul", value = 1.3, duration_seconds = 1800, target = "category:fishing" }]
+
+[[consumable]]
+item = "alchemy.smelters_draught"
+effects = [{ kind = "stat_mod", stat = "craft_speed", op = "mul", value = 1.2, duration_seconds = 1800, target = "equipment:mining.furnace" }]

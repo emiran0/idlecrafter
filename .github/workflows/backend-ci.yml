@@ -57,7 +57,7 @@ jobs:
           tool: cargo-nextest
       - run: cargo nextest run --workspace --locked --profile ci
       - name: content check
-        run: cargo run --locked -p content -- check
+        run: cargo run --locked -p content -- check --strict
       # Phase 3: sqlx offline check
       #   cargo install sqlx-cli && cargo sqlx prepare --workspace --check
       # Phase 4: OpenAPI drift check

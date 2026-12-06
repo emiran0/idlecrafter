@@ -1,0 +1,9 @@
+[[modifier]]
+key = "event.mining_rush"
+name = "Mining Rush"
+target = "category:mining"
+stat = "production_chance"
+op = "mul"
+value = 1.25
+from = 2027-01-10T00:00:00Z
+until = 2027-01-17T00:00:00Z

@@ -1,0 +1,43 @@
+# Global constants. Rules for what they mean: docs/GAME_DESIGN.md.
+
+# A player who stays away longer than this gains nothing more (keeps settle cheap: ~8.6k
+# ticks per 5 s producer).
+offline_cap_hours = 12
+equipment_slots = ["weapon", "head", "chest", "legs", "feet", "hands", "trinket"]
+# Player and monster stats (GAME_DESIGN §7). Add a stat here before using it anywhere.
+stats = ["hp", "attack", "defence", "speed", "crit_chance", "crit_mult"]
+
+[energy]
+max = 100
+regen_per_minute = 0          # D18: energy comes from meals; 0 = no passive regen
+
+[market]
+fee_pct = 5                   # gold sink on every sale
+listing_hours = 72
+quick_sell_mult = 1.0
+max_unit_price = 1_000_000_000
+
+[combat]
+max_turns = 50
+defence_factor = 0.5
+
+# Base stats before level, gear and buffs. A level-1 player beats the forest slimes and rats
+# reliably and wolves about half the time; a copper sword (main.013) tips wolves in their favour.
+[combat.player]
+base = { hp = 50, attack = 5, defence = 2, speed = 3, crit_chance = 0.05, crit_mult = 1.5 }
+per_level = { hp = 5, attack = 1, defence = 0.5 }
+
+[quests]
+max_active = 3
+
+[friends]
+max = 100
+max_pending = 20
+
+# LEGACY parity: the player tool + 10 stone. The stone is exactly one pickaxe (main.001).
+[starting_kit]
+gold = 10
+energy = 50                   # ten forest fights before the first meal is needed
+items = { "mining.stone" = 10 }
+equipment = ["core.player_hands"]
+first_quest = "main.001_a_real_tool"

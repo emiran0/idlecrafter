@@ -1,0 +1,6 @@
+[[upgrade_table]]
+key = "tools.basic"
+max_level = 3
+cost = { gold = { base = 10, growth = 1.5 }, materials = [{ item = "mining.copper_bar", base = 1, growth = 1.2 }] }
+stat_growth_pct_per_level = 5
+special = { 3 = { "quest.old_gem" = 1 } }

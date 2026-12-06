@@ -1,0 +1,43 @@
+# Converted from the legacy prototype's CSVs by tools/csv2toml (see legacy_map.toml).
+# Hand-maintained from here on: edit freely, and comment why numbers change.
+
+[[recipe]]
+key = "mining.copper_bar"
+station = "mining.furnace"
+min_station_tier = 1
+inputs = { "mining.copper_ore" = 1 }
+outputs = { "mining.copper_bar" = 1 }
+seconds = 1
+
+[[recipe]]
+key = "mining.gold_bar"
+station = "mining.furnace"
+min_station_tier = 1
+inputs = { "mining.gold_ore" = 1, "mining.oil" = 10 }
+outputs = { "mining.gold_bar" = 1 }
+seconds = 8
+
+[[recipe]]
+key = "mining.iron_bar"
+station = "mining.furnace"
+min_station_tier = 1
+inputs = { "mining.iron_ore" = 1 }
+outputs = { "mining.iron_bar" = 1 }
+seconds = 2
+
+[[recipe]]
+key = "mining.silver_bar"
+station = "mining.furnace"
+min_station_tier = 1
+inputs = { "mining.oil" = 2, "mining.silver_ore" = 1 }
+outputs = { "mining.silver_bar" = 1 }
+seconds = 4
+
+# Phase 1 fill-in: continues the legacy pattern (each metal tier needs more oil and time).
+[[recipe]]
+key = "mining.titanium_bar"
+station = "mining.furnace"
+min_station_tier = 1
+inputs = { "mining.oil" = 25, "mining.titanium_ore" = 1 }
+outputs = { "mining.titanium_bar" = 1 }
+seconds = 16

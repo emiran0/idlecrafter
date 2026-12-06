@@ -1,0 +1,6 @@
+[[equipment]]
+key = "mining.free_drill"
+name = "Free Drill"
+kind = "tool"
+category = "mining"
+tiers = [{ tier = 1, craft = { inputs = { "mining.stone" = 0 }, seconds = 1 } }]

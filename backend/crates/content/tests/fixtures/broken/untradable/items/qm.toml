@@ -1,0 +1,6 @@
+[[item]]
+key = "quest.sellable_relic"
+name = "Relic"
+category = "mining"
+gold_value = 0
+tags = ["quest_material"]

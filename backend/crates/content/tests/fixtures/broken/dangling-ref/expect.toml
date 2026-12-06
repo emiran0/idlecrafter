@@ -1,0 +1,2 @@
+code = "dangling-ref"
+contains = "input `mining.copperr_ore` is not a defined item"

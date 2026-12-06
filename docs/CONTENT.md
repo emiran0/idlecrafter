@@ -34,6 +34,7 @@ content/
 # config.toml
 offline_cap_hours = 12
 equipment_slots = ["weapon", "head", "chest", "legs", "feet", "hands", "trinket"]
+stats = ["hp", "attack", "defence", "speed", "crit_chance", "crit_mult"]   # player + monster stats
 
 [energy]
 max = 100
@@ -49,6 +50,10 @@ max_unit_price = 1_000_000_000
 max_turns = 50
 defence_factor = 0.5
 
+[combat.player]                 # player stats = base + per_level × combat level (+ gear, buffs)
+base = { hp = 50, attack = 5, defence = 2, speed = 3, crit_chance = 0.05, crit_mult = 1.5 }
+per_level = { hp = 5, attack = 1, defence = 0.5 }
+
 [quests]
 max_active = 3
 
@@ -58,9 +63,10 @@ max_pending = 20
 
 [starting_kit]
 gold = 10
+energy = 50
 items = { "mining.stone" = 10 }
 equipment = ["core.player_hands"]
-first_quest = "main.001_first_stones"
+first_quest = "main.001_a_real_tool"
 ```
 
 ```toml
@@ -243,16 +249,65 @@ from = 2027-01-10T00:00:00Z
 until = 2027-01-17T00:00:00Z
 ```
 
-## 4. Validation (`cargo run -p content -- check`)
+### 3.1 Field reference (beyond the examples)
 
-It fails on any of these:
-- Duplicate keys, or a reference to something that doesn't exist (item, equipment, station, loot table, quest, icon).
-- Chances outside 0–1, durations ≤ 0, empty outputs, a negative or zero cost.
-- Level curves that don't strictly increase, or tiers that aren't contiguous.
-- Recipes or quests that can't be reached (an input nothing produces, a requirement that can never be met).
-- Quest chains with cycles, or with no path from the starting quest.
-- Untradable items used as market currency, quick-sellable quest materials.
-- Missing icons (a warning in dev, an error in CI).
+The Rust structs in `backend/crates/content/src/schema.rs` are the exact schema; every struct rejects unknown fields.
+
+| Where | Field | Notes |
+|---|---|---|
+| every entry with an icon | `description` (default `""`), `icon` (default = key), `deprecated` | Icons: categories, items, equipment, monsters, biomes, achievements |
+| `categories/` | `level_curve` | `{ kind = "table", xp = [0, …] }` (starts at 0, strictly increasing) or `{ kind = "geometric", first, ratio, max_level }` (level 2 needs `first`, ×`ratio` per level) |
+| `items/` | `xp`, `tags`, `untradable` | Tags are snake_case. Special tags: `quest_material` (must be untradable, gold 0), `meal` (needs a `restore_energy` consumable). Other tags pick the placeholder icon (`ore`, `bar`, `gem`, `rock`, `log`, `tree`, `seed`, `crop`, `fish`, `meal`, `potion`, `fuel`, `meat`, `pelt`) |
+| `equipment/` | `category` | Required, except for `core.*` |
+| | `slot` | Weapons and armour only, from `config.equipment_slots` |
+| | `max_instances` (default 1), `untradable` | |
+| | `tiers[].level_req` (default 1), `craft = { inputs, gold?, seconds }` (absent = not craftable), `stats`, `queue_slots` | Tiers are listed 1, 2, 3…; `queue_slots` is required on stations and only allowed there |
+| `producers/` | `outputs[].inputs` | Consumed per successful roll |
+| `recipes/` | `min_station_tier` (default 1), `level_req` | |
+| effects | `stat_mod { stat, op, value, duration_seconds?, turns?, target? }`, `heal { amount }`, `damage_over_time { per_turn, turns }`, `shield { amount, turns? }`, `stun { turns }`, `restore_energy { amount }` | `stat` is a `config.stats` name or a modifier stat (`production_chance`, `tick_speed`, `craft_speed`, `xp_gain`, `loot_mult`, `energy_cost`). Consumables use `duration_seconds`, combat powers use `turns`. `target` narrows modifier stats: `global`, `category:<key>`, `equipment:<key>`, `item:<key>`, `biome:<key>` |
+| `combat/` monster powers | `trigger` | `"on_start"`, `{ every_n_turns = N }` or `{ below_hp_pct = 1..99 }` |
+| `combat/` biome and difficulty | `unlock = { level = { combat = 3 }, quest = "…" }` | Both parts optional |
+| `quests/` | `objective.kind` | `deliver_items { items }`, `produce_items { item, qty }`, `craft_items { item, qty }` (a recipe output or equipment), `defeat_monsters { monster, qty }`, `reach_level { category, level }`, `pay_gold { gold }`, `upgrade_equipment { equipment, level }`, `clear_biome { biome, difficulty, qty }`, `sell_items { item, qty }`, `use_items { item, qty }` |
+| | `rewards` | `gold`, `items`, `equipment` (list of keys), `xp` (per category) |
+| | `requires`, `next` | A main-chain quest must be reachable from `starting_kit.first_quest`; a side chain may start without `requires` |
+| `achievements/` | `stat` | `produced:<item>`, `produced_tag:<tag>`, `produced_category:<cat>`, `crafted:<item or equipment>`, `crafted_category:<cat>`, `defeated:<monster>`, `battles_won`, `meals_eaten`, `items_sold`, `gold_earned`, `quests_completed` |
+| `modifiers/` | `from`, `until` | Full UTC timestamps, `from < until` |
+
+## 4. Validation (`cargo run -p content -- check [--strict] [--dir <path>]`)
+
+The directory is `--dir`, else `$CONTENT_DIR`, else `./content`. Output lines look like
+``error[dangling-ref] recipes/furnace.toml: mining.bogus: input `mining.copperr_ore` is not a defined item``, followed by a summary and the `content_version`. The exit code is 1 when there are errors.
+
+| Code | Fails when |
+|---|---|
+| `parse` | TOML syntax error, unknown field, wrong type, invalid key, or `config.toml` missing |
+| `stray-file` | A file outside the layout in §1 (`*.md` files and `_*` generated files are allowed) |
+| `wrong-section` | A section in the wrong directory (e.g. `[[monster]]` in `items/`) |
+| `duplicate-key` | A key defined twice (items and equipment share one namespace), or a repeated slot, stat or difficulty |
+| `bad-key` | A tag that isn't snake_case |
+| `dangling-ref` | A reference to an item, equipment, station, tool, tier, category, monster, biome, loot table, quest, upgrade table or stat that doesn't exist |
+| `chance-range` | A chance outside (0, 1] |
+| `non-positive-duration` | A duration, `seconds`, `tick_seconds` or `turns` of 0 |
+| `empty-outputs` | A producer, recipe, consumable or loot table that yields nothing |
+| `non-positive-cost` | A cost of 0, or a recipe or craft with no cost at all |
+| `level-curve` | A level curve that doesn't start at 0 and strictly increase |
+| `tier-gap` | Equipment tiers not listed as 1, 2, 3… |
+| `unreachable-input` | An input, upgrade material or quest item that nothing reachable produces (fixpoint from the starting kit through producers, recipes, crafts, loot and quest rewards) |
+| `quest-cycle` | A loop through `next` / `requires` |
+| `quest-unreachable` | A quest with no path from the first quest |
+| `untradable` | A tradable or gold-valued quest material, a gold-valued untradable item, or `sell_items` on an untradable item (D15) |
+| `meal-without-energy` | A `meal` item without a `restore_energy` consumable (D18) |
+| `achievement` | Unknown stat, missing category, or tiers that aren't strictly increasing with xp > 0 (D19) |
+| `deprecated-produced` | Anything still produces a deprecated item (§6) |
+| `bad-slot` | Weapon/armour without a valid slot, or a slot on anything else |
+| `bad-value` | Any other out-of-range number (zero weight, level outside the curve, `fee_pct` > 100, …) |
+| `modifier-window` | `from` not before `until`, or not a full UTC timestamp |
+| `missing-icon` | No `assets/icons/<icon>.png`. **Warning** locally, **error** with `--strict` (CI) |
+| `bad-icon` | Not a 32×32 PNG, or a file name that isn't a valid key |
+
+Warnings: `never-produced` (an item or equipment nothing gives), `unused-icon` (an icon no entry uses).
+
+Every error code has a broken fixture in `backend/crates/content/tests/fixtures/broken/<case>/`: files overlaid on the valid fixture plus `expect.toml` (`code`, `contains`, optional `strict`, `delete`). A test fails if a code has no fixture.
 
 ## 5. Balance simulator (`cargo run -p content -- simulate`)
 
@@ -272,5 +327,12 @@ It fails on any of these:
 ## 7. Icons
 
 - `content/assets/icons/<icon_key>.png`, 32×32 PNG, transparent background. The style rules are in `DESIGN_UI.md`.
-- `tools/gen-icons` creates deterministic placeholder pixel icons for every key that doesn't have one yet. It never overwrites an existing file, so your own art always wins.
-- The build hashes each file and serves it at `/assets/<sha256-16>.png`. The content bundle maps `icon_key → hash`.
+- `cargo run -p gen-icons` creates deterministic placeholder pixel icons for every key that doesn't have one yet. It never overwrites an existing file, so your own art always wins. The silhouette comes from the entry type (equipment kind and slot, tool name, item tags, monster, biome, category, achievement) and the colour from a stable hash of the key. It also rewrites `_preview.png`, a contact sheet of every icon.
+- The build hashes each file and serves it at `/assets/<sha256-16>.png`. The content bundle maps `icon_key → hash` (`content::icon_manifest`).
+- `content_version` is the SHA-256 of every content file and icon (sorted by path), excluding generated `_*` files.
+
+## 8. Legacy conversion (`cargo run -p csv2toml`)
+
+- Converts the old prototype's CSVs in `tools/csv2toml/legacy/` into `content/`. Renames, text fixes, tags and dropped entries live in `tools/csv2toml/legacy_map.toml` (D24).
+- It's a **one-shot bootstrap**: it never overwrites an existing file (unless `--force`), and the converted files are hand-maintained afterwards. `--out <dir>` writes elsewhere, `--dry-run` only lists files.
+- Rules: rows sharing (station, tier, output) become one multi-input recipe; tool tiers without legacy outputs inherit the lower tier's outputs; each output chance is the item's legacy probability × the tier's `ProbabilityBoost` (max 1.0); `tick_seconds = 5`; gold values are rounded to integers.

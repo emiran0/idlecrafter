@@ -29,6 +29,13 @@ Old repos: `emiran0/IdleCrafterApp` (SwiftUI) and `emiran0/IdleCrafter-Backend` 
 | `CategoryLevelData.csv` | 40 | Mining, Woodcutting, Farming, Crafting × 10 levels |
 | `usersData.csv` | — | **Do not import.** It holds a plaintext test credential. |
 
+The six content CSVs are kept in `tools/csv2toml/legacy/` and were converted once in Phase 1 (D24, CONTENT §8). What changed on the way:
+- **Renamed**: the legacy names were inverted. Mined `mining_copper` → `mining.copper_ore`, smelted `mining_copper_ore` → `mining.copper_bar` (same for iron, silver, gold, titanium); logs are singular (`woodcutting.oak_log`); `player_ultimate` → `core.player_hands`; the `mining_golden_ore` typo → `mining.gold_bar`.
+- **Grouped**: rows that share a station, tier and output are one multi-input recipe (silver bar = silver ore + 2 oil; gold bar = gold ore + 10 oil).
+- **Derived**: producer chances = item probability × tool-tier `ProbabilityBoost`; tiers without rows inherit the tier below; `tick_seconds = 5` (the old global loop).
+- **Dropped** (no mechanic): Oil Silo, Oil Factory, Excavator, and the `Crafting` level category.
+- **Filled in by hand**: Fishing Rod recipe and producer (fish chances 20× legacy so Cooking works), Mortar & Pestle recipe and potion recipes, potion effects, Titanium ore on the drill plus a furnace recipe.
+
 ## Bugs and anti-patterns we must not repeat
 
 1. Negative quantities accepted. Negative buys stole gold, and negative sell/list/craft duplicated items.

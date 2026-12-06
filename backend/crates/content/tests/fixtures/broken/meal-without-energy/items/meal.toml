@@ -1,0 +1,6 @@
+[[item]]
+key = "cooking.sad_salad"
+name = "Sad Salad"
+category = "cooking"
+gold_value = 1
+tags = ["meal"]

@@ -1,0 +1,128 @@
+# Converted from the legacy prototype's CSVs by tools/csv2toml (see legacy_map.toml).
+# Hand-maintained from here on: edit freely, and comment why numbers change.
+
+[[item]]
+key = "mining.stone"
+name = "Stone"
+description = "Commonly found in the ground, boring stone we know."
+category = "mining"
+gold_value = 1
+xp = 1
+tags = ["rock"]
+
+[[item]]
+key = "mining.copper_ore"
+name = "Copper Ore"
+description = "The classic metal, used for many things."
+category = "mining"
+gold_value = 4
+xp = 4
+tags = ["ore"]
+
+[[item]]
+key = "mining.iron_ore"
+name = "Iron Ore"
+description = "The most common metal, used for many things."
+category = "mining"
+gold_value = 10
+xp = 10
+tags = ["ore"]
+
+[[item]]
+key = "mining.silver_ore"
+name = "Silver Ore"
+description = "The metal of the moon, used for many things."
+category = "mining"
+gold_value = 20
+xp = 20
+tags = ["ore"]
+
+[[item]]
+key = "mining.gold_ore"
+name = "Gold Ore"
+description = "The metal of the sun, used for many things."
+category = "mining"
+gold_value = 50
+xp = 50
+tags = ["ore"]
+
+[[item]]
+key = "mining.titanium_ore"
+name = "Titanium Ore"
+description = "The strongest metal that can be found."
+category = "mining"
+gold_value = 200
+xp = 500
+tags = ["ore"]
+
+[[item]]
+key = "mining.emerald"
+name = "Emerald"
+description = "A rare gemstone, used for special things."
+category = "mining"
+gold_value = 1000
+xp = 1000
+tags = ["gem", "legendary"]
+
+[[item]]
+key = "mining.diamond"
+name = "Diamond"
+description = "Very rare gemstone, used for boost and enchantments."
+category = "mining"
+gold_value = 10000
+xp = 5000
+tags = ["gem", "legendary"]
+
+[[item]]
+key = "mining.copper_bar"
+name = "Copper Bar"
+description = "Copper smelted into a bar."
+category = "mining"
+gold_value = 8
+xp = 8
+tags = ["bar"]
+
+[[item]]
+key = "mining.iron_bar"
+name = "Iron Bar"
+description = "Iron smelted into a bar."
+category = "mining"
+gold_value = 20
+xp = 20
+tags = ["bar"]
+
+[[item]]
+key = "mining.silver_bar"
+name = "Silver Bar"
+description = "Silver smelted into a bar."
+category = "mining"
+gold_value = 50
+xp = 40
+tags = ["bar"]
+
+[[item]]
+key = "mining.gold_bar"
+name = "Gold Bar"
+description = "Gold smelted into a bar."
+category = "mining"
+gold_value = 150
+xp = 100
+tags = ["bar"]
+
+[[item]]
+key = "mining.titanium_bar"
+name = "Titanium Bar"
+description = "The usable form of titanium."
+category = "mining"
+gold_value = 1500
+xp = 1000
+tags = ["bar"]
+
+[[item]]
+key = "mining.oil"
+name = "Oil"
+description = "Black gold, used for many things."
+category = "mining"
+gold_value = 0
+xp = 0
+tags = ["fuel"]

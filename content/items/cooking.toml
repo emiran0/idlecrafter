@@ -1,0 +1,74 @@
+# Meals (D18): every item tagged `meal` restores energy (see consumables/meals.toml).
+# gold_value is a little above the raw ingredients so cooking is never a loss.
+
+[[item]]
+key = "cooking.grilled_trout"
+name = "Grilled Trout"
+description = "A simple meal over an open flame."
+category = "cooking"
+gold_value = 15
+xp = 20
+tags = ["meal"]
+
+[[item]]
+key = "cooking.berry_mash"
+name = "Berry Mash"
+description = "Sweet, sticky and surprisingly filling."
+category = "cooking"
+gold_value = 8
+xp = 15
+tags = ["meal"]
+
+[[item]]
+key = "cooking.wolf_steak"
+name = "Wolf Steak"
+description = "Tough meat, but it keeps you going."
+category = "cooking"
+gold_value = 20
+xp = 25
+tags = ["meal"]
+
+[[item]]
+key = "cooking.fish_stew"
+name = "Fish Stew"
+description = "Trout and grain simmered for hours."
+category = "cooking"
+gold_value = 40
+xp = 50
+tags = ["meal"]
+
+[[item]]
+key = "cooking.salmon_fillet"
+name = "Salmon Fillet"
+description = "Cold-water salmon, seared."
+category = "cooking"
+gold_value = 45
+xp = 45
+tags = ["meal"]
+
+[[item]]
+key = "cooking.boar_roast"
+name = "Boar Roast"
+description = "A feast for a hunter."
+category = "cooking"
+gold_value = 70
+xp = 80
+tags = ["meal"]
+
+[[item]]
+key = "cooking.hearty_pie"
+name = "Hearty Pie"
+description = "Wolf, boar and tidefruit under a golden crust."
+category = "cooking"
+gold_value = 110
+xp = 130
+tags = ["meal"]
+
+[[item]]
+key = "cooking.tuna_feast"
+name = "Tuna Feast"
+description = "Tuna seasoned with blazeboom. Spicy."
+category = "cooking"
+gold_value = 220
+xp = 200
+tags = ["meal"]

@@ -1,0 +1,117 @@
+# How csv2toml maps the legacy CSVs (legacy/*.csv, from emiran0/IdleCrafter-Backend GameData)
+# onto the new content layout. Anything not listed here converts mechanically:
+# `mining_stone` → `mining.stone`, `Mining` → `mining`.
+
+# The old game produced every tick of a single global 5 s loop (LEGACY bug 12).
+tick_seconds = 5
+
+# Legacy stations had no queues. Queue length by station tier.
+station_queue_slots = [1, 2, 3]
+
+# --- Renames (D24) ---------------------------------------------------------------------------
+# Legacy names were inverted: `mining_copper` was the mined resource and `mining_copper_ore`
+# the smelted product. New names match docs/CONTENT.md: mined → `_ore`, smelted → `_bar`.
+[rename]
+mining_copper = "mining.copper_ore"
+mining_iron = "mining.iron_ore"
+mining_silver = "mining.silver_ore"
+mining_gold = "mining.gold_ore"
+mining_titanium = "mining.titanium_ore"
+mining_copper_ore = "mining.copper_bar"
+mining_iron_ore = "mining.iron_bar"
+mining_silver_ore = "mining.silver_bar"
+mining_gold_ore = "mining.gold_bar"
+mining_titanium_ore = "mining.titanium_bar"
+mining_golden_ore = "mining.gold_bar"       # typo in ToolCraftingRecipesData.csv (pickaxe tier 3)
+woodcutting_oak_logs = "woodcutting.oak_log"
+woodcutting_pine_logs = "woodcutting.pine_log"
+woodcutting_maple_logs = "woodcutting.maple_log"
+player_ultimate = "core.player_hands"
+
+# --- Text overrides for renamed entries ---------------------------------------------------
+[override."mining.copper_ore"]
+name = "Copper Ore"
+[override."mining.iron_ore"]
+name = "Iron Ore"
+[override."mining.silver_ore"]
+name = "Silver Ore"
+[override."mining.gold_ore"]
+name = "Gold Ore"
+[override."mining.titanium_ore"]
+name = "Titanium Ore"
+[override."mining.copper_bar"]
+name = "Copper Bar"
+description = "Copper smelted into a bar."
+[override."mining.iron_bar"]
+name = "Iron Bar"
+description = "Iron smelted into a bar."
+[override."mining.silver_bar"]
+name = "Silver Bar"
+description = "Silver smelted into a bar."
+[override."mining.gold_bar"]
+name = "Gold Bar"
+description = "Gold smelted into a bar."
+[override."mining.titanium_bar"]
+name = "Titanium Bar"
+description = "The usable form of titanium."
+[override."woodcutting.oak_log"]
+name = "Oak Log"
+[override."woodcutting.pine_log"]
+name = "Pine Log"
+[override."woodcutting.maple_log"]
+name = "Maple Log"
+[override."farming.aquasprout_seed"]
+name = "Aquasprout Seed"                    # typo "Aquasproud" in ItemData.csv
+[override."core.player_hands"]
+name = "Your Hands"
+description = "Your first tool: you, gathering what you can by hand."
+
+# --- Tags (used by achievements and quests, and by gen-icons for the silhouette) ------------
+[tags]
+"mining.stone" = ["rock"]
+"mining.copper_ore" = ["ore"]
+"mining.iron_ore" = ["ore"]
+"mining.silver_ore" = ["ore"]
+"mining.gold_ore" = ["ore"]
+"mining.titanium_ore" = ["ore"]
+"mining.emerald" = ["gem"]
+"mining.diamond" = ["gem"]
+"mining.copper_bar" = ["bar"]
+"mining.iron_bar" = ["bar"]
+"mining.silver_bar" = ["bar"]
+"mining.gold_bar" = ["bar"]
+"mining.titanium_bar" = ["bar"]
+"mining.oil" = ["fuel"]
+"farming.moonberry_seed" = ["seed"]
+"farming.sungrain_seed" = ["seed"]
+"farming.fireleaf_seed" = ["seed"]
+"farming.aquasprout_seed" = ["seed"]
+"farming.nightshade_seed" = ["seed"]
+"farming.lunar_berries" = ["crop"]
+"farming.golden_sheaf" = ["crop"]
+"farming.blazeboom" = ["crop"]
+"farming.tidefruits" = ["crop"]
+"farming.midnight_petals" = ["crop"]
+"woodcutting.oak_tree" = ["tree"]
+"woodcutting.pine_tree" = ["tree"]
+"woodcutting.maple_tree" = ["tree"]
+"woodcutting.oak_log" = ["log"]
+"woodcutting.pine_log" = ["log"]
+"woodcutting.maple_log" = ["log"]
+"alchemy.enhanced_yield" = ["potion"]
+"alchemy.miners_brew" = ["potion"]
+"alchemy.lumberjacks_strength" = ["potion"]
+"alchemy.fishermans_elixir" = ["potion"]
+"alchemy.smelters_draught" = ["potion"]
+"fishing.trout" = ["fish"]
+"fishing.salmon" = ["fish"]
+"fishing.tuna" = ["fish"]
+
+# --- Dropped (D24): no mechanic exists for them ------------------------------------------
+[drop]
+mining_oil_silo = "storage boosts are not a mechanic"
+mining_oil_factory = "'hires oil extractor workers': not a mechanic, and nothing crafts it"
+mining_excavator = "no outputs and no recipe"
+
+[drop_category]
+Crafting = "level table only; no items, tools or recipes use it"

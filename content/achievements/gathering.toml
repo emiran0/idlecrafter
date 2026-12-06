@@ -1,0 +1,42 @@
+# Lifetime milestones (GAME_DESIGN §9). XP only, to the achievement's category (D19).
+# Thresholds grow ×10; XP grows a little slower so achievements never replace playing.
+
+[[achievement]]
+key = "mining.ore_hoarder"
+name = "Ore Hoarder"
+description = "Mine ore of any kind."
+category = "mining"
+stat = "produced_tag:ore"
+tiers = [{ at = 1_000, xp = 500 }, { at = 10_000, xp = 3_000 }, { at = 100_000, xp = 20_000 }, { at = 1_000_000, xp = 150_000 }]
+
+[[achievement]]
+key = "mining.stone_mason"
+name = "Stone Mason"
+description = "Dig up stone."
+category = "mining"
+stat = "produced:mining.stone"
+tiers = [{ at = 1_000, xp = 300 }, { at = 10_000, xp = 2_000 }, { at = 100_000, xp = 15_000 }]
+
+[[achievement]]
+key = "woodcutting.lumberjack"
+name = "Lumberjack"
+description = "Cut logs."
+category = "woodcutting"
+stat = "produced_tag:log"
+tiers = [{ at = 500, xp = 500 }, { at = 5_000, xp = 3_000 }, { at = 50_000, xp = 20_000 }]
+
+[[achievement]]
+key = "farming.green_thumb"
+name = "Green Thumb"
+description = "Grow anything at all."
+category = "farming"
+stat = "produced_category:farming"
+tiers = [{ at = 500, xp = 500 }, { at = 5_000, xp = 3_000 }, { at = 50_000, xp = 20_000 }]
+
+[[achievement]]
+key = "fishing.angler"
+name = "Angler"
+description = "Catch fish."
+category = "fishing"
+stat = "produced_tag:fish"
+tiers = [{ at = 50, xp = 300 }, { at = 500, xp = 2_000 }, { at = 5_000, xp = 15_000 }]

@@ -1,0 +1,34 @@
+# Legacy had fish items but nothing produced them (Phase 1 fill-in). Legacy fish
+# probabilities (0.01 / 0.002 / 0.0005) gave one trout every ~8 minutes; fish now feed
+# Cooking and the tutorial needs 3 trout (main.008), so the base chances are 20× legacy.
+# Higher tiers use the legacy ProbabilityBoost (×1.2, ×1.5).
+
+[[producer]]
+equipment = "fishing.rod"
+tier = 1
+tick_seconds = 5
+outputs = [
+  { item = "fishing.trout", chance = 0.2, qty = 1 },
+  { item = "fishing.salmon", chance = 0.04, qty = 1 },
+  { item = "fishing.tuna", chance = 0.01, qty = 1 },
+]
+
+[[producer]]
+equipment = "fishing.rod"
+tier = 2
+tick_seconds = 5
+outputs = [
+  { item = "fishing.trout", chance = 0.24, qty = 1 },
+  { item = "fishing.salmon", chance = 0.048, qty = 1 },
+  { item = "fishing.tuna", chance = 0.012, qty = 1 },
+]
+
+[[producer]]
+equipment = "fishing.rod"
+tier = 3
+tick_seconds = 5
+outputs = [
+  { item = "fishing.trout", chance = 0.3, qty = 1 },
+  { item = "fishing.salmon", chance = 0.06, qty = 1 },
+  { item = "fishing.tuna", chance = 0.015, qty = 1 },
+]

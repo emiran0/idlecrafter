@@ -1,0 +1,38 @@
+# Converted from the legacy prototype's CSVs by tools/csv2toml (see legacy_map.toml).
+# Hand-maintained from here on: edit freely, and comment why numbers change.
+
+[[producer]]
+equipment = "farming.rake"
+tier = 1
+tick_seconds = 5
+outputs = [
+  { item = "farming.moonberry_seed", chance = 0.08, qty = 1 },
+  { item = "farming.sungrain_seed", chance = 0.04, qty = 1 },
+  { item = "farming.fireleaf_seed", chance = 0.01, qty = 1 },
+  { item = "farming.aquasprout_seed", chance = 0.005, qty = 1 },
+  { item = "farming.nightshade_seed", chance = 0.001, qty = 1 },
+]
+
+[[producer]]
+equipment = "farming.rake"
+tier = 2
+tick_seconds = 5
+outputs = [
+  { item = "farming.moonberry_seed", chance = 0.096, qty = 1 },
+  { item = "farming.sungrain_seed", chance = 0.048, qty = 1 },
+  { item = "farming.fireleaf_seed", chance = 0.012, qty = 1 },
+  { item = "farming.aquasprout_seed", chance = 0.006, qty = 1 },
+  { item = "farming.nightshade_seed", chance = 0.0012, qty = 1 },
+]
+
+[[producer]]
+equipment = "farming.rake"
+tier = 3
+tick_seconds = 5
+outputs = [
+  { item = "farming.moonberry_seed", chance = 0.12, qty = 1 },
+  { item = "farming.sungrain_seed", chance = 0.06, qty = 1 },
+  { item = "farming.fireleaf_seed", chance = 0.015, qty = 1 },
+  { item = "farming.aquasprout_seed", chance = 0.0075, qty = 1 },
+  { item = "farming.nightshade_seed", chance = 0.0015, qty = 1 },
+]

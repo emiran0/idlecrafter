@@ -1,0 +1,31 @@
+[[monster]]
+key = "forest.slime"
+name = "Slime"
+level = 1
+stats = { hp = 10, attack = 2, defence = 0, speed = 1, crit_chance = 0.0, crit_mult = 1.5 }
+buffs = [{ stat = "defence", op = "add", value = 1 }]
+powers = [
+  { trigger = "on_start", effect = { kind = "shield", amount = 3, turns = 2 } },
+  { trigger = { every_n_turns = 2 }, effect = { kind = "damage_over_time", per_turn = 1, turns = 2 } },
+  { trigger = { below_hp_pct = 30 }, effect = { kind = "stat_mod", stat = "attack", op = "mul", value = 1.5, turns = 3 } },
+]
+xp = 5
+loot = "forest.slime"
+
+[[loot_table]]
+key = "forest.slime"
+gold = { min = 1, max = 3 }
+drops = [
+  { item = "combat.slime_gel", chance = 0.8, qty = [1, 2] },
+  { item = "quest.old_gem", chance = 0.05, qty = [1, 1] },
+]
+
+[[biome]]
+key = "forest"
+name = "Forest"
+unlock = { level = { combat = 1 } }
+difficulties = [
+  { key = "normal", energy = 5, stat_mult = 1.0, loot_mult = 1.0, xp_mult = 1.0 },
+  { key = "hard", energy = 8, stat_mult = 1.6, loot_mult = 1.5, xp_mult = 1.8, unlock = { quest = "main.002_first_fight" } },
+]
+monsters = [{ monster = "forest.slime", weight = 1 }]

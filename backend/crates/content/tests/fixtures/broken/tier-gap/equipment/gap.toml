@@ -1,0 +1,6 @@
+[[equipment]]
+key = "mining.gappy_drill"
+name = "Gappy Drill"
+kind = "tool"
+category = "mining"
+tiers = [{ tier = 1, craft = { inputs = { "mining.stone" = 1 }, seconds = 1 } }, { tier = 3, craft = { inputs = { "mining.stone" = 2 }, seconds = 1 } }]

@@ -50,7 +50,7 @@ Gather (producers) → process (converters) → cook (meals) → eat (energy) �
 
 - **Single fights** in v1: pick a biome and difficulty, pay its energy cost, get the result instantly.
 - **Biomes**: unlock by combat level and/or quest. Each has difficulties (Normal / Hard / Elite) that multiply monster stats, loot and XP. Each difficulty has a monster pool with weights.
-- **Player stats**: `hp, attack, defence, speed, crit_chance, crit_mult` (the list is extensible in content). Value = base + combat level bonus + equipment + active buffs.
+- **Player stats**: `hp, attack, defence, speed, crit_chance, crit_mult` (the list is `config.stats`, extensible in content). Value = `config.combat.player.base` + `per_level` × combat level + equipment + active buffs.
 - **Monsters**: level, stats, **buffs** (always-on `stat_mod`) and **powers** (effects with triggers: `on_start`, `every_n_turns`, `below_hp_pct`).
 - **Resolution**: the server runs a turn-based auto-battle. Higher speed acts first. Damage = `max(1, atk × rand(0.9..1.1) − def × config.combat.defence_factor)`. Crits multiply damage. There's a turn cap (`config.combat.max_turns`): reaching it counts as a loss. A seeded RNG makes every fight reproducible.
 - **Win**: loot table rolls, gold, combat XP. **Loss**: only the energy spent (D16).
@@ -63,9 +63,9 @@ Gather (producers) → process (converters) → cook (meals) → eat (energy) �
 - Pacing: the first ~10 quests teach the loop in minutes (collect stone → craft pickaxe → enable it → sell → cook a meal → eat → win a fight). Mid-game quests take hours, late-game quests take days. Rewards grow to match (`reward_scale` curve in the content guide).
 - Objective types:
   - `deliver_items`: items are consumed on turn-in.
-  - `produce_items`, `craft_items`, `defeat_monsters`: counted from when the quest is accepted, via events.
-  - `reach_level`, `pay_gold`, `upgrade_equipment`, `clear_biome`.
-- Rewards: gold, items, **quest materials** (untradable, used in upgrades), XP, unlocks (biomes, recipes, stations).
+  - `produce_items`, `craft_items`, `defeat_monsters`, `sell_items` (quick-sell), `use_items` (eat or drink a consumable): counted from when the quest is accepted, via events. `craft_items` counts recipe outputs and crafted equipment.
+  - `reach_level`, `pay_gold`, `upgrade_equipment`, `clear_biome` (win N fights in a biome at a difficulty).
+- Rewards: gold, items, equipment, **quest materials** (untradable, used in upgrades), XP. Unlocks are declared on the unlocked side (e.g. a biome's `unlock.quest`).
 - At most `config.quests.max_active` side quests at once. Main-chain quests auto-accept.
 
 ## 9. Achievements

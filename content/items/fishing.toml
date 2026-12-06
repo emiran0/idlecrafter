@@ -1,0 +1,29 @@
+# Converted from the legacy prototype's CSVs by tools/csv2toml (see legacy_map.toml).
+# Hand-maintained from here on: edit freely, and comment why numbers change.
+
+[[item]]
+key = "fishing.trout"
+name = "Trout"
+description = "A common fish, used for many things."
+category = "fishing"
+gold_value = 10
+xp = 10
+tags = ["fish"]
+
+[[item]]
+key = "fishing.salmon"
+name = "Salmon"
+description = "A fish which swims in colder waters, used for many things."
+category = "fishing"
+gold_value = 30
+xp = 40
+tags = ["fish"]
+
+[[item]]
+key = "fishing.tuna"
+name = "Tuna"
+description = "A fish which swims in warmer waters, used for many things."
+category = "fishing"
+gold_value = 100
+xp = 200
+tags = ["fish"]

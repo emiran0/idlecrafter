@@ -1,0 +1,5 @@
+[category]
+key = "mining"
+name = "Mining"
+icon = "category.mining"
+level_curve = { kind = "table", xp = [0, 300, 100, 700] }

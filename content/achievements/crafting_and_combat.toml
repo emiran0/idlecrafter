@@ -1,0 +1,42 @@
+# Cooking, Alchemy and Combat milestones. XP only, to the achievement's category (D19).
+# Crafting and fighting are slower than passive production, so thresholds start lower.
+
+[[achievement]]
+key = "cooking.chef"
+name = "Chef"
+description = "Cook meals."
+category = "cooking"
+stat = "crafted_category:cooking"
+tiers = [{ at = 25, xp = 300 }, { at = 250, xp = 2_000 }, { at = 2_500, xp = 15_000 }]
+
+[[achievement]]
+key = "cooking.big_eater"
+name = "Big Eater"
+description = "Eat meals."
+category = "cooking"
+stat = "meals_eaten"
+tiers = [{ at = 10, xp = 200 }, { at = 100, xp = 1_500 }, { at = 1_000, xp = 10_000 }]
+
+[[achievement]]
+key = "alchemy.brewer"
+name = "Brewer"
+description = "Brew potions."
+category = "alchemy"
+stat = "crafted_category:alchemy"
+tiers = [{ at = 10, xp = 300 }, { at = 100, xp = 2_000 }, { at = 1_000, xp = 15_000 }]
+
+[[achievement]]
+key = "combat.monster_slayer"
+name = "Monster Slayer"
+description = "Win fights."
+category = "combat"
+stat = "battles_won"
+tiers = [{ at = 10, xp = 200 }, { at = 100, xp = 1_500 }, { at = 1_000, xp = 12_000 }, { at = 10_000, xp = 100_000 }]
+
+[[achievement]]
+key = "combat.wolf_hunter"
+name = "Wolf Hunter"
+description = "Defeat grey wolves."
+category = "combat"
+stat = "defeated:forest.wolf"
+tiers = [{ at = 10, xp = 150 }, { at = 100, xp = 1_000 }, { at = 1_000, xp = 8_000 }]

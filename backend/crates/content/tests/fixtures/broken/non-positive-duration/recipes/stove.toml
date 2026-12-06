@@ -1,0 +1,6 @@
+[[recipe]]
+key = "cooking.stone_soup"
+station = "cooking.stove"
+inputs = { "mining.stone" = 3 }
+outputs = { "cooking.stone_soup" = 1 }
+seconds = 0

@@ -1,0 +1,14 @@
+[[item]]
+key = "cooking.stone_soup"
+name = "Stone Soup"
+category = "cooking"
+gold_value = 3
+xp = 5
+tags = ["meal"]
+
+[[item]]
+key = "combat.slime_gel"
+name = "Slime Gel"
+category = "combat"
+gold_value = 2
+tags = ["drop"]

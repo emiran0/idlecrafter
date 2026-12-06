@@ -39,7 +39,8 @@ docs/      Everything above
 ```bash
 colima start                               # macOS: start the Docker runtime first
 docker compose up -d                       # local Postgres (healthcheck: docker compose ps)
-cargo run -p content -- check              # validate game content
+cargo run -p content -- check              # validate game content (--strict = CI: missing icons fail)
+cargo run -p gen-icons                     # placeholder icons for new content keys
 cargo run -p content -- simulate           # balance report
 cargo nextest run --workspace              # backend tests
 cargo run -p api                           # run API on :8080
@@ -63,7 +64,7 @@ iOS: open `ios/IdleCrafter.xcodeproj`, scheme `IdleCrafter (Local)`.
 ## Workflow
 
 - One phase / feature per branch and PR (see `docs/ROADMAP.md`). Start in plan mode for anything non-trivial.
-- Before committing: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo deny check && cargo run -p content -- check` (+ iOS tests when touched).
+- Before committing: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo deny check && cargo run -p content -- check --strict` (+ iOS tests when touched).
 - Finish features with `/code-review` and `/security-review`.
 - Update the status checkboxes in `docs/ROADMAP.md` when a phase item is done.
 

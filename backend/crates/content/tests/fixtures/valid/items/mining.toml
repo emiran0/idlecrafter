@@ -1,0 +1,31 @@
+[[item]]
+key = "mining.stone"
+name = "Stone"
+category = "mining"
+gold_value = 1
+xp = 1
+tags = ["rock"]
+
+[[item]]
+key = "mining.copper_ore"
+name = "Copper Ore"
+category = "mining"
+gold_value = 4
+xp = 4
+tags = ["ore"]
+
+[[item]]
+key = "mining.copper_bar"
+name = "Copper Bar"
+category = "mining"
+gold_value = 10
+xp = 8
+tags = ["bar"]
+
+[[item]]
+key = "quest.old_gem"
+name = "Old Gem"
+category = "mining"
+gold_value = 0
+untradable = true
+tags = ["quest_material"]

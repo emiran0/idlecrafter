@@ -1,0 +1,5 @@
+[category]
+key = "combat"
+name = "Combat"
+icon = "category.combat"
+level_curve = { kind = "table", xp = [0, 50, 150] }

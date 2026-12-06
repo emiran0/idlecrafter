@@ -1,0 +1,2 @@
+code = "non-positive-duration"
+contains = "seconds must be > 0"

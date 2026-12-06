@@ -1,0 +1,3 @@
+code = "missing-icon"
+contains = "icon `assets/icons/mining.stone.png` is missing"
+delete = ["assets/icons/mining.stone.png"]

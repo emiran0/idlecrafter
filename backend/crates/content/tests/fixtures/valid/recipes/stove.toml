@@ -1,0 +1,8 @@
+[[recipe]]
+key = "cooking.stone_soup"
+station = "cooking.stove"
+min_station_tier = 1
+level_req = { cooking = 1 }
+inputs = { "mining.stone" = 3 }
+outputs = { "cooking.stone_soup" = 1 }
+seconds = 10

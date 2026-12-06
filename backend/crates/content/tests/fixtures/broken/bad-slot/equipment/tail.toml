@@ -1,0 +1,7 @@
+[[equipment]]
+key = "combat.tail_spike"
+name = "Tail Spike"
+kind = "weapon"
+slot = "tail"
+category = "combat"
+tiers = [{ tier = 1, stats = { attack = 1 }, craft = { inputs = { "mining.stone" = 1 }, seconds = 1 } }]

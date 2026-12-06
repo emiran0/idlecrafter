@@ -1,0 +1,26 @@
+# Converted from the legacy prototype's CSVs by tools/csv2toml (see legacy_map.toml).
+# Hand-maintained from here on: edit freely, and comment why numbers change.
+
+[[recipe]]
+key = "woodcutting.maple_log"
+station = "woodcutting.axe"
+min_station_tier = 1
+inputs = { "woodcutting.maple_tree" = 1 }
+outputs = { "woodcutting.maple_log" = 15 }
+seconds = 5
+
+[[recipe]]
+key = "woodcutting.oak_log"
+station = "woodcutting.axe"
+min_station_tier = 1
+inputs = { "woodcutting.oak_tree" = 1 }
+outputs = { "woodcutting.oak_log" = 30 }
+seconds = 1
+
+[[recipe]]
+key = "woodcutting.pine_log"
+station = "woodcutting.axe"
+min_station_tier = 1
+inputs = { "woodcutting.pine_tree" = 1 }
+outputs = { "woodcutting.pine_log" = 20 }
+seconds = 2

@@ -1,0 +1,13 @@
+[[achievement]]
+key = "mining.rock_collector"
+name = "Rock Collector"
+category = "mining"
+stat = "produced_tag:rock"
+tiers = [{ at = 10, xp = 5 }, { at = 100, xp = 50 }]
+
+[[achievement]]
+key = "combat.slayer"
+name = "Slayer"
+category = "combat"
+stat = "battles_won"
+tiers = [{ at = 1, xp = 5 }]

@@ -1,0 +1,35 @@
+[[quest]]
+key = "main.001_first_tool"
+chain = "main"
+title = "First Tool"
+objective = { kind = "craft_items", item = "mining.pickaxe", qty = 1 }
+rewards = { gold = 20, xp = { mining = 50 } }
+next = "main.002_first_fight"
+
+[[quest]]
+key = "main.002_first_fight"
+chain = "main"
+title = "First Fight"
+objective = { kind = "clear_biome", biome = "forest", difficulty = "normal", qty = 1 }
+rewards = { items = { "mining.stone" = 5 }, equipment = ["combat.copper_sword"] }
+next = "main.003_eat"
+
+[[quest]]
+key = "main.003_eat"
+chain = "main"
+title = "Eat Up"
+objective = { kind = "use_items", item = "cooking.stone_soup", qty = 1 }
+
+[[quest]]
+key = "mining.side_sell"
+chain = "mining"
+title = "A Little Trade"
+objective = { kind = "sell_items", item = "mining.stone", qty = 5 }
+rewards = { gold = 5 }
+
+[[quest]]
+key = "mining.side_after"
+chain = "mining"
+title = "Keep Going"
+requires = ["mining.side_sell", "main.001_first_tool"]
+objective = { kind = "upgrade_equipment", equipment = "mining.pickaxe", level = 2 }

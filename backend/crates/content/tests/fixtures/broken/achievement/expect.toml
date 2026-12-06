@@ -1,0 +1,2 @@
+code = "achievement"
+contains = "stat `produced:mining.nope` refers to `mining.nope`"

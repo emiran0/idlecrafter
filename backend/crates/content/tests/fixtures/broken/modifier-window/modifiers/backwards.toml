@@ -1,0 +1,8 @@
+[[modifier]]
+key = "event.backwards"
+target = "global"
+stat = "xp_gain"
+op = "mul"
+value = 2.0
+from = 2027-02-01T00:00:00Z
+until = 2027-01-01T00:00:00Z

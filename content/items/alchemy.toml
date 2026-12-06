@@ -1,0 +1,47 @@
+# Converted from the legacy prototype's CSVs by tools/csv2toml (see legacy_map.toml).
+# Hand-maintained from here on: edit freely, and comment why numbers change.
+
+[[item]]
+key = "alchemy.enhanced_yield"
+name = "Enhanced Yield Potion"
+description = "Increases the harvested crops by 20%."
+category = "alchemy"
+gold_value = 0
+xp = 80
+tags = ["potion"]
+
+[[item]]
+key = "alchemy.miners_brew"
+name = "Miner's Brew"
+description = "Boosts mining speed by 15% for a limited time."
+category = "alchemy"
+gold_value = 0
+xp = 250
+tags = ["potion"]
+
+[[item]]
+key = "alchemy.lumberjacks_strength"
+name = "Lumberjack's Strength Potion"
+description = "Increases the amount of logs obtained per tree by 25%."
+category = "alchemy"
+gold_value = 0
+xp = 400
+tags = ["potion"]
+
+[[item]]
+key = "alchemy.fishermans_elixir"
+name = "Fisherman’s Elixir"
+description = "Enhances the chance of catching rarer fish by 30%."
+category = "alchemy"
+gold_value = 0
+xp = 600
+tags = ["potion"]
+
+[[item]]
+key = "alchemy.smelters_draught"
+name = "Smelter's Draught"
+description = "Increases the amount of metal obtained per ore by 20%."
+category = "alchemy"
+gold_value = 0
+xp = 800
+tags = ["potion"]

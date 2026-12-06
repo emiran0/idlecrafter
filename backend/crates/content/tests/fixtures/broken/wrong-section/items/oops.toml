@@ -1,0 +1,7 @@
+[[monster]]
+key = "x.y"
+name = "Y"
+level = 1
+stats = { hp = 1 }
+xp = 1
+loot = "forest.slime"

@@ -9,6 +9,11 @@ publish.workspace = true
 # Allowed dependencies (ARCHITECTURE §3): std, serde, rand_core, thiserror only.
 # Never another workspace crate.
 [dependencies]
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+toml.workspace = true
 
 [lints]
 workspace = true

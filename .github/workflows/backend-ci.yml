@@ -16,6 +16,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  # sqlx query macros compile against the checked-in `.sqlx/` metadata, not a live DB.
+  SQLX_OFFLINE: "true"
 
 jobs:
   lint:
@@ -54,12 +56,17 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
       - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
         with:
-          tool: cargo-nextest
+          tool: cargo-nextest,sqlx-cli
+      # `#[sqlx::test]` creates a fresh database per test from DATABASE_URL.
       - run: cargo nextest run --workspace --locked --profile ci
       - name: content check
         run: cargo run --locked -p content -- check --strict
-      # Phase 3: sqlx offline check
-      #   cargo install sqlx-cli && cargo sqlx prepare --workspace --check
+      - name: sqlx offline metadata is up to date
+        env:
+          SQLX_OFFLINE: "false"
+        run: |
+          sqlx migrate run --source backend/crates/db/migrations
+          cargo sqlx prepare --workspace --check -- --locked
       # Phase 4: OpenAPI drift check
       #   cargo run -p api -- openapi > openapi/openapi.json && git diff --exit-code openapi/
 

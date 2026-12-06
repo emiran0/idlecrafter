@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO users (id, username, email, password_hash, created_at)\n         VALUES ($1, $2::text::citext, $3::text::citext, $4, $5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "16a55afdf3cb5f559b248b832462f118b6578db532ba345d3ba35e2f4d49adb9"
+}

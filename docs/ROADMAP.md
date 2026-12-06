@@ -34,9 +34,9 @@ Docs: ARCHITECTURE §5–8, GAME_DESIGN
 
 ## Phase 3: Database + auth
 Docs: BACKEND §5–7, SECURITY §2
-- [ ] Migrations, content mirroring at startup, `Config` from env
-- [ ] Register, login (email or username), refresh rotation and reuse detection, logout and logout-all, verification and reset codes, change password, delete account
-- [ ] Rate limits, problem+json errors, `MAILER=log`
+- [x] Migrations, content mirroring at startup, `Config` from env
+- [x] Register, login (email or username), refresh rotation and reuse detection, logout and logout-all, verification and reset codes, change password, delete account
+- [x] Rate limits, problem+json errors, `MAILER=log`
 - **Done when:** the integration tests in SECURITY §2 pass (duplicates, wrong password, rotation and reuse, logout, code expiry and attempts, throttling).
 
 ## Phase 4: Core gameplay API

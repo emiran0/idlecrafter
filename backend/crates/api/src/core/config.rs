@@ -1,0 +1,252 @@
+//! Typed configuration from environment variables (BACKEND §7). Startup fails fast on a
+//! missing or invalid value. Secrets are `SecretString` and never printed.
+
+use std::net::SocketAddr;
+use std::path::PathBuf;
+
+use auth::ip::TrustedProxies;
+use secrecy::{ExposeSecret, SecretString};
+
+#[derive(Debug, thiserror::Error)]
+#[error("config: {var}: {reason}")]
+pub struct ConfigError {
+    pub var: &'static str,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MailerKind {
+    /// Codes are written to the server log (dev and staging; D20).
+    Log,
+}
+
+/// Throttle settings (SECURITY §2). Defaults are the production values.
+#[derive(Debug, Clone)]
+pub struct Limits {
+    /// Unauthenticated auth endpoints (register, login, forgot, reset), per client IP.
+    pub auth_per_ip_per_min: u32,
+    /// Login attempts per identifier.
+    pub login_per_identifier_per_min: u32,
+    /// Failed logins (or password checks) before exponential backoff starts.
+    pub login_free_failures: u32,
+    pub login_backoff_base_secs: u32,
+    pub login_backoff_max_secs: u32,
+    /// Accounts created per hour, server-wide.
+    pub signups_per_hour: u32,
+    /// `POST /auth/refresh`, per client IP.
+    pub refresh_per_ip_per_min: u32,
+    /// Every authenticated endpoint, per user.
+    pub user_per_min: u32,
+    /// Concurrent Argon2 computations (each holds 19 MiB).
+    pub max_concurrent_hashes: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            auth_per_ip_per_min: 10,
+            login_per_identifier_per_min: 5,
+            login_free_failures: 10,
+            login_backoff_base_secs: 2,
+            login_backoff_max_secs: 15 * 60,
+            signups_per_hour: 200,
+            refresh_per_ip_per_min: 30,
+            user_per_min: 120,
+            max_concurrent_hashes: 4,
+        }
+    }
+}
+
+fn parse<T: std::str::FromStr>(var: &'static str, v: &str) -> Result<T, ConfigError>
+where
+    T::Err: std::fmt::Display,
+{
+    v.trim().parse().map_err(|e: T::Err| ConfigError {
+        var,
+        reason: e.to_string(),
+    })
+}
+
+pub struct Config {
+    pub database_url: SecretString,
+    pub database_max_connections: u32,
+    pub bind_addr: SocketAddr,
+    pub metrics_addr: SocketAddr,
+    pub public_base_url: String,
+    pub asset_base_url: String,
+    pub trusted_proxies: TrustedProxies,
+    pub mailer: MailerKind,
+    pub content_dir: PathBuf,
+    /// Key for `sessions.ip_hash` (at least 16 bytes).
+    pub ip_hash_secret: SecretString,
+    pub limits: Limits,
+}
+
+impl std::fmt::Debug for Config {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Config")
+            .field("database_url", &"[redacted]")
+            .field("database_max_connections", &self.database_max_connections)
+            .field("bind_addr", &self.bind_addr)
+            .field("metrics_addr", &self.metrics_addr)
+            .field("public_base_url", &self.public_base_url)
+            .field("asset_base_url", &self.asset_base_url)
+            .field("trusted_proxies", &self.trusted_proxies)
+            .field("mailer", &self.mailer)
+            .field("content_dir", &self.content_dir)
+            .field("ip_hash_secret", &"[redacted]")
+            .field("limits", &self.limits)
+            .finish()
+    }
+}
+
+impl Config {
+    pub fn from_env() -> Result<Self, ConfigError> {
+        Self::from_lookup(|k| std::env::var(k).ok())
+    }
+
+    /// Builds the config from any variable source (tests pass a map).
+    pub fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let get = |var: &'static str| get(var).filter(|v| !v.trim().is_empty());
+        let required = |var: &'static str| {
+            get(var).ok_or(ConfigError {
+                var,
+                reason: "required".into(),
+            })
+        };
+
+        let database_url = SecretString::from(required("DATABASE_URL")?);
+        let database_max_connections = match get("DATABASE_MAX_CONNECTIONS") {
+            Some(v) => parse("DATABASE_MAX_CONNECTIONS", &v)?,
+            None => 20,
+        };
+        let bind_addr = parse(
+            "BIND_ADDR",
+            &get("BIND_ADDR").unwrap_or("0.0.0.0:8080".into()),
+        )?;
+        let metrics_addr = parse(
+            "METRICS_ADDR",
+            &get("METRICS_ADDR").unwrap_or("127.0.0.1:9090".into()),
+        )?;
+        let public_base_url = required("PUBLIC_BASE_URL")?;
+        let asset_base_url = required("ASSET_BASE_URL")?;
+        for (var, url) in [
+            ("PUBLIC_BASE_URL", &public_base_url),
+            ("ASSET_BASE_URL", &asset_base_url),
+        ] {
+            if !(url.starts_with("http://") || url.starts_with("https://")) {
+                return Err(ConfigError {
+                    var,
+                    reason: "must start with http:// or https://".into(),
+                });
+            }
+        }
+        let trusted_proxies = TrustedProxies::parse(&get("TRUSTED_PROXIES").unwrap_or_default())
+            .map_err(|e| ConfigError {
+                var: "TRUSTED_PROXIES",
+                reason: e.to_string(),
+            })?;
+        let mailer = match get("MAILER").as_deref() {
+            None | Some("log") => MailerKind::Log,
+            Some("smtp") => {
+                return Err(ConfigError {
+                    var: "MAILER",
+                    reason:
+                        "smtp is not available yet; the provider is pending (D20). Use MAILER=log"
+                            .into(),
+                });
+            }
+            Some(other) => {
+                return Err(ConfigError {
+                    var: "MAILER",
+                    reason: format!("unknown mailer {other:?} (log|smtp)"),
+                });
+            }
+        };
+        let content_dir = PathBuf::from(get("CONTENT_DIR").unwrap_or("content".into()));
+        let ip_hash_secret = SecretString::from(required("IP_HASH_SECRET")?);
+        if ip_hash_secret.expose_secret().len() < 16 {
+            return Err(ConfigError {
+                var: "IP_HASH_SECRET",
+                reason: "must be at least 16 characters".into(),
+            });
+        }
+        Ok(Self {
+            database_url,
+            database_max_connections,
+            bind_addr,
+            metrics_addr,
+            public_base_url,
+            asset_base_url,
+            trusted_proxies,
+            mailer,
+            content_dir,
+            ip_hash_secret,
+            limits: Limits::default(),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use super::*;
+
+    fn env(extra: &[(&str, &str)]) -> Result<Config, ConfigError> {
+        let mut m: HashMap<String, String> = [
+            ("DATABASE_URL", "postgres://u:p@localhost/db"),
+            ("PUBLIC_BASE_URL", "http://localhost:8080"),
+            ("ASSET_BASE_URL", "http://localhost:8080/assets"),
+            ("IP_HASH_SECRET", "0123456789abcdef"),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .collect();
+        for (k, v) in extra {
+            m.insert((*k).to_owned(), (*v).to_owned());
+        }
+        Config::from_lookup(|k| m.get(k).cloned())
+    }
+
+    #[test]
+    fn defaults_and_redaction() {
+        let c = env(&[]).unwrap();
+        assert_eq!(c.database_max_connections, 20);
+        assert_eq!(c.bind_addr.port(), 8080);
+        assert_eq!(c.mailer, MailerKind::Log);
+        let dbg = format!("{c:?}");
+        assert!(!dbg.contains("u:p@"), "{dbg}");
+        assert!(!dbg.contains("0123456789abcdef"), "{dbg}");
+    }
+
+    #[test]
+    fn fails_fast() {
+        assert_eq!(
+            env(&[("DATABASE_URL", "")]).unwrap_err().var,
+            "DATABASE_URL"
+        );
+        assert_eq!(env(&[("BIND_ADDR", "nope")]).unwrap_err().var, "BIND_ADDR");
+        assert_eq!(env(&[("MAILER", "smtp")]).unwrap_err().var, "MAILER");
+        assert_eq!(
+            env(&[("MAILER", "carrier-pigeon")]).unwrap_err().var,
+            "MAILER"
+        );
+        assert_eq!(
+            env(&[("TRUSTED_PROXIES", "x")]).unwrap_err().var,
+            "TRUSTED_PROXIES"
+        );
+        assert_eq!(
+            env(&[("IP_HASH_SECRET", "short")]).unwrap_err().var,
+            "IP_HASH_SECRET"
+        );
+        assert_eq!(
+            env(&[("PUBLIC_BASE_URL", "ftp://x")]).unwrap_err().var,
+            "PUBLIC_BASE_URL"
+        );
+        assert_eq!(
+            env(&[("DATABASE_MAX_CONNECTIONS", "-1")]).unwrap_err().var,
+            "DATABASE_MAX_CONNECTIONS"
+        );
+    }
+}

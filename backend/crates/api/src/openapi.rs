@@ -1,0 +1,54 @@
+//! The OpenAPI document (`cargo run -p api -- openapi > openapi/openapi.json`).
+
+use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
+use utoipa::{Modify, OpenApi};
+
+use crate::core::error::Problem;
+use crate::core::session::TokenPair;
+use crate::features::{account, auth};
+
+#[derive(OpenApi)]
+#[openapi(
+    info(title = "IdleCrafter API", version = "1"),
+    paths(
+        crate::app::healthz,
+        crate::app::readyz,
+        auth::handlers::register,
+        auth::handlers::login,
+        auth::handlers::refresh,
+        auth::handlers::logout,
+        auth::handlers::logout_all,
+        auth::handlers::verify_email,
+        auth::handlers::resend_verification,
+        auth::handlers::forgot_password,
+        auth::handlers::reset_password,
+        account::handlers::me,
+        account::handlers::change_password,
+        account::handlers::delete_account,
+    ),
+    components(schemas(Problem, TokenPair)),
+    modifiers(&Bearer),
+)]
+pub struct ApiDoc;
+
+struct Bearer;
+
+impl Modify for Bearer {
+    fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
+        let components = openapi.components.get_or_insert_with(Default::default);
+        components.add_security_scheme(
+            "bearer",
+            SecurityScheme::Http(
+                HttpBuilder::new()
+                    .scheme(HttpAuthScheme::Bearer)
+                    .description(Some("Opaque access token from /v1/auth/login"))
+                    .build(),
+            ),
+        );
+    }
+}
+
+/// Pretty JSON with a trailing newline.
+pub fn json() -> Result<String, serde_json::Error> {
+    ApiDoc::openapi().to_pretty_json().map(|s| s + "\n")
+}

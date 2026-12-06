@@ -10,7 +10,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use sqlx::PgConnection;
-use time::Duration;
+use time::{Duration, OffsetDateTime};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -29,6 +29,23 @@ pub struct GameResponse {
     /// Domain events of this request (settle, the action, follow-ups), in order.
     #[schema(value_type = Vec<Object>)]
     pub events: Vec<Event>,
+    /// Fights only: the stored battle (`GET /v1/combat/fights/{id}` returns it again).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub battle: Option<BattleView>,
+}
+
+/// A fight's report with its id: biome, difficulty, monster, seed, energy spent, loot, XP and
+/// the turn-by-turn log.
+#[derive(Serialize, ToSchema)]
+pub struct BattleView {
+    pub id: Uuid,
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String, format = DateTime)]
+    pub created_at: OffsetDateTime,
+    /// `domain::BattleReport` (fields flattened in).
+    #[serde(flatten)]
+    #[schema(value_type = Object)]
+    pub report: Value,
 }
 
 /// The optional `Idempotency-Key` header (a UUID).
@@ -70,7 +87,8 @@ pub fn action_error(e: ActionError) -> ApiError {
     ApiError::new(status, e.code(), "Action refused").detail(e.to_string())
 }
 
-fn seed() -> Result<u64, ApiError> {
+/// A fresh random seed from the OS (new players, fights). Never derived from client input.
+pub fn seed() -> Result<u64, ApiError> {
     let mut b = [0u8; 8];
     getrandom::fill(&mut b).map_err(|e| ApiError::internal(&e))?;
     Ok(u64::from_le_bytes(b))
@@ -137,17 +155,63 @@ async fn persist(
     Ok(())
 }
 
-/// The read path (`GET /me/state`): settle, persist, return the view.
-pub async fn read(state: &AppState, user: AuthUser) -> Result<GameResponse, ApiError> {
+/// The caller's state settled to now and persisted (the ARCHITECTURE §5 read path).
+pub async fn settled(
+    state: &AppState,
+    user: AuthUser,
+) -> Result<(PlayerState, Vec<Event>, OffsetDateTime), ApiError> {
     let now = state.clock.now();
     let mut tx = state.pool.begin().await?;
     let mut s = load(&mut tx, state, user.user_id).await?;
     let events = domain::catch_up(&mut s, &state.rules, to_timestamp(now));
     persist(&mut tx, state, user.user_id, &s, &events).await?;
     tx.commit().await?;
+    Ok((s, events, now))
+}
+
+/// `GET /me/state`: settle, persist, return the view.
+pub async fn read(state: &AppState, user: AuthUser) -> Result<GameResponse, ApiError> {
+    let (s, events, now) = settled(state, user).await?;
     Ok(GameResponse {
         state: StateView::new(&s, &state.rules, now),
         events,
+        battle: None,
+    })
+}
+
+/// Stores a fight report in the caller's transaction.
+async fn store_battle(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    report: &domain::BattleReport,
+    now: OffsetDateTime,
+) -> Result<BattleView, ApiError> {
+    let id = crate::core::session::new_id(now);
+    let value = serde_json::to_value(report).map_err(|e| ApiError::internal(&e))?;
+    let clamp = |v: u64| i64::try_from(v).unwrap_or(i64::MAX);
+    db::battles::insert(
+        conn,
+        db::battles::NewBattle {
+            id,
+            user_id,
+            biome: report.biome.as_str(),
+            difficulty: report.difficulty.as_str(),
+            monster: report.monster.as_str(),
+            // Bit-for-bit: the u64 seed round-trips through bigint.
+            seed: i64::from_ne_bytes(report.seed.to_ne_bytes()),
+            won: report.log.won,
+            energy_spent: i32::try_from(report.energy_spent).unwrap_or(i32::MAX),
+            gold: report.gold.get(),
+            xp: clamp(report.xp),
+            report: &value,
+            at: now,
+        },
+    )
+    .await?;
+    Ok(BattleView {
+        id,
+        created_at: now,
+        report: value,
     })
 }
 
@@ -253,6 +317,10 @@ where
             return Err(e);
         }
     };
+    let battle = match &outcome.battle {
+        Some(report) => Some(store_battle(&mut tx, user_id, report, now).await?),
+        None => None,
+    };
     events.extend(outcome.events);
 
     persist(&mut tx, state, user_id, &s, &events).await?;
@@ -269,6 +337,7 @@ where
     let body = GameResponse {
         state: StateView::new(&s, &state.rules, now),
         events,
+        battle,
     };
     let value = serde_json::to_value(&body).map_err(|e| ApiError::internal(&e))?;
     if let IdempotencyKey(Some(key)) = w.idempotency {

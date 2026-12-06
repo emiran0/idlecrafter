@@ -5,6 +5,7 @@
 //! `&mut PgConnection` so the caller owns the transaction (ARCHITECTURE §5).
 
 pub mod audit;
+pub mod battles;
 pub mod content;
 pub mod email_codes;
 pub mod housekeeping;

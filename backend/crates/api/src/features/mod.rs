@@ -2,6 +2,7 @@
 
 pub mod account;
 pub mod auth;
+pub mod combat;
 pub mod content;
 pub mod crafting;
 pub mod equipment;

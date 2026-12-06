@@ -29,7 +29,8 @@ pub fn router(state: AppState) -> Router {
         .merge(features::production::router())
         .merge(features::crafting::router())
         .merge(features::equipment::router())
-        .merge(features::inventory::router());
+        .merge(features::inventory::router())
+        .merge(features::combat::router());
 
     let mut root = Router::new()
         .route("/healthz", get(healthz))

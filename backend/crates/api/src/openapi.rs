@@ -6,7 +6,9 @@ use utoipa::{Modify, OpenApi};
 use crate::core::error::Problem;
 use crate::core::gameplay::GameResponse;
 use crate::core::session::TokenPair;
-use crate::features::{account, auth, content, crafting, equipment, inventory, player, production};
+use crate::features::{
+    account, auth, combat, content, crafting, equipment, inventory, player, production,
+};
 
 #[derive(OpenApi)]
 #[openapi(
@@ -38,6 +40,9 @@ use crate::features::{account, auth, content, crafting, equipment, inventory, pl
         equipment::handlers::upgrade,
         inventory::handlers::sell,
         inventory::handlers::use_item,
+        combat::handlers::biomes,
+        combat::handlers::fight,
+        combat::handlers::get_fight,
     ),
     components(schemas(Problem, TokenPair, GameResponse)),
     modifiers(&Bearer),

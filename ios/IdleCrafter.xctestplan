@@ -1,0 +1,33 @@
+{
+  "configurations": [
+    {
+      "id": "4F5C2D9E-0B1A-4C3D-8E7F-1A2B3C4D5E6F",
+      "name": "Default",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "targetForVariableExpansion": {
+      "containerPath": "container:IdleCrafter.xcodeproj",
+      "identifier": "1C0DE0000000000000000010",
+      "name": "IdleCrafter"
+    }
+  },
+  "testTargets": [
+    {
+      "target": {
+        "containerPath": "container:IdleCrafter.xcodeproj",
+        "identifier": "1C0DE0000000000000000011",
+        "name": "IdleCrafterTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:IdleCrafter.xcodeproj",
+        "identifier": "1C0DE0000000000000000012",
+        "name": "IdleCrafterUITests"
+      }
+    }
+  ],
+  "version": 1
+}

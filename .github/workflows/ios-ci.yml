@@ -1,5 +1,6 @@
-# iOS checks (docs/INFRA.md §4). Stub until the Xcode project lands in Phase 9; it runs on
-# ubuntu so it costs no macOS minutes until then.
+# iOS checks (docs/INFRA.md §4): build the app and run every test (app test plan + each Swift
+# package) on an iPhone simulator. The API client is generated from openapi/openapi.json at
+# build time, so spec changes re-run this job too.
 name: ios-ci
 
 on:
@@ -7,7 +8,13 @@ on:
     paths:
       - "ios/**"
       - "openapi/**"
+      - "content/assets/icons/**"
       - ".github/workflows/ios-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "openapi/**"
 
 permissions:
   contents: read
@@ -18,15 +25,28 @@ concurrency:
 
 jobs:
   test:
-    name: xcodebuild test (stub)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    name: xcodebuild test
+    runs-on: macos-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Skip until Phase 9
+
+      - name: Select the newest Xcode
         run: |
-          if [ -d ios/IdleCrafter.xcodeproj ]; then
-            echo "::error::ios/IdleCrafter.xcodeproj exists: replace this stub with the macOS job (regenerate APIClient, xcodebuild test on the iOS 26 simulator)."
-            exit 1
-          fi
-          echo "No Xcode project yet (Phase 9). Nothing to test."
+          xcode="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          echo "Using $xcode"
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+
+      - name: Pick an iPhone simulator
+        run: |
+          sim="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devs = [d for rt, ds in json.load(sys.stdin)["devices"].items() if "iOS" in rt for d in ds]
+          print(next(d["name"] for d in reversed(devs) if d["name"].startswith("iPhone")))')"
+          echo "Simulator: $sim"
+          echo "IOS_SIMULATOR=$sim" >> "$GITHUB_ENV"
+
+      # -skipPackagePluginValidation (in the script) trusts the OpenAPI generator plugin.
+      - name: Test
+        working-directory: ios
+        run: scripts/test.sh

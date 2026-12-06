@@ -1,0 +1,17 @@
+// Shared by every configuration (IOS §3). Per-machine settings go in Overrides.xcconfig
+// (git-ignored; copy Overrides.xcconfig.example).
+
+IPHONEOS_DEPLOYMENT_TARGET = 26.0
+SDKROOT = iphoneos
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+TARGETED_DEVICE_FAMILY = 1,2
+SWIFT_VERSION = 6.0
+SWIFT_STRICT_CONCURRENCY = complete
+SWIFT_EMIT_LOC_STRINGS = YES
+LOCALIZATION_PREFERS_STRING_CATALOGS = YES
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+CODE_SIGN_STYLE = Automatic
+// Free personal team: set DEVELOPMENT_TEAM in Overrides.xcconfig to run on your iPhone (D14).
+DEVELOPMENT_TEAM =
+// A free team needs a bundle id nobody else uses: override IC_BUNDLE_ID_PREFIX too.
+IC_BUNDLE_ID_PREFIX = dev.idlecrafter

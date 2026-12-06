@@ -1,0 +1,45 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Connected" : {
+
+    },
+    "Content" : {
+
+    },
+    "Email" : {
+
+    },
+    "Game" : {
+
+    },
+    "IdleCrafter" : {
+
+    },
+    "Live updates" : {
+
+    },
+    "Log out" : {
+
+    },
+    "Log out on all devices" : {
+
+    },
+    "Not verified" : {
+
+    },
+    "Offline" : {
+
+    },
+    "Username" : {
+
+    },
+    "Verified" : {
+
+    },
+    "Verify email" : {
+
+    }
+  },
+  "version" : "1.0"
+}

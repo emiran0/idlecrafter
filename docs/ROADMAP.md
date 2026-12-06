@@ -65,9 +65,9 @@ Docs: BACKEND §3–4, §6
 
 ## Phase 9: iOS foundation
 Docs: IOS, DESIGN_UI
-- [ ] Xcode project (iOS 26, Swift 6), packages, xcconfigs, generated `APIClient` + middlewares
-- [ ] `Core` (AuthStore and Keychain), `AssetCache`, `GameContent`, `Realtime`, `DesignSystem`
-- [ ] Auth screens (login with email or username, register, verify code, forgot and reset)
+- [x] Xcode project (iOS 26, Swift 6), packages, xcconfigs, generated `APIClient` + middlewares
+- [x] `Core` (AuthStore and Keychain), `AssetCache`, `GameContent`, `Realtime`, `DesignSystem`
+- [x] Auth screens (login with email or username, register, verify code, forgot and reset)
 - **Done when:** register and login work on the simulator and on your own iPhone (free provisioning), tokens are only in Keychain, and AssetCache tests pass.
 
 ## Phase 10: iOS features

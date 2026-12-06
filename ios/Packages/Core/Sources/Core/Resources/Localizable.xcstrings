@@ -1,0 +1,45 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "An account with that email already exists." : {
+
+    },
+    "Enter a valid email address." : {
+
+    },
+    "Something went wrong. Please try again." : {
+
+    },
+    "That code is wrong or has expired." : {
+
+    },
+    "That username is taken." : {
+
+    },
+    "That username isn't available." : {
+
+    },
+    "Too many attempts. Wait a moment and try again." : {
+
+    },
+    "Use 10–128 characters and avoid common passwords." : {
+
+    },
+    "Usernames are 3–20 characters: letters, digits and _." : {
+
+    },
+    "Wrong username, email or password." : {
+
+    },
+    "You're offline. Check your connection and try again." : {
+
+    },
+    "Your email is already verified." : {
+
+    },
+    "Your session ended. Please log in again." : {
+
+    }
+  },
+  "version" : "1.0"
+}

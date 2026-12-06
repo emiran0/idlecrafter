@@ -16,8 +16,8 @@ xcuserdata/
 DerivedData/
 *.xcuserstate
 
-# Claude Code personal settings
-.claude/settings.local.json
+# Claude Code settings (hooks, allowlist): kept local, not shared
+.claude/
 
 # Editors
 .idea/

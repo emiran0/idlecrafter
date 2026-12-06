@@ -1,3 +1,6 @@
 # One-off false positive: a fake IP_HASH_SECRET in a config unit test (since replaced with a
 # low-entropy value). Fingerprint = commit:file:rule:line, so nothing else is ignored.
 20abf89899a0c74d707c1849e63f27f4500648a7:backend/crates/api/src/core/config.rs:generic-api-key:201
+# One-off false positive: a fixed UUID used as a test Idempotency-Key (since generated at
+# runtime instead).
+071df63a4b40cd1c66372867fdc85b537d8bf5a3:backend/crates/api/src/features/inventory/tests.rs:generic-api-key:163

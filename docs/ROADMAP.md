@@ -41,10 +41,10 @@ Docs: BACKEND §5–7, SECURITY §2
 
 ## Phase 4: Core gameplay API
 Docs: BACKEND §3–4, §6
-- [ ] `/me`, `/me/state`, `/content` (ETag), and icon static dir in dev
-- [ ] Equipment craft, enable and disable, stations and jobs, inventory sell, use consumable, equip and upgrade
-- [ ] Idempotency keys, audit log, outbox
-- [ ] OpenAPI export and CI diff check
+- [x] `/me`, `/me/state`, `/content` (ETag), and icon static dir in dev
+- [x] Equipment craft, enable and disable, stations and jobs, inventory sell, use consumable, equip and upgrade
+- [x] Idempotency keys, audit log, outbox
+- [x] OpenAPI export and CI diff check
 - **Done when:** the LEGACY parity items for gameplay pass as API tests, and concurrency tests never double-spend.
 
 ## Phase 5: Combat

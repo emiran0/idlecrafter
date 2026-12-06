@@ -99,6 +99,7 @@ pub async fn delete_account(
     // `~` can't appear in a registered username, so this never collides (D34).
     let anon = format!("~deleted_{}", user.user_id.simple());
     db::users::anonymise(&mut tx, user.user_id, &anon, now).await?;
+    db::players::delete_rank(&mut tx, user.user_id).await?;
     // Market listings, chat and friends are cleaned up here once those tables exist.
     audit(
         &mut tx,

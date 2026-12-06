@@ -23,12 +23,22 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 pub fn router(state: AppState) -> Router {
     let v1 = Router::new()
         .merge(features::auth::router(&state))
-        .merge(features::account::router());
+        .merge(features::account::router())
+        .merge(features::player::router())
+        .merge(features::content::router())
+        .merge(features::production::router())
+        .merge(features::crafting::router())
+        .merge(features::equipment::router())
+        .merge(features::inventory::router());
 
-    Router::new()
+    let mut root = Router::new()
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
-        .nest("/v1", v1)
+        .nest("/v1", v1);
+    if state.config.serve_assets {
+        root = root.merge(features::content::assets_router(&state));
+    }
+    root
         .fallback(error::not_found)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(

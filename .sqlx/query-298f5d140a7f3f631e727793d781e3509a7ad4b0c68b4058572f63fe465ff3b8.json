@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO idempotency_keys (user_id, key, request_hash, status, response, created_at)\n         VALUES ($1, $2, $3, $4, $5, $6)\n         ON CONFLICT (user_id, key) DO UPDATE\n         SET request_hash = EXCLUDED.request_hash, status = EXCLUDED.status,\n             response = EXCLUDED.response, created_at = EXCLUDED.created_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bytea",
+        "Int2",
+        "Jsonb",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "298f5d140a7f3f631e727793d781e3509a7ad4b0c68b4058572f63fe465ff3b8"
+}

@@ -6,6 +6,8 @@ Read first: `../docs/BACKEND.md`, `../docs/ARCHITECTURE.md`. If the change touch
 - `crates/domain` is pure: no tokio, sqlx, axum, `SystemTime::now()` or `thread_rng()`. Inject `now` and seeds.
 - Game numbers come from `content`, never from literals in code. Tests may use literals through fixture content.
 - New feature = `crates/api/src/features/<name>/{mod,dto,handlers,service,tests}.rs`. Features never import each other.
+  - Handlers only speak HTTP (extract, call the service, map the result). The service owns the logic, even when it is just one `gameplay::Caller::write` call, so features grow (validation, extra reads, Phase 5+ rules) without touching handlers, and services stay callable from tests and other entry points (WS, admin-cli).
+  - `dto.rs` only when the feature has its own request or response types.
 - Gameplay writes follow the pipeline in ARCHITECTURE §5: lock → settle → action → subscribers → persist + audit + outbox.
 - Every new endpoint needs a utoipa annotation, an integration test, and a rate-limit class. Then regenerate `openapi/openapi.json`.
 - Errors: return `ApiError` with a stable `code`. Never send `e.to_string()` to clients.

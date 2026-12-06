@@ -126,3 +126,35 @@ where
             .map_err(ApiError::from)
     }
 }
+
+/// `axum::extract::Path` whose rejections are problem documents.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Path<T>(pub T);
+
+impl<T, S> FromRequestParts<S> for Path<T>
+where
+    T: DeserializeOwned + Send,
+    S: Send + Sync,
+{
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiError> {
+        axum::extract::Path::<T>::from_request_parts(parts, state)
+            .await
+            .map(|axum::extract::Path(v)| Self(v))
+            .map_err(|_| {
+                ApiError::new(
+                    axum::http::StatusCode::BAD_REQUEST,
+                    "invalid_path",
+                    "Invalid path parameter",
+                )
+            })
+    }
+}
+
+/// Parses a content key from client input (format and length only; the engine checks it
+/// exists).
+pub fn content_key(raw: &str) -> Result<domain::ContentKey, ApiError> {
+    domain::ContentKey::new(raw)
+        .map_err(|_| ApiError::validation("invalid_key", "not a valid content key"))
+}

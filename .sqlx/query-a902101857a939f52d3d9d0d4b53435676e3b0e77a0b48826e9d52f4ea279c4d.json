@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO players (user_id, state, gold, energy, created_at, updated_at)\n         VALUES ($1, $2, $3, $4, $5, $5)\n         ON CONFLICT (user_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb",
+        "Int8",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a902101857a939f52d3d9d0d4b53435676e3b0e77a0b48826e9d52f4ea279c4d"
+}

@@ -9,6 +9,52 @@
     "version": "1"
   },
   "paths": {
+    "/assets/{file}": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "A content icon by hash. Dev only (`SERVE_ASSETS=true`); Caddy serves these in production.",
+        "operationId": "asset",
+        "parameters": [
+          {
+            "name": "file",
+            "in": "path",
+            "description": "`<hash>.png` from the bundle's icon URLs",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PNG",
+            "content": {
+              "image/png": {}
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/healthz": {
       "get": {
         "tags": [
@@ -433,6 +479,581 @@
         ]
       }
     },
+    "/v1/content": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "All game content: `{ version, config, entries: { <kind>: [...] }, icons: { <key>: url } }`.\nSend `If-None-Match` with the last `ETag` to get `304`.",
+        "operationId": "content",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "description": "ETag from a previous response",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The bundle",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Unchanged"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/equipment/craft": {
+      "post": {
+        "tags": [
+          "crafting"
+        ],
+        "summary": "Craft equipment: tier 1 makes a new instance (up to `max_instances`), tier N upgrades an\nowned tier N − 1 instance. Paid at once; usable after the craft time.",
+        "operationId": "craft_equipment",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID; retries return the stored response",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CraftEquipmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_content`, `not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`level_too_low`, `insufficient_items`, `insufficient_gold`, `max_instances`, `wrong_tier`, `not_craftable`, …",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`invalid_key`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/equipment/{id}": {
+      "patch": {
+        "tags": [
+          "production"
+        ],
+        "summary": "Enable or disable a tool (producer).",
+        "operationId": "set_enabled",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Instance id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID; retries return the stored response",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetEnabledRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`not_ready`, `wrong_kind`, …",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/equipment/{id}/equip": {
+      "post": {
+        "tags": [
+          "equipment"
+        ],
+        "summary": "Equip a weapon or armour piece in its slot (replacing what was there).",
+        "operationId": "equip",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Instance id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`wrong_kind`, `not_ready`, `level_too_low`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/equipment/{id}/unequip": {
+      "post": {
+        "tags": [
+          "equipment"
+        ],
+        "summary": "Take an equipped instance off.",
+        "operationId": "unequip",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Instance id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`not_equipped`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/equipment/{id}/upgrade": {
+      "post": {
+        "tags": [
+          "equipment"
+        ],
+        "summary": "Raise an instance's upgrade level (gold and items from its upgrade table).",
+        "operationId": "upgrade",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Instance id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`max_level`, `insufficient_gold`, `insufficient_items`, `not_ready`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/inventory/sell": {
+      "post": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Quick-sell items to the game. Quest materials are refused (`untradable`, D15).",
+        "operationId": "sell",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID; retries return the stored response",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SellRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_content`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`insufficient_items`, `untradable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`invalid_quantity`, `invalid_key`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/items/{key}/use": {
+      "post": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Use a consumable (meals restore energy, potions buff).",
+        "operationId": "use_item",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Item content key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID; retries return the stored response",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`insufficient_items`, `not_consumable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`invalid_quantity`, `invalid_key`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/me": {
       "get": {
         "tags": [
@@ -574,10 +1195,231 @@
           }
         ]
       }
+    },
+    "/v1/me/state": {
+      "get": {
+        "tags": [
+          "player"
+        ],
+        "summary": "The settled snapshot: gold, energy, inventory, equipment, queues, buffs, levels, quests.\nCreates the player from the starting kit on first call.",
+        "operationId": "state",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/stations/{id}/jobs": {
+      "post": {
+        "tags": [
+          "crafting"
+        ],
+        "summary": "Queue a recipe on a station.",
+        "operationId": "queue_job",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Station instance id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID; retries return the stored response",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueJobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`queue_full`, `insufficient_items`, `level_too_low`, `station_tier_too_low`, `not_ready`, …",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`invalid_quantity`, `invalid_key`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/stations/{id}/jobs/{job_id}": {
+      "delete": {
+        "tags": [
+          "crafting"
+        ],
+        "summary": "Cancel a queued job; unstarted units are refunded.",
+        "operationId": "cancel_job",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Station instance id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "description": "Job id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID; retries return the stored response",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
     "schemas": {
+      "CategoryView": {
+        "type": "object",
+        "required": [
+          "xp",
+          "level"
+        ],
+        "properties": {
+          "level": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "xp": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "ChangePasswordRequest": {
         "type": "object",
         "required": [
@@ -593,6 +1435,34 @@
           }
         }
       },
+      "CraftEquipmentRequest": {
+        "type": "object",
+        "required": [
+          "key",
+          "tier"
+        ],
+        "properties": {
+          "instance": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Required for tier > 1.",
+            "minimum": 0
+          },
+          "key": {
+            "type": "string",
+            "description": "Equipment content key."
+          },
+          "tier": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 creates a new instance; N upgrades `instance` from tier N − 1.",
+            "minimum": 0
+          }
+        }
+      },
       "DeleteAccountRequest": {
         "type": "object",
         "required": [
@@ -604,6 +1474,37 @@
           }
         }
       },
+      "EffectView": {
+        "type": "object",
+        "required": [
+          "source",
+          "stat",
+          "op",
+          "value",
+          "expires_at"
+        ],
+        "properties": {
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "op": {
+            "type": "string",
+            "description": "`add` or `mul`."
+          },
+          "source": {
+            "type": "string"
+          },
+          "stat": {
+            "type": "object",
+            "description": "The stat it changes, as in content."
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "ForgotPasswordRequest": {
         "type": "object",
         "required": [
@@ -612,6 +1513,166 @@
         "properties": {
           "email": {
             "type": "string"
+          }
+        }
+      },
+      "GameResponse": {
+        "type": "object",
+        "description": "Body of every gameplay response: the fresh state and what happened.",
+        "required": [
+          "state",
+          "events"
+        ],
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Domain events of this request (settle, the action, follow-ups), in order."
+          },
+          "state": {
+            "$ref": "#/components/schemas/StateView"
+          }
+        }
+      },
+      "GoalView": {
+        "type": "object",
+        "required": [
+          "current",
+          "target"
+        ],
+        "properties": {
+          "current": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "target": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "InstanceView": {
+        "type": "object",
+        "required": [
+          "id",
+          "key",
+          "tier",
+          "upgrade_level",
+          "ready_at",
+          "enabled",
+          "queue"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "key": {
+            "type": "string"
+          },
+          "next_tick_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Next producer roll, while enabled."
+          },
+          "queue": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobView"
+            },
+            "description": "Station jobs, head first."
+          },
+          "ready_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Usable from here (crafting finishes)."
+          },
+          "tier": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "upgrade_level": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "JobView": {
+        "type": "object",
+        "required": [
+          "id",
+          "recipe",
+          "count",
+          "done",
+          "unit_seconds",
+          "unit_started_at",
+          "inputs",
+          "outputs"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "done": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "inputs": {
+            "type": "object",
+            "description": "Per unit (snapshot taken when queued).",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "outputs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "recipe": {
+            "type": "string"
+          },
+          "unit_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "unit_started_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the unit in progress (head job only)."
           }
         }
       },
@@ -660,6 +1721,35 @@
           }
         }
       },
+      "OpenQuestView": {
+        "type": "object",
+        "required": [
+          "key",
+          "unlocked_at",
+          "ready",
+          "goals"
+        ],
+        "properties": {
+          "goals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoalView"
+            },
+            "description": "Per objective, in content order."
+          },
+          "key": {
+            "type": "string"
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "Every goal is met: the reward can be claimed."
+          },
+          "unlocked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "Problem": {
         "type": "object",
         "description": "The problem document (RFC 9457).",
@@ -697,6 +1787,70 @@
           "type": {
             "type": "string",
             "description": "`/problems/<code>`."
+          }
+        }
+      },
+      "QuestsView": {
+        "type": "object",
+        "required": [
+          "open",
+          "claimed"
+        ],
+        "properties": {
+          "claimed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "open": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenQuestView"
+            }
+          }
+        }
+      },
+      "QueueJobRequest": {
+        "type": "object",
+        "required": [
+          "recipe",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Units to make (≥ 1).",
+            "minimum": 0
+          },
+          "recipe": {
+            "type": "string",
+            "description": "Recipe content key."
+          }
+        }
+      },
+      "RankView": {
+        "type": "object",
+        "required": [
+          "total_level",
+          "total_xp",
+          "reached_at"
+        ],
+        "properties": {
+          "reached_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total_level": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "total_xp": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },
@@ -751,6 +1905,154 @@
           }
         }
       },
+      "SellRequest": {
+        "type": "object",
+        "required": [
+          "item",
+          "qty"
+        ],
+        "properties": {
+          "item": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "integer",
+            "format": "int64",
+            "description": "≥ 1.",
+            "minimum": 0
+          }
+        }
+      },
+      "SetEnabledRequest": {
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StateView": {
+        "type": "object",
+        "required": [
+          "server_time",
+          "settled_at",
+          "gold",
+          "energy",
+          "energy_max",
+          "inventory",
+          "categories",
+          "instances",
+          "equipped",
+          "effects",
+          "quests",
+          "achievements",
+          "stats",
+          "rank"
+        ],
+        "properties": {
+          "achievements": {
+            "type": "object",
+            "description": "Achievement → tiers reached.",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "categories": {
+            "type": "object",
+            "description": "Every category, with XP and level.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CategoryView"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EffectView"
+            }
+          },
+          "energy": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "energy_max": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "equipped": {
+            "type": "object",
+            "description": "Slot → instance id.",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "gold": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "instances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstanceView"
+            }
+          },
+          "inventory": {
+            "type": "object",
+            "description": "Item key → quantity.",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "quests": {
+            "$ref": "#/components/schemas/QuestsView"
+          },
+          "rank": {
+            "$ref": "#/components/schemas/RankView"
+          },
+          "server_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "settled_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "stats": {
+            "type": "object",
+            "description": "Lifetime counters (GAME_DESIGN §9).",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "TokenPair": {
         "type": "object",
         "description": "Opaque tokens (D3). Send the access token as `Authorization: Bearer …`.",
@@ -784,6 +2086,20 @@
           "user_id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "UseRequest": {
+        "type": "object",
+        "required": [
+          "qty"
+        ],
+        "properties": {
+          "qty": {
+            "type": "integer",
+            "format": "int64",
+            "description": "≥ 1.",
+            "minimum": 0
           }
         }
       },

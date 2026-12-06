@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use secrecy::ExposeSecret;
 
+use crate::core::bundle::ContentBundle;
 use crate::core::clock::{Clock, SystemClock};
 use crate::core::config::{Config, MailerKind};
 use crate::core::mailer::{LogMailer, Mailer};
@@ -38,34 +39,12 @@ pub async fn mirror_content(
             kind: e.kind,
             key: e.key,
             deprecated: e.deprecated,
-            data: table_to_json(&e.data),
+            data: crate::core::bundle::table_to_json(&e.data),
         })
         .collect::<Vec<_>>();
     db::content::mirror(pool, version, clock.now(), &entries)
         .await
         .map_err(|e| e.to_string())
-}
-
-/// TOML → JSON. Datetimes become RFC 3339 strings (serde would emit a private wrapper map).
-fn toml_to_json(v: &toml::Value) -> serde_json::Value {
-    use serde_json::Value as J;
-    match v {
-        toml::Value::String(s) => J::String(s.clone()),
-        toml::Value::Integer(i) => J::from(*i),
-        toml::Value::Float(f) => serde_json::Number::from_f64(*f).map_or(J::Null, J::Number),
-        toml::Value::Boolean(b) => J::Bool(*b),
-        toml::Value::Datetime(d) => J::String(d.to_string()),
-        toml::Value::Array(a) => J::Array(a.iter().map(toml_to_json).collect()),
-        toml::Value::Table(t) => table_to_json(t),
-    }
-}
-
-fn table_to_json(t: &toml::Table) -> serde_json::Value {
-    serde_json::Value::Object(
-        t.iter()
-            .map(|(k, v)| (k.clone(), toml_to_json(v)))
-            .collect(),
-    )
 }
 
 pub fn init_tracing() {
@@ -101,12 +80,20 @@ pub async fn run(config: Config) -> Result<(), String> {
         }
     };
     let hasher = Arc::new(auth::password::Hasher::new().map_err(|e| e.to_string())?);
+    let rules = Arc::new(content.rules()?);
+    let bundle = Arc::new(
+        ContentBundle::build(&content, &sources, &version, &config.asset_base_url)
+            .map_err(|e| format!("content bundle: {e}"))?,
+    );
+    spawn_housekeeping(pool.clone(), Arc::clone(&clock));
     let bind = config.bind_addr;
     let state = AppState::new(Parts {
         pool,
         config,
         content: Arc::new(content),
         content_version: version,
+        rules,
+        bundle,
         clock,
         mailer,
         hasher,
@@ -120,6 +107,21 @@ pub async fn run(config: Config) -> Result<(), String> {
         .with_graceful_shutdown(shutdown())
         .await
         .map_err(|e| e.to_string())
+}
+
+/// Purges expired rows every 10 minutes; one instance at a time (advisory lock).
+fn spawn_housekeeping(pool: db::PgPool, clock: Arc<dyn Clock>) {
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(std::time::Duration::from_secs(600));
+        loop {
+            tick.tick().await;
+            match db::housekeeping::run(&pool, clock.now()).await {
+                Ok(Some(p)) => tracing::info!(?p, "housekeeping"),
+                Ok(None) => {}
+                Err(e) => tracing::warn!(error = %e, "housekeeping failed"),
+            }
+        }
+    });
 }
 
 async fn shutdown() {
@@ -176,14 +178,37 @@ mod tests {
         assert!(item.is_object());
     }
 
-    #[test]
-    fn datetimes_become_strings() {
-        let t: toml::Table = "from = 2027-01-01T00:00:00Z\nn = [1, 2.5]\n[x]\ny = true\n"
-            .parse()
+    #[sqlx::test(migrator = "db::MIGRATOR")]
+    async fn housekeeping_purges_only_expired_rows(pool: db::PgPool) {
+        let now = time::macros::datetime!(2027-01-10 00:00 UTC);
+        let user = uuid::Uuid::now_v7();
+        sqlx::query(
+            "INSERT INTO users (id, username, email, password_hash, created_at)
+             VALUES ($1, 'hkuser', 'hk@example.com', 'x', $2)",
+        )
+        .bind(user)
+        .bind(now)
+        .execute(&pool)
+        .await
+        .unwrap();
+        for (key, age_h) in [(uuid::Uuid::now_v7(), 25), (uuid::Uuid::now_v7(), 1)] {
+            sqlx::query(
+                "INSERT INTO idempotency_keys (user_id, key, request_hash, status, response, created_at)
+                 VALUES ($1, $2, '\\x00', 200, '{}', $3)",
+            )
+            .bind(user)
+            .bind(key)
+            .bind(now - time::Duration::hours(age_h))
+            .execute(&pool)
+            .await
             .unwrap();
-        assert_eq!(
-            super::table_to_json(&t),
-            serde_json::json!({ "from": "2027-01-01T00:00:00Z", "n": [1, 2.5], "x": { "y": true } })
-        );
+        }
+        let p = db::housekeeping::run(&pool, now).await.unwrap().unwrap();
+        assert_eq!(p.idempotency_keys, 1);
+        let left: i64 = sqlx::query_scalar("SELECT count(*) FROM idempotency_keys")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(left, 1);
     }
 }

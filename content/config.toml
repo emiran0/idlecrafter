@@ -33,6 +33,11 @@ per_level = { hp = 5, attack = 1, defence = 0.5 }
 max = 100
 max_pending = 20
 
+[chat]
+max_len = 300                 # D10; the database column holds at most 300
+max_mutes = 500
+history_page_max = 100
+
 # LEGACY parity: the player tool + 10 stone. The stone is exactly one pickaxe (main.001).
 [starting_kit]
 gold = 10

@@ -30,6 +30,7 @@ pub struct Config {
     pub market: MarketConfig,
     pub combat: CombatConfig,
     pub friends: FriendsConfig,
+    pub chat: ChatConfig,
     pub starting_kit: StartingKit,
 }
 
@@ -75,6 +76,17 @@ pub struct PlayerCombat {
 pub struct FriendsConfig {
     pub max: u32,
     pub max_pending: u32,
+}
+
+/// Global chat (GAME_DESIGN §12, D10). The send rate limit is a server throttle (D32).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatConfig {
+    /// Characters per message (the database column holds at most 300).
+    pub max_len: u32,
+    pub max_mutes: u32,
+    /// Largest `limit` for `GET /chat/history`.
+    pub history_page_max: u32,
 }
 
 #[derive(Debug, Clone, Deserialize)]

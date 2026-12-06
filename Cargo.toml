@@ -34,7 +34,7 @@ db = { path = "backend/crates/db" }
 
 # Phase 3 (approved): HTTP server, database, auth primitives, config, logging, OpenAPI
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "net", "signal", "sync", "time"] }
-axum = "0.8.9"
+axum = { version = "0.8.9", features = ["ws"] }
 tower = { version = "0.5.3", features = ["util"] }
 tower-http = { version = "0.7.1", features = ["request-id", "trace", "timeout"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["postgres", "runtime-tokio", "macros", "migrate", "uuid", "time", "json"] }
@@ -49,6 +49,10 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["json", "env-filter"] }
 utoipa = { version = "6.0.0", features = ["uuid", "time"] }
 dotenvy = "0.15.7"
+
+# Phase 8 (approved): WebSocket client for tests and tools/ws-load (the server uses axum's `ws` feature)
+tokio-tungstenite = "0.29.0"
+futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

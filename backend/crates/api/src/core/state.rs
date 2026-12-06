@@ -12,6 +12,7 @@ use super::clock::Clock;
 use super::config::{Config, Limits};
 use super::error::ApiError;
 use super::mailer::Mailer;
+use super::realtime::Hub;
 
 /// Cheap to clone: everything lives behind one `Arc`.
 #[derive(Clone)]
@@ -31,6 +32,8 @@ pub struct Inner {
     pub limiters: Limiters,
     /// Short-lived response cache (leaderboard first page).
     pub cache: TtlCache,
+    /// This instance's sockets (D41).
+    pub hub: Arc<Hub>,
 }
 
 impl std::ops::Deref for AppState {
@@ -49,6 +52,9 @@ pub struct Limiters {
     pub signups: RateLimiter,
     pub user: RateLimiter,
     pub public_ip: RateLimiter,
+    pub ws_ip: RateLimiter,
+    /// Chat messages per user.
+    pub chat: RateLimiter,
     /// Failed password checks, keyed by login identifier or `pw:<user_id>`.
     pub failures: FailureBackoff,
 }
@@ -62,6 +68,8 @@ impl Limiters {
             signups: RateLimiter::new(l.signups_per_hour, 3600),
             user: RateLimiter::new(l.user_per_min, 60),
             public_ip: RateLimiter::new(l.public_per_ip_per_min, 60),
+            ws_ip: RateLimiter::new(l.ws_per_ip_per_min, 60),
+            chat: RateLimiter::new(l.chat_per_window, l.chat_window_secs),
             failures: FailureBackoff::new(
                 l.login_free_failures,
                 l.login_backoff_base_secs,
@@ -100,6 +108,7 @@ impl AppState {
             hash_permits,
             limiters,
             cache: TtlCache::default(),
+            hub: Arc::new(Hub::new(&p.config.ws)),
             config: p.config,
         }))
     }

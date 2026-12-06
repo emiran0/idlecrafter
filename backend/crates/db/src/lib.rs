@@ -6,6 +6,7 @@
 
 pub mod audit;
 pub mod battles;
+pub mod chat;
 pub mod content;
 pub mod email_codes;
 pub mod housekeeping;
@@ -17,6 +18,7 @@ pub mod players;
 pub mod sessions;
 pub mod social;
 pub mod users;
+pub mod ws_tickets;
 
 pub use sqlx::{Error, PgConnection, PgPool, Postgres, Transaction};
 

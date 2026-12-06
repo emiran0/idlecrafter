@@ -91,7 +91,7 @@ auth middleware → rate limit → idempotency check
      subscribers: quests, achievements, stats, rank
 → persist state (one jsonb row, D35) + projections + audit_log + outbox(events)
 → COMMIT
-→ NOTIFY player.events
+→ NOTIFY outbox <id>   # each instance routes it to its sockets (D41)
 → respond with fresh snapshot (or delta)
 ```
 
@@ -102,7 +102,7 @@ Reads (`GET /me/state`) call `domain::catch_up` (settle + subscribers) and persi
 - Defined as one enum in `domain::events` (e.g. `ItemProduced`, `ItemCrafted`, `ItemConsumed`, `EnergyChanged`, `EquipmentUpgraded`, `BattleWon`, `BattleLost`, `MonsterDefeated`, `LevelUp`, `TradeCompleted`, `QuestUnlocked`, `QuestReady`, `QuestCompleted`, `AchievementUnlocked`, `FriendRequestReceived`).
 - Subscribers are pure functions `fn(&PlayerState, &Event, &Rules) -> Vec<Change>`. One applier turns changes into state and follow-up events (`StatChanged` → `AchievementUnlocked` → `XpGained` → `LevelUp` → `RankChanged`) in a bounded worklist (D28). They run inside the same transaction.
 - Every change to gold or items is an event that carries the amount (`ItemProduced`, `ItemsConsumed`, `GoldSpent`, …), so `Ledger::of(events)` must equal the state diff (conservation, GAME_DESIGN §14).
-- Events that need to leave the process (WS push, v2 push notifications) go through an `outbox` table plus `NOTIFY`, so they're delivered at least once.
+- Events that need to leave the process (WS push, v2 push notifications) go through an `outbox` table plus `NOTIFY outbox <id>`, so they're delivered at least once. Chat messages and mute changes use the same pipeline; one listener per instance routes rows to its sockets (BACKEND §4, D41).
 
 ## 7. Time, randomness, determinism
 

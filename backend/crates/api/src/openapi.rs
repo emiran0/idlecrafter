@@ -7,8 +7,8 @@ use crate::core::error::Problem;
 use crate::core::gameplay::GameResponse;
 use crate::core::session::TokenPair;
 use crate::features::{
-    account, achievements, auth, combat, content, crafting, equipment, friends, inventory,
-    leaderboard, market, player, production, quests,
+    account, achievements, auth, chat, combat, content, crafting, equipment, friends, inventory,
+    leaderboard, market, player, production, quests, realtime,
 };
 
 #[derive(OpenApi)]
@@ -62,6 +62,13 @@ use crate::features::{
         market::handlers::buy,
         market::handlers::me,
         market::handlers::history,
+        chat::handlers::history,
+        chat::handlers::mutes,
+        chat::handlers::mute,
+        chat::handlers::unmute,
+        chat::handlers::report,
+        realtime::handlers::ticket,
+        realtime::handlers::connect,
     ),
     components(schemas(Problem, TokenPair, GameResponse)),
     modifiers(&Bearer),

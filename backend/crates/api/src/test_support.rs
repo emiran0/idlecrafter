@@ -91,6 +91,7 @@ pub fn config(limits: Limits, trusted_proxies: &str) -> Config {
 
 pub struct TestApp {
     pub router: Router,
+    pub state: AppState,
     pub clock: Arc<FakeClock>,
     pub mailer: Arc<CaptureMailer>,
     pub pool: db::PgPool,
@@ -154,7 +155,8 @@ impl TestApp {
             hasher: hasher(),
         });
         Self {
-            router: crate::router(state),
+            router: crate::router(state.clone()),
+            state,
             clock,
             mailer,
             pool,
@@ -510,4 +512,149 @@ pub async fn insert_user(pool: &db::PgPool, name: &str) -> uuid::Uuid {
     .await
     .expect("insert user");
     id
+}
+
+// ---------- realtime helpers ----------
+
+pub use ws_client::Ws;
+
+impl TestApp {
+    /// Serves the real router on a loopback port with the outbox dispatcher running.
+    pub async fn serve(&self) -> SocketAddr {
+        let (ready_tx, ready_rx) = tokio::sync::oneshot::channel();
+        tokio::spawn(crate::core::realtime::dispatch::run_with(
+            self.state.clone(),
+            Some(ready_tx),
+        ));
+        ready_rx.await.expect("dispatcher listening");
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        let app = self
+            .router
+            .clone()
+            .into_make_service_with_connect_info::<SocketAddr>();
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        addr
+    }
+
+    pub async fn ticket(&self, token: &str) -> String {
+        let r = self.post_empty("/v1/ws/ticket", token).await;
+        r.assert(StatusCode::OK);
+        r.token("ticket")
+    }
+
+    /// A ticket and a socket for `token`'s user.
+    pub async fn ws(&self, addr: SocketAddr, token: &str) -> Ws {
+        let t = self.ticket(token).await;
+        Ws::connect(addr, &t).await.expect("websocket opens")
+    }
+}
+
+mod ws_client {
+    use std::net::SocketAddr;
+    use std::time::Duration;
+
+    use futures_util::{SinkExt as _, StreamExt as _};
+    use serde_json::{Value, json};
+    use tokio::net::TcpStream;
+    use tokio_tungstenite::tungstenite::Message;
+    use tokio_tungstenite::tungstenite::protocol::CloseFrame;
+    use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
+
+    /// Long enough for slow CI runners; only failing tests wait this long.
+    const WAIT: Duration = Duration::from_secs(10);
+
+    pub struct Ws {
+        stream: WebSocketStream<MaybeTlsStream<TcpStream>>,
+        /// Answer server `ping` frames automatically.
+        pub auto_pong: bool,
+    }
+
+    impl Ws {
+        /// Opens `/v1/ws`; an HTTP refusal comes back as its status.
+        pub async fn connect(addr: SocketAddr, ticket: &str) -> Result<Self, u16> {
+            let url = format!("ws://{addr}/v1/ws?ticket={ticket}");
+            match tokio_tungstenite::connect_async(url).await {
+                Ok((stream, _)) => Ok(Self {
+                    stream,
+                    auto_pong: true,
+                }),
+                Err(tokio_tungstenite::tungstenite::Error::Http(r)) => Err(r.status().as_u16()),
+                Err(e) => panic!("websocket connect: {e}"),
+            }
+        }
+
+        pub async fn send_raw(&mut self, text: &str) {
+            self.stream
+                .send(Message::text(text))
+                .await
+                .expect("ws send");
+        }
+
+        pub async fn chat(&mut self, text: &str, r#ref: &str) {
+            let v = json!({ "type": "chat.send", "data": { "text": text }, "ref": r#ref });
+            self.send_raw(&v.to_string()).await;
+        }
+
+        /// The next frame other than `ping` (answered when `auto_pong`), or `None` on close.
+        pub async fn next(&mut self) -> Option<Value> {
+            self.next_within(WAIT).await.expect("a frame in time")
+        }
+
+        /// `Err(())` on timeout.
+        pub async fn next_within(&mut self, wait: Duration) -> Result<Option<Value>, ()> {
+            let deadline = tokio::time::Instant::now() + wait;
+            loop {
+                let msg = tokio::time::timeout_at(deadline, self.stream.next())
+                    .await
+                    .map_err(|_| ())?;
+                match msg {
+                    None | Some(Err(_) | Ok(Message::Close(_))) => return Ok(None),
+                    Some(Ok(Message::Text(t))) => {
+                        let v: Value = serde_json::from_str(&t).expect("json frame");
+                        if v["type"] == "ping" {
+                            if self.auto_pong {
+                                self.send_raw(r#"{"type":"pong"}"#).await;
+                            }
+                            continue;
+                        }
+                        return Ok(Some(v));
+                    }
+                    Some(Ok(_)) => {}
+                }
+            }
+        }
+
+        /// The next frame, which must have this type.
+        pub async fn expect(&mut self, kind: &str) -> Value {
+            let v = self
+                .next()
+                .await
+                .unwrap_or_else(|| panic!("closed while waiting for {kind}"));
+            assert_eq!(v["type"], kind, "{v}");
+            v
+        }
+
+        /// Reads until the server closes; returns the close frame.
+        pub async fn closed(&mut self) -> Option<CloseFrame> {
+            let deadline = tokio::time::Instant::now() + WAIT;
+            loop {
+                let msg = tokio::time::timeout_at(deadline, self.stream.next())
+                    .await
+                    .expect("socket closes in time");
+                match msg {
+                    None | Some(Err(_)) => return None,
+                    Some(Ok(Message::Close(f))) => return f,
+                    Some(Ok(Message::Text(t))) => {
+                        if self.auto_pong && t.contains(r#""type":"ping""#) {
+                            let _ = self.stream.send(Message::text(r#"{"type":"pong"}"#)).await;
+                        }
+                    }
+                    Some(Ok(_)) => {}
+                }
+            }
+        }
+    }
 }

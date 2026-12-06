@@ -151,3 +151,23 @@ pub async fn revoke_all(
     .await?;
     Ok(r.rows_affected())
 }
+
+/// Whether a session family still has a live head: not revoked, not rotated, refresh unexpired,
+/// account active. Open sockets re-check this at every heartbeat, so logout, logout-all,
+/// password changes and account deletion close them; a refresh (rotation) does not.
+pub async fn family_active(
+    conn: &mut PgConnection,
+    family_id: Uuid,
+    now: OffsetDateTime,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM sessions s JOIN users u ON u.id = s.user_id
+               WHERE s.family_id = $1 AND s.revoked_at IS NULL AND s.rotated_at IS NULL
+                 AND s.refresh_expires_at > $2 AND u.deleted_at IS NULL) AS "live!""#,
+        family_id,
+        now
+    )
+    .fetch_one(conn)
+    .await
+}

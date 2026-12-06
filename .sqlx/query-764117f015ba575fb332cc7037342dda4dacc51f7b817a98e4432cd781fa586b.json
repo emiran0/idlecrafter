@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT x.muted_user_id AS user_id, u.username::text AS \"username!\", x.created_at AS since\n           FROM chat_mutes x JOIN users u ON u.id = x.muted_user_id\n           WHERE x.user_id = $1\n           ORDER BY x.created_at, x.muted_user_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "chat_mutes",
+            "name": "muted_user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "username!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "since",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "chat_mutes",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "764117f015ba575fb332cc7037342dda4dacc51f7b817a98e4432cd781fa586b"
+}

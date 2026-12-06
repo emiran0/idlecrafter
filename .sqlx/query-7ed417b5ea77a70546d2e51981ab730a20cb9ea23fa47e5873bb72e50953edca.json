@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT muted_user_id FROM chat_mutes WHERE user_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "muted_user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "chat_mutes",
+            "name": "muted_user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7ed417b5ea77a70546d2e51981ab730a20cb9ea23fa47e5873bb72e50953edca"
+}

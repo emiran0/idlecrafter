@@ -103,7 +103,16 @@ pub async fn delete_account(
     db::social::forget_user(&mut tx, user.user_id).await?;
     // Active listings are cancelled and their escrow destroyed (SECURITY §2).
     db::market::destroy_listings_of(&mut tx, user.user_id, now).await?;
-    // Market listings, chat and friends are cleaned up here once those tables exist.
+    // Chat: messages blanked and hidden, mutes both ways gone; clients drop them live (D41).
+    if db::chat::purge_user(&mut tx, user.user_id, now).await? > 0 {
+        db::outbox::push(
+            &mut tx,
+            "chat",
+            &json!({ "kind": "deleted", "user_id": user.user_id }),
+            now,
+        )
+        .await?;
+    }
     audit(
         &mut tx,
         state,

@@ -48,7 +48,7 @@ Docs: BACKEND §3–4, §6
 - **Done when:** the LEGACY parity items for gameplay pass as API tests, and concurrency tests never double-spend.
 
 ## Phase 5: Combat
-- [ ] Biomes endpoint (unlock state), fights endpoint, loot, XP, battle retention job
+- [x] Biomes endpoint (unlock state), fights endpoint, loot, XP, battle retention job
 - **Done when:** fights are deterministic for a given seed, energy never goes negative under parallel fights, and a "cook → eat → fight" API test passes.
 
 ## Phase 6: Quests, achievements, leaderboard, friends

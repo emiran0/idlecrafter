@@ -62,6 +62,8 @@ iOS: open `ios/IdleCrafter.xcodeproj`, scheme `IdleCrafter (Local)`.
 9. **Docs travel with code.** Changing a rule, endpoint or schema? Update the matching doc in the same PR.
 10. **Ask before** adding dependencies, changing the DB schema shape, or anything in `docs/DECISIONS.md`.
 
+**Docs are a plan, not a cage.** The docs were written before any code existed. When the work shows that a lower-level directive (a file layout, a suggested library, a table list, a detail of an endpoint) no longer fits, deviate where it clearly improves the result: say so in the PR, record it in `docs/DECISIONS.md`, and update the doc it overrides. The golden rules above, security and economy integrity never bend this way, and rule 10 still applies: ask first when the deviation touches what it lists.
+
 ## Workflow
 
 - One phase / feature per branch and PR (see `docs/ROADMAP.md`). Start in plan mode for anything non-trivial.

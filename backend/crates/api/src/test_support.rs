@@ -76,6 +76,8 @@ pub fn config(limits: Limits, trusted_proxies: &str) -> Config {
         ("TRUSTED_PROXIES", trusted_proxies),
         ("ASSET_BASE_URL", ASSET_BASE),
         ("SERVE_ASSETS", "true"),
+        // Shared CI runners are slow; tests check behaviour, not latency.
+        ("REQUEST_TIMEOUT_SECS", "300"),
     ];
     let mut c = Config::from_lookup(|k| {
         vars.iter()

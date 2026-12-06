@@ -4,6 +4,9 @@
 use sqlx::PgPool;
 use time::{Duration, OffsetDateTime};
 
+/// Fight reports are kept this long (D37).
+pub const BATTLE_RETENTION_DAYS: i64 = 7;
+
 /// Arbitrary constant identifying the housekeeping advisory lock.
 const LOCK_KEY: i64 = 0x1d1e_c4af_0001;
 
@@ -13,6 +16,7 @@ pub struct Purged {
     pub sessions: u64,
     pub email_codes: u64,
     pub outbox: u64,
+    pub battles: u64,
 }
 
 /// Deletes expired rows. Returns `None` if another instance holds the lock.
@@ -64,10 +68,18 @@ async fn purge(conn: &mut sqlx::PgConnection, now: OffsetDateTime) -> Result<Pur
     .execute(&mut *conn)
     .await?
     .rows_affected();
+    let battles = sqlx::query!(
+        "DELETE FROM battles WHERE created_at < $1",
+        now - Duration::days(BATTLE_RETENTION_DAYS)
+    )
+    .execute(&mut *conn)
+    .await?
+    .rows_affected();
     Ok(Purged {
         idempotency_keys,
         sessions,
         email_codes,
         outbox,
+        battles,
     })
 }

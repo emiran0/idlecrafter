@@ -59,6 +59,7 @@ Gather (producers) → process (converters) → cook (meals) → eat (energy) �
 - **Energy cost** = `ceil(difficulty.energy × modifiers(energy_cost))`. Combat XP and the combat level use `config.combat.category` (D26).
 - **Win**: loot table rolls, gold, combat XP. `loot_mult` (difficulty × modifiers) scales loot gold and drop quantities; drop chances stay as written. XP = `monster.xp × xp_mult × modifiers(xp_gain)`. **Loss**: only the energy spent (D16).
 - The response includes a compact **battle log** (turn, actor, action, value, effects) so the app can animate the fight.
+- The **server picks every fight's seed** (OS randomness) and stores it with the battle; the client never chooses it, so it can't shop for wins. The seed replays that one fight (D37).
 
 ## 8. Quests
 

@@ -64,7 +64,7 @@ Features don't import each other. Shared needs go into `domain`, `db` or `api::c
 | Crafting | `POST /stations/{id}/jobs` `{ recipe, count }`, `DELETE /stations/{id}/jobs/{job_id}`, `POST /equipment/craft` `{ key, tier, instance? }` (`instance` for tier > 1) |
 | Equipment | `POST /equipment/{id}/equip`, `/unequip`, `/upgrade` |
 | Inventory | `POST /inventory/sell` `{ item, qty }`, `POST /items/{key}/use` `{ qty }` |
-| Combat | `GET /combat/biomes`, `POST /combat/fights` `{ biome, difficulty }`, `GET /combat/fights/{id}` |
+| Combat | `GET /combat/biomes` (settled energy; per biome and difficulty: `unlocked`, current `energy_cost`, multipliers, monster pool), `POST /combat/fights` `{ biome, difficulty }` → `{ state, events, battle }`, `GET /combat/fights/{id}` (own battles, kept 7 days) |
 | Quests | `GET /quests` (open quests with per-goal progress, claimed list, groups), `POST /quests/{key}/claim` |
 | Achievements | `GET /achievements` |
 | Leaderboard | `GET /leaderboard`, `GET /leaderboard/me` |
@@ -82,7 +82,7 @@ Features don't import each other. Shared needs go into `domain`, `db` or `api::c
 
 ## 5. Database schema (core)
 
-Migrations live in `backend/crates/db/migrations/` and run at API startup; each phase adds the tables it uses (Phase 3: `users`, `sessions`, `email_codes`, `content_*`, `audit_log`; Phase 4: `players`, `player_rank`, `idempotency_keys`, `outbox`). Player data is one jsonb document per player plus projections for anything other features query in SQL (D35); the market adds its own listing/escrow tables in Phase 7. All tables use `snake_case` and `timestamptz`. Primary keys are `uuid` (v7) for users and records, `bigint` identity for high-volume rows.
+Migrations live in `backend/crates/db/migrations/` and run at API startup; each phase adds the tables it uses (Phase 3: `users`, `sessions`, `email_codes`, `content_*`, `audit_log`; Phase 4: `players`, `player_rank`, `idempotency_keys`, `outbox`; Phase 5: `battles`). Player data is one jsonb document per player plus projections for anything other features query in SQL (D35); the market adds its own listing/escrow tables in Phase 7. All tables use `snake_case` and `timestamptz`. Primary keys are `uuid` (v7) for users and records, `bigint` identity for high-volume rows.
 
 ```
 users(id, username citext UNIQUE, email citext UNIQUE NULL, email_verified_at, password_hash NULL,
@@ -101,7 +101,8 @@ players(user_id PK FK, state jsonb, gold bigint CHECK ≥ 0, energy bigint CHECK
         version bigint, created_at, updated_at)           -- state = the whole domain::PlayerState (D35)
 player_rank(user_id PK FK, total_level, total_xp, reached_at)   -- projection, same tx; INDEX(total_level DESC, total_xp DESC, reached_at)
 
-battles(id, user_id, biome_key, difficulty, seed, won, log jsonb, created_at)
+battles(id, user_id FK, biome, difficulty, monster, seed bigint, won, energy_spent, gold, xp, report jsonb, created_at)
+                                                          -- report = whole BattleReport; INDEX(user_id, created_at DESC); purged after 7 d (D37)
 
 market_listings(id, seller_id, item_key, instance_id NULL, qty_remaining CHECK > 0,
                 unit_price bigint CHECK > 0, status, created_at, expires_at)
@@ -125,7 +126,7 @@ outbox(id, topic, payload jsonb, created_at, delivered_at)   -- topic `player.<u
 - Cross-player operations (market buy) lock rows **in a fixed order** (listing first, then players by `user_id` ascending) to avoid deadlocks.
 - Second line of defence: `players.gold`/`energy` are copied out of the state with `CHECK ≥ 0`; item quantities are guarded by the engine's `Quantity` newtype and conservation tests (D35).
 - Isolation is `READ COMMITTED` plus explicit locks. Retry once on serialization or deadlock errors.
-- Housekeeping uses one tokio task with `pg_try_advisory_lock`, so only one instance runs it (`db::housekeeping`, every 10 min): purge idempotency keys (> 24 h), sessions (refresh expired > 7 d), codes (expired > 1 d) and outbox rows (delivered > 7 d, or undelivered > 3 d until Phase 8 delivers them). Later phases add listing expiry, battle logs and outbox delivery.
+- Housekeeping uses one tokio task with `pg_try_advisory_lock`, so only one instance runs it (`db::housekeeping`, every 10 min): purge idempotency keys (> 24 h), sessions (refresh expired > 7 d), codes (expired > 1 d) and outbox rows (delivered > 7 d, or undelivered > 3 d until Phase 8 delivers them) and battles (> 7 d, `BATTLE_RETENTION_DAYS`). Later phases add listing expiry and outbox delivery.
 
 ## 7. Configuration (env)
 
@@ -138,6 +139,7 @@ MAILER=log|smtp, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, MAIL_FROM   # p
 CONTENT_DIR=/app/content
 IP_HASH_SECRET=<≥16 chars>                    # keys sessions.ip_hash (D34)
 SERVE_ASSETS=false                            # true in dev: the API serves /assets/<hash>.png
+REQUEST_TIMEOUT_SECS=15                       # whole request, including the player-lock wait
 RUST_LOG=info
 ```
 Required: `DATABASE_URL`, `PUBLIC_BASE_URL`, `ASSET_BASE_URL`, `IP_HASH_SECRET`. Startup fails fast if a required variable is missing or invalid (`MAILER=smtp` too, until D20 is settled). Secrets are `SecretString` and never logged. In debug builds `cargo run -p api` also reads `.env`. Throttle values live in `api::core::config::Limits` (SECURITY §2).

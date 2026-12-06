@@ -479,6 +479,176 @@
         ]
       }
     },
+    "/v1/combat/biomes": {
+      "get": {
+        "tags": [
+          "combat"
+        ],
+        "summary": "Biomes and difficulties with their unlock state and current energy cost.",
+        "operationId": "biomes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BiomesView"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/combat/fights": {
+      "post": {
+        "tags": [
+          "combat"
+        ],
+        "summary": "Fight one monster: pay energy, simulate, collect loot and XP. Losing costs only the\nenergy (D16). The response carries the battle (seed and log) for the app to animate.",
+        "operationId": "fight",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID; retries return the stored response",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FightRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "`battle` is present",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_content`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`locked`, `not_enough_energy`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`invalid_key`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/combat/fights/{id}": {
+      "get": {
+        "tags": [
+          "combat"
+        ],
+        "summary": "A stored battle of the caller (kept for 7 days).",
+        "operationId": "get_fight",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Battle id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BattleView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_path`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/content": {
       "get": {
         "tags": [
@@ -1401,6 +1571,84 @@
   },
   "components": {
     "schemas": {
+      "BattleView": {
+        "allOf": [
+          {
+            "type": "object",
+            "description": "`domain::BattleReport` (fields flattened in)."
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "created_at"
+            ],
+            "properties": {
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "description": "A fight's report with its id: biome, difficulty, monster, seed, energy spent, loot, XP and\nthe turn-by-turn log."
+      },
+      "BiomeView": {
+        "type": "object",
+        "description": "Names, art and unlock requirements come from `/v1/content`; this is the live state.",
+        "required": [
+          "key",
+          "unlocked",
+          "monsters",
+          "difficulties"
+        ],
+        "properties": {
+          "difficulties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DifficultyView"
+            }
+          },
+          "key": {
+            "type": "string"
+          },
+          "monsters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Monster keys that can appear."
+          },
+          "unlocked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BiomesView": {
+        "type": "object",
+        "required": [
+          "energy",
+          "biomes"
+        ],
+        "properties": {
+          "biomes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BiomeView"
+            }
+          },
+          "energy": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Current energy (settled).",
+            "minimum": 0
+          }
+        }
+      },
       "CategoryView": {
         "type": "object",
         "required": [
@@ -1474,6 +1722,44 @@
           }
         }
       },
+      "DifficultyView": {
+        "type": "object",
+        "required": [
+          "key",
+          "unlocked",
+          "energy_cost",
+          "stat_mult",
+          "loot_mult",
+          "xp_mult"
+        ],
+        "properties": {
+          "energy_cost": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Energy one fight costs right now (buffs and events included).",
+            "minimum": 0
+          },
+          "key": {
+            "type": "string"
+          },
+          "loot_mult": {
+            "type": "number",
+            "format": "double"
+          },
+          "stat_mult": {
+            "type": "number",
+            "format": "double"
+          },
+          "unlocked": {
+            "type": "boolean",
+            "description": "Biome and difficulty both unlocked."
+          },
+          "xp_mult": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "EffectView": {
         "type": "object",
         "required": [
@@ -1505,6 +1791,21 @@
           }
         }
       },
+      "FightRequest": {
+        "type": "object",
+        "required": [
+          "biome",
+          "difficulty"
+        ],
+        "properties": {
+          "biome": {
+            "type": "string"
+          },
+          "difficulty": {
+            "type": "string"
+          }
+        }
+      },
       "ForgotPasswordRequest": {
         "type": "object",
         "required": [
@@ -1524,6 +1825,17 @@
           "events"
         ],
         "properties": {
+          "battle": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BattleView",
+                "description": "Fights only: the stored battle (`GET /v1/combat/fights/{id}` returns it again)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "events": {
             "type": "array",
             "items": {

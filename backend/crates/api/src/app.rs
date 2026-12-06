@@ -1,7 +1,5 @@
 //! The router and its middleware stack.
 
-use std::time::Duration;
-
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::StatusCode;
@@ -18,9 +16,9 @@ use crate::features;
 
 /// Request bodies are capped at 16 KiB (SECURITY §3).
 pub const BODY_LIMIT: usize = 16 * 1024;
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub fn router(state: AppState) -> Router {
+    let timeout = state.config.request_timeout;
     let v1 = Router::new()
         .merge(features::auth::router(&state))
         .merge(features::account::router())
@@ -29,7 +27,8 @@ pub fn router(state: AppState) -> Router {
         .merge(features::production::router())
         .merge(features::crafting::router())
         .merge(features::equipment::router())
-        .merge(features::inventory::router());
+        .merge(features::inventory::router())
+        .merge(features::combat::router());
 
     let mut root = Router::new()
         .route("/healthz", get(healthz))
@@ -60,7 +59,7 @@ pub fn router(state: AppState) -> Router {
                 .layer(from_fn(error::render_problems))
                 .layer(TimeoutLayer::with_status_code(
                     StatusCode::REQUEST_TIMEOUT,
-                    REQUEST_TIMEOUT,
+                    timeout,
                 )),
         )
         .with_state(state)

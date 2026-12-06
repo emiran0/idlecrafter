@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\"\n           FROM player_rank r JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL\n           WHERE r.total_level > $1\n              OR (r.total_level = $1 AND r.total_xp > $2)\n              OR (r.total_level = $1 AND r.total_xp = $2 AND r.reached_at < $3)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "cb7a3ba3994bcae7d696d6e1fe67bcfb1143af23ef22cf823c8e9efb300450ad"
+}

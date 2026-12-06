@@ -2,6 +2,7 @@
 //! limits and the application state.
 
 pub mod bundle;
+pub mod cache;
 pub mod clock;
 pub mod config;
 pub mod error;

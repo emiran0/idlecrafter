@@ -100,6 +100,7 @@ pub async fn delete_account(
     let anon = format!("~deleted_{}", user.user_id.simple());
     db::users::anonymise(&mut tx, user.user_id, &anon, now).await?;
     db::players::delete_rank(&mut tx, user.user_id).await?;
+    db::social::forget_user(&mut tx, user.user_id).await?;
     // Market listings, chat and friends are cleaned up here once those tables exist.
     audit(
         &mut tx,

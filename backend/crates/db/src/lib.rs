@@ -10,9 +10,11 @@ pub mod content;
 pub mod email_codes;
 pub mod housekeeping;
 pub mod idempotency;
+pub mod leaderboard;
 pub mod outbox;
 pub mod players;
 pub mod sessions;
+pub mod social;
 pub mod users;
 
 pub use sqlx::{Error, PgConnection, PgPool, Postgres, Transaction};

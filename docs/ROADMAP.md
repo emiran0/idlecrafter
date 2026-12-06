@@ -52,7 +52,7 @@ Docs: BACKEND §3–4, §6
 - **Done when:** fights are deterministic for a given seed, energy never goes negative under parallel fights, and a "cook → eat → fight" API test passes.
 
 ## Phase 6: Quests, achievements, leaderboard, friends
-- [ ] Quests endpoints, achievements endpoint, leaderboard (+ my rank), friends and requests
+- [x] Quests endpoints, achievements endpoint, leaderboard (+ my rank), friends and requests
 - **Done when:** the tutorial quests can be claimed end to end in an API test, leaderboard tie-break tests pass, and friend edge cases (self, duplicate, reverse-pending → auto-accept, limits) are covered.
 
 ## Phase 7: Market

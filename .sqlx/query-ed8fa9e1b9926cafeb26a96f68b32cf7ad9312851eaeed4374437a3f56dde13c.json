@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\"\n           FROM player_rank r JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL\n           WHERE r.total_level = $1 AND r.total_xp = $2 AND r.reached_at = $3 AND r.user_id < $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Timestamptz",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ed8fa9e1b9926cafeb26a96f68b32cf7ad9312851eaeed4374437a3f56dde13c"
+}

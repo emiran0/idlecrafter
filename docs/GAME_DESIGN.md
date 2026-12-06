@@ -95,7 +95,7 @@ Gather (producers) → process (converters) → cook (meals) → eat (energy) �
 
 - All-time ranking. Order: **total level ↓, total XP ↓, `reached_at` ↑** (whoever reached that level and XP first ranks higher).
 - `player_rank` is updated in the same transaction as XP changes.
-- The top page is cached for about 30 s. Your own rank = the number of players ahead of you + 1.
+- The top page is cached for about 30 s. Your own rank = the number of players ahead of you + 1 (competition ranking: full ties share a rank). Pages are ordered by `user_id` as a last resort so paging is stable.
 
 ## 11. Market
 
@@ -107,7 +107,7 @@ Gather (producers) → process (converters) → cook (meals) → eat (energy) �
 
 ## 12. Social
 
-- **Friends**: send a request by username, accept, decline, cancel, remove. Lists of friends and pending requests. Limits in config: `friends.max`, `friends.max_pending`.
+- **Friends**: send a request by username, accept, decline, cancel, remove. Lists of friends and pending requests. Limits in config: `friends.max` (checked for both people) and `friends.max_pending` (your outgoing requests). If they already asked you, sending a request makes you friends at once. A declined request can be sent again (D39).
 - **Chat**: global channel, max 300 characters, rate-limited. **Personal mute**: the muted user's messages are hidden for you on every device. **Report** a message: it goes into the report queue for the admin CLI.
 
 ## 13. Starting state

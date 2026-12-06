@@ -11,6 +11,7 @@ pub mod email_codes;
 pub mod housekeeping;
 pub mod idempotency;
 pub mod leaderboard;
+pub mod market;
 pub mod outbox;
 pub mod players;
 pub mod sessions;

@@ -1,0 +1,125 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.id, l.seller_id, u.username::text AS \"seller!\", l.item_key, l.instance,\n                  l.qty_remaining, l.unit_price, l.created_at, l.expires_at\n           FROM market_listings l JOIN users u ON u.id = l.seller_id AND u.deleted_at IS NULL\n           WHERE l.status = 'active' AND l.expires_at > $1\n             AND ($2::text IS NULL OR l.item_key = $2)\n             AND (NOT $6 OR (l.unit_price, l.created_at, l.id) > ($3, $4, $5))\n           ORDER BY l.unit_price, l.created_at, l.id\n           LIMIT $7",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "market_listings",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "seller_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "market_listings",
+            "name": "seller_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "seller!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "item_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "market_listings",
+            "name": "item_key"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "instance",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "market_listings",
+            "name": "instance"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "qty_remaining",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "market_listings",
+            "name": "qty_remaining"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "unit_price",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "market_listings",
+            "name": "unit_price"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "market_listings",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "expires_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "market_listings",
+            "name": "expires_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Text",
+        "Int8",
+        "Timestamptz",
+        "Uuid",
+        "Bool",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "99f8d57d153a3731bb66d4b86091cbf4d799eb84f3f292c129415fcdd2c895a4"
+}

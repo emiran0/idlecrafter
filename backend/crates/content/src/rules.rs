@@ -95,6 +95,11 @@ fn config(cfg: &schema::Config) -> Config {
         energy_max: cfg.energy.max,
         energy_regen_per_minute: cfg.energy.regen_per_minute,
         quick_sell_mult: cfg.market.quick_sell_mult,
+        market: domain::rules::MarketConfig {
+            fee_pct: cfg.market.fee_pct,
+            listing_secs: u64::from(cfg.market.listing_hours) * 3_600,
+            max_unit_price: cfg.market.max_unit_price,
+        },
         combat: CombatConfig {
             max_turns: cfg.combat.max_turns,
             defence_factor: cfg.combat.defence_factor,

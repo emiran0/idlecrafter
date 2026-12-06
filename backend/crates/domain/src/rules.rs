@@ -102,8 +102,20 @@ pub struct Config {
     pub energy_max: u32,
     pub energy_regen_per_minute: u32,
     pub quick_sell_mult: f64,
+    pub market: MarketConfig,
     pub combat: CombatConfig,
     pub starting_kit: StartingKit,
+}
+
+/// Player market (GAME_DESIGN §11).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct MarketConfig {
+    /// Taken from the seller's proceeds (a gold sink).
+    pub fee_pct: u32,
+    /// Listings expire this long after they are created.
+    pub listing_secs: u64,
+    /// Highest unit price a listing may ask.
+    pub max_unit_price: Gold,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

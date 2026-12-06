@@ -266,3 +266,290 @@ fn refused_action_reports_error() {
     );
     assert_eq!(err, Err(ActionError::Untradable));
 }
+
+// ---------- market conservation (Phase 7, D40) ----------
+
+use crate::Gold;
+use crate::actions::market::{InstanceSnapshot, split};
+
+#[derive(Debug, Clone)]
+enum MStep {
+    List(usize, &'static str, u64, i64),
+    ListInstance(usize, usize, i64),
+    Buy(usize, usize, u64),
+    Cancel(usize),
+    Expire(usize),
+    Collect(usize),
+}
+
+const PLAYERS: usize = 3;
+
+fn mstep() -> impl Strategy<Value = MStep> {
+    let p = 0..PLAYERS;
+    prop_oneof![
+        4 => (p.clone(), prop::sample::select(vec!["ore", "bar", "meal", "relic"]), 0u64..40, 0i64..60)
+            .prop_map(|(p, i, q, c)| MStep::List(p, i, q, c)),
+        1 => (p.clone(), 0usize..4, 1i64..200).prop_map(|(p, i, c)| MStep::ListInstance(p, i, c)),
+        5 => (p.clone(), 0usize..12, 0u64..15).prop_map(|(p, l, q)| MStep::Buy(p, l, q)),
+        1 => (0usize..12).prop_map(MStep::Cancel),
+        1 => (0usize..12).prop_map(MStep::Expire),
+        2 => p.prop_map(MStep::Collect),
+    ]
+}
+
+/// The database side of the market, as the API keeps it.
+#[derive(Debug, Clone)]
+struct Listing {
+    seller: usize,
+    item: Option<ContentKey>,
+    instance: Option<InstanceSnapshot>,
+    remaining: u64,
+    unit_price: Gold,
+    open: bool,
+}
+
+#[derive(Debug, Default)]
+struct Book {
+    listings: Vec<Listing>,
+    proceeds: [i128; PLAYERS],
+    returned_items: [BTreeMap<ContentKey, u64>; PLAYERS],
+    returned_instances: [Vec<InstanceSnapshot>; PLAYERS],
+    fees: i128,
+}
+
+fn gold_total(ps: &[PlayerState], book: &Book) -> i128 {
+    ps.iter().map(|s| i128::from(s.gold.get())).sum::<i128>()
+        + book.proceeds.iter().sum::<i128>()
+        + book.fees
+}
+
+fn item_totals(ps: &[PlayerState], book: &Book) -> BTreeMap<ContentKey, u64> {
+    let mut t = BTreeMap::new();
+    for s in ps {
+        for (k, q) in &s.inventory {
+            *t.entry(k.clone()).or_insert(0) += q.get();
+        }
+    }
+    for l in book.listings.iter().filter(|l| l.open) {
+        if let Some(i) = &l.item {
+            *t.entry(i.clone()).or_insert(0) += l.remaining;
+        }
+    }
+    for r in &book.returned_items {
+        for (k, q) in r {
+            *t.entry(k.clone()).or_insert(0) += *q;
+        }
+    }
+    t
+}
+
+fn instance_total(ps: &[PlayerState], book: &Book) -> usize {
+    ps.iter().map(|s| s.equipment.len()).sum::<usize>()
+        + book
+            .listings
+            .iter()
+            .filter(|l| l.open && l.instance.is_some())
+            .count()
+        + book.returned_instances.iter().map(Vec::len).sum::<usize>()
+}
+
+/// Applies `action` to player `p`, checking its ledger; the outcome if it was accepted.
+fn act(r: &Rules, ps: &mut [PlayerState], p: usize, action: &Action) -> Option<crate::Outcome> {
+    let now = Timestamp::from_unix(0);
+    let before = ps[p].clone();
+    let mut settled = before.clone();
+    let settle_events = catch_up(&mut settled, r, now);
+    match apply(&mut ps[p], r, now, action) {
+        Ok(out) => {
+            check_conservation(&before, &ps[p], &out.events);
+            Some(out)
+        }
+        Err(e) => {
+            // A refused action leaves only the settle behind.
+            assert_eq!(ps[p], settled, "{e:?} changed state");
+            check_conservation(&before, &ps[p], &settle_events);
+            None
+        }
+    }
+}
+
+fn close(book: &mut Book, li: usize) {
+    let Some(l) = book.listings.get_mut(li).filter(|l| l.open) else {
+        return;
+    };
+    l.open = false;
+    let seller = l.seller;
+    if let Some(i) = l.item.clone() {
+        *book.returned_items[seller].entry(i).or_insert(0) += l.remaining;
+    }
+    if let Some(snap) = l.instance.clone() {
+        book.returned_instances[seller].push(snap);
+    }
+    l.remaining = 0;
+}
+
+#[allow(clippy::too_many_lines)]
+fn run_market(r: &Rules, steps: &[MStep]) {
+    let mut ps: Vec<PlayerState> = (0..PLAYERS)
+        .map(|i| {
+            let mut s = rich_player(r);
+            s.seed = 100 + i as u64;
+            s.gold = Gold::new(5_000).unwrap();
+            s
+        })
+        .collect();
+    let mut book = Book::default();
+    let gold0 = gold_total(&ps, &book);
+    let items0 = item_totals(&ps, &book);
+    let inst0 = instance_total(&ps, &book);
+
+    for st in steps {
+        match st {
+            MStep::List(p, item, qty, price) => {
+                let Ok(unit_price) = Gold::new(*price) else {
+                    continue;
+                };
+                let action = Action::ListItems {
+                    item: k(item),
+                    qty: *qty,
+                    unit_price,
+                };
+                let ok = act(r, &mut ps, *p, &action).is_some();
+                assert!(!(ok && *item == "relic"), "untradable listed");
+                if ok {
+                    book.listings.push(Listing {
+                        seller: *p,
+                        item: Some(k(item)),
+                        instance: None,
+                        remaining: *qty,
+                        unit_price,
+                        open: true,
+                    });
+                }
+            }
+            MStep::ListInstance(p, i, price) => {
+                let instance = nth_instance(&ps[*p], *i);
+                let price = Gold::new(*price).unwrap();
+                if let Some(out) = act(r, &mut ps, *p, &Action::ListInstance { instance, price }) {
+                    let snap = out.events.iter().find_map(|e| match e {
+                        Event::InstanceListed {
+                            equipment,
+                            tier,
+                            upgrade_level,
+                            ..
+                        } => Some(InstanceSnapshot {
+                            equipment: equipment.clone(),
+                            tier: *tier,
+                            upgrade_level: *upgrade_level,
+                        }),
+                        _ => None,
+                    });
+                    book.listings.push(Listing {
+                        seller: *p,
+                        item: None,
+                        instance: Some(snap.expect("listed event")),
+                        remaining: 1,
+                        unit_price: price,
+                        open: true,
+                    });
+                }
+            }
+            MStep::Buy(b, li, qty) => {
+                let Some(l) = book.listings.get(*li).cloned() else {
+                    continue;
+                };
+                // The API refuses these before the engine runs.
+                if !l.open || l.seller == *b || *qty == 0 || *qty > l.remaining {
+                    continue;
+                }
+                let action = match (&l.item, &l.instance) {
+                    (Some(item), _) => Action::BuyItems {
+                        item: item.clone(),
+                        qty: *qty,
+                        unit_price: l.unit_price,
+                    },
+                    (None, Some(snap)) => Action::BuyInstance {
+                        snapshot: snap.clone(),
+                        price: l.unit_price,
+                    },
+                    _ => unreachable!(),
+                };
+                let qty = if l.instance.is_some() { 1 } else { *qty };
+                if act(r, &mut ps, *b, &action).is_some() {
+                    let total = l
+                        .unit_price
+                        .checked_mul(i64::try_from(qty).unwrap())
+                        .unwrap();
+                    let (fee, proceeds) = split(r, total).unwrap();
+                    assert!(fee <= total && fee >= Gold::ZERO);
+                    book.proceeds[l.seller] += i128::from(proceeds.get());
+                    book.fees += i128::from(fee.get());
+                    let lm = &mut book.listings[*li];
+                    lm.remaining -= qty;
+                    if lm.remaining == 0 {
+                        lm.open = false;
+                    }
+                }
+            }
+            MStep::Cancel(li) | MStep::Expire(li) => close(&mut book, *li),
+            MStep::Collect(p) => {
+                let proceeds = Gold::new(i64::try_from(book.proceeds[*p]).unwrap()).unwrap();
+                let action = Action::MarketCollect {
+                    proceeds,
+                    items: book.returned_items[*p].clone(),
+                    instances: book.returned_instances[*p].clone(),
+                };
+                if act(r, &mut ps, *p, &action).is_some() {
+                    book.proceeds[*p] = 0;
+                    book.returned_items[*p].clear();
+                    book.returned_instances[*p].clear();
+                }
+            }
+        }
+        assert_eq!(
+            gold_total(&ps, &book),
+            gold0,
+            "gold is conserved (fees included)"
+        );
+        assert_eq!(
+            item_totals(&ps, &book),
+            items0,
+            "items are conserved (escrow included)"
+        );
+        assert_eq!(instance_total(&ps, &book), inst0, "instances are conserved");
+        assert!(ps.iter().all(|s| s.inventory.values().all(|q| q.get() > 0)));
+    }
+    // Everything can always be paid out: close every listing and collect.
+    for li in 0..book.listings.len() {
+        close(&mut book, li);
+    }
+    for p in 0..PLAYERS {
+        let proceeds = Gold::new(i64::try_from(book.proceeds[p]).unwrap()).unwrap();
+        let action = Action::MarketCollect {
+            proceeds,
+            items: book.returned_items[p].clone(),
+            instances: book.returned_instances[p].clone(),
+        };
+        assert!(act(r, &mut ps, p, &action).is_some(), "collect never fails");
+        book.proceeds[p] = 0;
+        book.returned_items[p].clear();
+        book.returned_instances[p].clear();
+    }
+    let players_gold: i128 = ps.iter().map(|s| i128::from(s.gold.get())).sum();
+    assert_eq!(
+        players_gold + book.fees,
+        gold0,
+        "only fees leave the economy"
+    );
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 200, ..ProptestConfig::default() })]
+
+    /// Listing, buying, cancelling, expiring and collecting conserve gold (minus fees),
+    /// items and instances; untradables never list; refused steps change nothing.
+    #[test]
+    fn market_conserves(steps in prop::collection::vec(mstep(), 1..80)) {
+        run_market(&rules(), &steps);
+    }
+}

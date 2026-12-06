@@ -19,6 +19,10 @@ pub enum Sink {
     QuestDelivery,
     QuestPayment,
     Use,
+    /// Listed on the market; held in escrow by the listing.
+    MarketEscrow,
+    /// Paid for a market purchase.
+    MarketPurchase,
 }
 
 /// Where gold or items came from (besides production, crafting and selling).
@@ -28,6 +32,12 @@ pub enum Source {
     JobRefund,
     Loot,
     QuestReward,
+    /// Bought on the market.
+    MarketPurchase,
+    /// A sale's proceeds (after the fee).
+    MarketSale,
+    /// A cancelled or expired listing's escrow, back to the seller.
+    EscrowReturn,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -163,6 +173,19 @@ pub enum Event {
     RankChanged {
         total_level: u64,
         total_xp: u64,
+    },
+    /// An equipment instance left the player into a market listing.
+    InstanceListed {
+        instance: InstanceId,
+        equipment: ContentKey,
+        tier: u32,
+        upgrade_level: u32,
+    },
+    /// An instance arrived from the market (bought, or a listing returned).
+    InstanceReceived {
+        instance: InstanceId,
+        equipment: ContentKey,
+        source: Source,
     },
 }
 

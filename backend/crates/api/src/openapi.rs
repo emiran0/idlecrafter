@@ -8,7 +8,7 @@ use crate::core::gameplay::GameResponse;
 use crate::core::session::TokenPair;
 use crate::features::{
     account, achievements, auth, combat, content, crafting, equipment, friends, inventory,
-    leaderboard, player, production, quests,
+    leaderboard, market, player, production, quests,
 };
 
 #[derive(OpenApi)]
@@ -56,6 +56,12 @@ use crate::features::{
         friends::handlers::accept,
         friends::handlers::decline,
         friends::handlers::cancel,
+        market::handlers::browse,
+        market::handlers::create,
+        market::handlers::cancel,
+        market::handlers::buy,
+        market::handlers::me,
+        market::handlers::history,
     ),
     components(schemas(Problem, TokenPair, GameResponse)),
     modifiers(&Bearer),

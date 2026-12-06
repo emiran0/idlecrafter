@@ -186,6 +186,34 @@ impl TestApp {
         .await
     }
 
+    /// Starts a request on its own task (for races between different users).
+    pub fn spawn_call(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<Value>,
+        token: &str,
+    ) -> tokio::task::JoinHandle<Resp> {
+        tokio::spawn(send(
+            self.router.clone(),
+            method,
+            path.to_owned(),
+            body,
+            Some(token.to_owned()),
+            IP.to_owned(),
+            Vec::new(),
+        ))
+    }
+
+    /// Test-only: marks an account's email verified (the market needs it, D22).
+    pub async fn verify(&self, user: uuid::Uuid) {
+        sqlx::query("UPDATE users SET email_verified_at = now() WHERE id = $1")
+            .bind(user)
+            .execute(&self.pool)
+            .await
+            .expect("verify");
+    }
+
     /// Fires `n` copies of a request at once (each on its own task) and returns all responses.
     pub async fn parallel(
         &self,

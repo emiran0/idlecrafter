@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE market_listings\n         SET qty_remaining = qty_remaining - $2,\n             status = CASE WHEN qty_remaining - $2 = 0 THEN 'sold_out' ELSE status END,\n             closed_at = CASE WHEN qty_remaining - $2 = 0 THEN $3 ELSE closed_at END\n         WHERE id = $1 AND status = 'active' AND qty_remaining >= $2 AND expires_at > $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bef8efdecf1d520cd4dabbe7614f1d41e3e11782869baccf8d7fb03060ec7aa1"
+}

@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT date_trunc('day', created_at, 'UTC') AS \"day!\",\n                  sum(qty)::bigint AS \"volume!\",\n                  min(unit_price) AS \"min_price!\",\n                  max(unit_price) AS \"max_price!\",\n                  floor(sum(qty * unit_price)::numeric / sum(qty))::bigint AS \"avg_price!\"\n           FROM market_trades\n           WHERE item_key = $1 AND created_at >= $2 AND created_at <= $3\n           GROUP BY 1 ORDER BY 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "day!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "volume!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "min_price!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "max_price!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "avg_price!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "b2e37d930fbc6133c566205d75d1e0a6a02f04dc38210b3c874cb32bac4b51c6"
+}

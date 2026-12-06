@@ -17,6 +17,7 @@ pub struct Purged {
     pub email_codes: u64,
     pub outbox: u64,
     pub battles: u64,
+    pub listings_expired: u64,
 }
 
 /// Deletes expired rows. Returns `None` if another instance holds the lock.
@@ -75,11 +76,21 @@ async fn purge(conn: &mut sqlx::PgConnection, now: OffsetDateTime) -> Result<Pur
     .execute(&mut *conn)
     .await?
     .rows_affected();
+    // Expired listings leave the market; their escrow returns at the seller's next request.
+    let listings_expired = sqlx::query!(
+        "UPDATE market_listings SET status = 'expired', closed_at = $1
+         WHERE status = 'active' AND expires_at <= $1",
+        now
+    )
+    .execute(&mut *conn)
+    .await?
+    .rows_affected();
     Ok(Purged {
         idempotency_keys,
         sessions,
         email_codes,
         outbox,
         battles,
+        listings_expired,
     })
 }

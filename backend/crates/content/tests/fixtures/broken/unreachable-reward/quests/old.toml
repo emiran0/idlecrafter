@@ -1,8 +1,8 @@
 # A deprecated quest's reward doesn't make its items obtainable.
 [[quest]]
 key = "mining.old_errand"
-chain = "mining"
+group = "mining"
 title = "Old Errand"
 deprecated = true
-objective = { kind = "pay_gold", gold = 1 }
+objectives = [{ kind = "pay_gold", gold = 1 }]
 rewards = { items = { "mining.moon_dust" = 1 } }

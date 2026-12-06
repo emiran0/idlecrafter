@@ -27,7 +27,7 @@ Docs: CONTENT, GAME_DESIGN, DESIGN_UI §3
 ## Phase 2: Domain engine + simulator
 Docs: ARCHITECTURE §5–8, GAME_DESIGN
 - [x] Newtypes, `PlayerState`, `settle` (producers, converters, energy, effects expiry), modifiers
-- [x] Actions: craft, queue/cancel, enable/disable, equip/upgrade, use consumable, sell, fight (battle sim), quest accept/turn-in
+- [x] Actions: craft, queue/cancel, enable/disable, equip/upgrade, use consumable, sell, fight (battle sim), quest claim (quest tree, D31)
 - [x] Events and subscribers: quests, achievements, stats, rank
 - [x] `content simulate` with a greedy bot and a report
 - **Done when:** the property tests in GAME_DESIGN §14 pass, battle log snapshots are stable, and `domain` has at least 90 % line coverage.
@@ -53,7 +53,7 @@ Docs: BACKEND §3–4, §6
 
 ## Phase 6: Quests, achievements, leaderboard, friends
 - [ ] Quests endpoints, achievements endpoint, leaderboard (+ my rank), friends and requests
-- **Done when:** the tutorial chain can be completed end to end in an API test, leaderboard tie-break tests pass, and friend edge cases (self, duplicate, reverse-pending → auto-accept, limits) are covered.
+- **Done when:** the tutorial quests can be claimed end to end in an API test, leaderboard tie-break tests pass, and friend edge cases (self, duplicate, reverse-pending → auto-accept, limits) are covered.
 
 ## Phase 7: Market
 - [ ] Stackable and instance listings, escrow, buy, cancel, expiry, fees, history. Untradable items blocked

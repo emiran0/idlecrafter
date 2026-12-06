@@ -1,5 +1,7 @@
+# Its only prerequisite doesn't exist, so it can never open.
 [[quest]]
 key = "main.099_orphan"
-chain = "main"
+group = "main"
 title = "Orphan"
-objective = { kind = "pay_gold", gold = 1 }
+unlock = { quests = ["main.098_missing"] }
+objectives = [{ kind = "pay_gold", gold = 1 }]

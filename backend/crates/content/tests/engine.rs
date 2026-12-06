@@ -20,7 +20,12 @@ fn starting_kit_from_real_content() {
     let kit = &r.config.starting_kit;
     assert_eq!(s.gold, kit.gold);
     assert_eq!(s.equipment.len(), kit.equipment.len());
-    assert!(s.quests.active.contains_key(&kit.first_quest));
+    // Quests with no unlock are open from the start (D31).
+    assert!(
+        s.quests
+            .open
+            .contains_key(&domain::ContentKey::new("main.001_a_real_tool").unwrap())
+    );
     for (item, q) in &kit.items {
         assert_eq!(s.qty(item), *q);
     }
@@ -38,7 +43,7 @@ fn bot_finishes_the_tutorial_in_a_day() {
         },
     )
     .unwrap();
-    let done: Vec<&str> = report.main_quests.iter().map(|(q, _)| q.as_str()).collect();
+    let done: Vec<&str> = report.claimed.iter().map(|(_, q, _)| q.as_str()).collect();
     assert!(
         done.contains(&"main.015_clear_the_forest"),
         "tutorial not finished:\n{report}"
@@ -71,4 +76,19 @@ fn valid_fixture_converts() {
         },
     )
     .unwrap();
+}
+
+#[test]
+fn deprecated_unlock_quests_count_as_met() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../content");
+    let (mut c, _) = content::load_dir(&dir).unwrap();
+    let key = domain::ContentKey::new("main.015_clear_the_forest").unwrap();
+    c.quests.get_mut(&key).unwrap().def.deprecated = true;
+    let r = c.rules().unwrap();
+    // The caves biome and the forest's elite difficulty were unlocked by main.015.
+    let caves = &r.biomes[&domain::ContentKey::new("caves").unwrap()];
+    assert_eq!(caves.unlock.quest, None);
+    let forest = &r.biomes[&domain::ContentKey::new("forest").unwrap()];
+    assert!(forest.difficulties.iter().all(|d| d.unlock.quest.is_none()));
+    assert!(!r.quests.contains_key(&key));
 }

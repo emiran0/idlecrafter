@@ -31,7 +31,7 @@ pub fn unlocked(s: &PlayerState, rules: &Rules, u: &Unlock) -> bool {
     s.meets_levels(rules, &u.level)
         && u.quest
             .as_ref()
-            .is_none_or(|q| s.quests.completed.contains(q))
+            .is_none_or(|q| s.quests.claimed.contains(q))
 }
 
 /// Energy a fight costs right now: `ceil(difficulty.energy × energy_cost modifiers)`.
@@ -262,7 +262,7 @@ mod tests {
             Err(ActionError::NotEnoughEnergy)
         );
         s.energy = 50;
-        s.quests.completed.insert(k("q.two"));
+        s.quests.claimed.insert(k("q.two"));
         assert!(f(&mut s, "cave", "normal").is_ok());
         s.xp.insert(k("combat"), 50);
         assert!(f(&mut s, "forest", "hard").is_ok());

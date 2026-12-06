@@ -5,7 +5,7 @@
 use crate::ContentKey;
 use crate::events::Event;
 use crate::progression::{grant_xp, total_level, total_xp};
-use crate::rules::{Objective, Rules};
+use crate::rules::Rules;
 use crate::state::{PlayerState, Rank};
 use crate::types::Timestamp;
 
@@ -15,7 +15,6 @@ pub const MEAL_TAG: &str = "meal";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Change {
     Stat { stat: String, by: u64 },
-    QuestProgress { quest: ContentKey, by: u64 },
     Achievement { key: ContentKey, tier: u32 },
     Rank,
 }
@@ -23,9 +22,11 @@ pub enum Change {
 type Subscriber = fn(&PlayerState, &Event, &Rules) -> Vec<Change>;
 
 /// Order matters only for readability: every change is applied before the next event.
-const SUBSCRIBERS: [Subscriber; 4] = [stats, quests, achievements, rank];
+/// Quests have no subscriber: their progress is read from these stats (D31).
+const SUBSCRIBERS: [Subscriber; 3] = [stats, achievements, rank];
 
-/// Lifetime counters (GAME_DESIGN §9).
+/// Lifetime counters (GAME_DESIGN §9). Quest goals read them too
+/// (`rules::Objective::stat`), so every counted goal kind needs its stat here.
 pub fn stats(_: &PlayerState, e: &Event, rules: &Rules) -> Vec<Change> {
     let mut c = Vec::new();
     let mut add = |stat: String, by: u64| {
@@ -60,7 +61,12 @@ pub fn stats(_: &PlayerState, e: &Event, rules: &Rules) -> Vec<Change> {
             }
         }
         Event::MonsterDefeated { monster } => add(format!("defeated:{monster}"), 1),
-        Event::BattleWon { .. } => add("battles_won".into(), 1),
+        Event::BattleWon {
+            biome, difficulty, ..
+        } => {
+            add("battles_won".into(), 1);
+            add(format!("cleared:{biome}:{difficulty}"), 1);
+        }
         Event::ItemUsed { item, qty } => {
             add(format!("used:{item}"), *qty);
             if rules
@@ -71,7 +77,8 @@ pub fn stats(_: &PlayerState, e: &Event, rules: &Rules) -> Vec<Change> {
                 add("meals_eaten".into(), *qty);
             }
         }
-        Event::ItemSold { qty, gold, .. } => {
+        Event::ItemSold { item, qty, gold } => {
+            add(format!("sold:{item}"), *qty);
             add("items_sold".into(), *qty);
             add("gold_earned".into(), u64::try_from(gold.get()).unwrap_or(0));
         }
@@ -85,57 +92,6 @@ pub fn stats(_: &PlayerState, e: &Event, rules: &Rules) -> Vec<Change> {
         _ => {}
     }
     c
-}
-
-/// How much an event advances an event-counted objective.
-fn counts(o: &Objective, e: &Event) -> u64 {
-    match (o, e) {
-        (Objective::ProduceItems { item, .. }, Event::ItemProduced { item: i, qty, .. })
-        | (Objective::CraftItems { item, .. }, Event::ItemCrafted { item: i, qty, .. })
-        | (Objective::SellItems { item, .. }, Event::ItemSold { item: i, qty, .. })
-        | (Objective::UseItems { item, .. }, Event::ItemUsed { item: i, qty })
-            if item == i =>
-        {
-            *qty
-        }
-        (Objective::CraftItems { item, .. }, Event::EquipmentCrafted { equipment, .. })
-            if item == equipment =>
-        {
-            1
-        }
-        (Objective::DefeatMonsters { monster, .. }, Event::MonsterDefeated { monster: m })
-            if monster == m =>
-        {
-            1
-        }
-        (
-            Objective::ClearBiome {
-                biome, difficulty, ..
-            },
-            Event::BattleWon {
-                biome: b,
-                difficulty: d,
-                ..
-            },
-        ) if biome == b && difficulty == d => 1,
-        _ => 0,
-    }
-}
-
-/// Quest progress, counted from acceptance (GAME_DESIGN §8).
-pub fn quests(s: &PlayerState, e: &Event, rules: &Rules) -> Vec<Change> {
-    s.quests
-        .active
-        .keys()
-        .filter_map(|key| {
-            let q = rules.quests.get(key)?;
-            let by = counts(&q.objective, e);
-            (by > 0).then(|| Change::QuestProgress {
-                quest: key.clone(),
-                by,
-            })
-        })
-        .collect()
 }
 
 /// Achievement tiers reached by a changed stat. Granted automatically (GAME_DESIGN §9).
@@ -182,21 +138,6 @@ fn apply_change(
             let value = s.bump_stat(&stat, by);
             out.push(Event::StatChanged { stat, value });
         }
-        Change::QuestProgress { quest, by } => {
-            let target = rules
-                .quests
-                .get(&quest)
-                .and_then(|q| q.objective.counted_target())
-                .unwrap_or(0);
-            if let Some(p) = s.quests.active.get_mut(&quest) {
-                *p = p.saturating_add(by);
-                out.push(Event::QuestProgressed {
-                    quest,
-                    progress: *p,
-                    target,
-                });
-            }
-        }
         Change::Achievement { key, tier } => {
             let have = s.achievements.get(&key).copied().unwrap_or(0);
             let Some(a) = rules.achievements.get(&key) else {
@@ -235,7 +176,7 @@ fn apply_change(
 
 /// Runs every subscriber over `events` (and over the events they cause), appending those.
 ///
-/// Always terminates, without a cap: changes only emit `StatChanged`, `QuestProgressed`,
+/// Always terminates, without a cap: changes only emit `StatChanged`,
 /// `AchievementUnlocked`, `XpGained`, `LevelUp` and `RankChanged`. Of those, only
 /// `StatChanged` (→ achievement tiers, which only go up and are finite) and `XpGained`
 /// (→ one rank update) cause further changes, and none of the follow-ups is an event the
@@ -297,12 +238,9 @@ mod tests {
     }
 
     #[test]
-    fn quest_counting() {
+    fn counted_stats() {
         let r = rules();
         let mut s = PlayerState::new(&r, 1, ts(0)).unwrap();
-        for q in ["side.sell", "side.rat", "side.clear", "side.eat", "q.two"] {
-            s.quests.active.insert(k(q), 0);
-        }
         let mut ev = vec![
             Event::EquipmentCrafted {
                 instance: InstanceId(5),
@@ -347,10 +285,18 @@ mod tests {
             Event::QuestCompleted { quest: k("x") },
         ];
         run(&mut s, &r, ts(0), &mut ev);
-        for q in ["q.one", "side.sell", "side.rat", "side.clear", "side.eat"] {
-            assert!(s.quests.active[&k(q)] >= 1, "{q}");
+        // Every stat a quest goal reads (`Objective::stat`), tier-ups excluded.
+        for (stat, v) in [
+            ("crafted:pick", 1),
+            ("sold:ore", 2),
+            ("defeated:rat", 1),
+            ("cleared:forest:normal", 1),
+            ("used:meal", 1),
+            ("produced:bar", 1),
+            ("crafted:bar", 3),
+        ] {
+            assert_eq!(s.stats[stat], v, "{stat}");
         }
-        assert_eq!(s.quests.active[&k("q.two")], 0);
         assert_eq!(s.stats["gold_earned"], 7);
         assert_eq!(s.stats["meals_eaten"], 1);
         assert_eq!(s.stats["crafted:pick"], 1);
@@ -366,16 +312,6 @@ mod tests {
         let r = rules();
         let mut s = PlayerState::new(&r, 1, ts(0)).unwrap();
         let mut out = Vec::new();
-        apply_change(
-            &mut s,
-            &r,
-            ts(0),
-            Change::QuestProgress {
-                quest: k("side.rat"),
-                by: 1,
-            },
-            &mut out,
-        );
         apply_change(
             &mut s,
             &r,

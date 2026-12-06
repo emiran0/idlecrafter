@@ -56,9 +56,6 @@ category = "combat"             # D26: gets fight XP; its level is the combat le
 base = { hp = 50, attack = 5, defence = 2, speed = 3, crit_chance = 0.05, crit_mult = 1.5 }
 per_level = { hp = 5, attack = 1, defence = 0.5 }
 
-[quests]
-max_active = 3
-
 [friends]
 max = 100
 max_pending = 20
@@ -68,7 +65,6 @@ gold = 10
 energy = 50
 items = { "mining.stone" = 10 }
 equipment = ["core.player_hands"]
-first_quest = "main.001_a_real_tool"
 ```
 
 ```toml
@@ -209,22 +205,31 @@ drops = [ { item = "combat.wolf_meat", chance = 0.6, qty = [1, 2] },
 ```
 
 ```toml
-# quests/main.toml
-[[quest]]
-key = "main.001_first_stones"
-chain = "main"
-title = "First Stones"
-text = "Your hands are your first tool. Gather some stone."
-objective = { kind = "deliver_items", items = { "mining.stone" = 10 } }
-rewards = { gold = 20, items = { "mining.stone" = 10 } }
-next = "main.002_a_real_tool"
+# quests/tutorial.toml — a tree, no accept step (D31)
+[[quest_group]]
+key = "tutorial"
+name = "Tutorial"
+description = "Learn the loop."
+order = 1                       # app sort order
 
 [[quest]]
-key = "main.120_deep_vein"
-chain = "main"
+key = "main.001_a_real_tool"
+group = "tutorial"
+title = "A Real Tool"
+text = "Turn your 10 stones into a pickaxe."
+objectives = [{ kind = "craft_items", item = "mining.pickaxe", qty = 1 }]   # no `unlock`: open from the start
+rewards = { gold = 10, xp = { mining = 50 } }
+
+[[quest]]
+key = "guide.020_deep_vein"
+group = "guide"
 title = "The Deep Vein"
-requires = ["main.119_iron_will"]
-objective = { kind = "produce_items", item = "woodcutting.log", qty = 100_000 }
+unlock = { quests = ["guide.019_iron_will"], any_of = ["mining.a", "mining.b"], level = { mining = 8 } }
+objectives = [
+  { kind = "produce_items", item = "woodcutting.oak_log", qty = 100_000 },
+  { kind = "deliver_items", items = { "mining.iron_bar" = 500 } },          # taken when claimed
+]
+count = "since_unlock"          # default "lifetime"
 rewards = { gold = 250_000, items = { "quest.ancient_whetstone" = 2 }, xp = { woodcutting = 50_000 } }
 ```
 
@@ -271,10 +276,12 @@ The Rust structs in `backend/crates/content/src/schema.rs` are the exact schema;
 | | `combat.damage_roll` | `[lo, hi]` with `0 < lo ≤ hi`: each hit multiplies attack by a uniform roll in the range |
 | `combat/` monster powers | `trigger` | `"on_start"`, `{ every_n_turns = N }` or `{ below_hp_pct = 1..99 }` |
 | `combat/` biome and difficulty | `unlock = { level = { combat = 3 }, quest = "…" }` | Both parts optional |
-| `quests/` | `objective.kind` | `deliver_items { items }`, `produce_items { item, qty }`, `craft_items { item, qty }` (a recipe output or equipment), `defeat_monsters { monster, qty }`, `reach_level { category, level }`, `pay_gold { gold }`, `upgrade_equipment { equipment, level }`, `clear_biome { biome, difficulty, qty }`, `sell_items { item, qty }`, `use_items { item, qty }` |
+| `quests/` | `[[quest_group]]` | `key`, `name`, `description`, `order` (lower first). Every quest's `group` must name one |
+| | `objectives[].kind` | `deliver_items { items }`, `produce_items { item, qty }`, `craft_items { item, qty }` (a recipe output or equipment), `defeat_monsters { monster, qty }`, `reach_level { category, level }`, `pay_gold { gold }`, `upgrade_equipment { equipment, level }`, `clear_biome { biome, difficulty, qty }`, `sell_items { item, qty }`, `use_items { item, qty }`. At least one; all must be met |
+| | `unlock` | `quests` (all claimed), `any_of` (one claimed), `level` (category levels). Absent = open from the start. Deprecated prerequisites count as met |
+| | `count` | `lifetime` (default) or `since_unlock`; not `since_unlock` with `craft_items` on equipment |
 | | `rewards` | `gold`, `items`, `equipment` (list of keys), `xp` (per category) |
-| | `requires`, `next` | A main-chain quest must be reachable from `starting_kit.first_quest`; a side chain may start without `requires` |
-| `achievements/` | `stat` | `produced:<item>`, `produced_tag:<tag>`, `produced_category:<cat>`, `crafted:<item or equipment>`, `crafted_category:<cat>`, `defeated:<monster>`, `battles_won`, `meals_eaten`, `items_sold`, `gold_earned`, `quests_completed` |
+| `achievements/` | `stat` | `produced:<item>`, `produced_tag:<tag>`, `produced_category:<cat>`, `crafted:<item or equipment>`, `crafted_category:<cat>`, `defeated:<monster>`, `sold:<item>`, `used:<item>`, `cleared:<biome>:<difficulty>`, `battles_won`, `meals_eaten`, `items_sold`, `gold_earned`, `quests_completed` |
 | `modifiers/` | `from`, `until` | Full UTC timestamps, `from < until` |
 
 ## 4. Validation (`cargo run -p content -- check [--strict] [--dir <path>]`)
@@ -297,8 +304,8 @@ The directory is `--dir`, else `$CONTENT_DIR`, else `./content`. Output lines lo
 | `level-curve` | A level curve that doesn't start at 0 and strictly increase |
 | `tier-gap` | Equipment tiers not listed as 1, 2, 3… |
 | `unreachable-input` | An input, upgrade material or quest item that nothing reachable produces, or a recipe whose station can't be obtained at `min_station_tier`. Reachability is a fixpoint from the starting kit, tracked per equipment tier: producers count only at their own tier, quest rewards only from reachable non-deprecated quests, loot only from biomes whose unlock quest is reachable |
-| `quest-cycle` | A loop through `next` / `requires` |
-| `quest-unreachable` | A quest with no path from the first quest |
+| `quest-cycle` | A loop through `unlock.quests` / `unlock.any_of` |
+| `quest-unreachable` | A quest whose unlock can never be met (no chain of claimable quests leads to it) |
 | `untradable` | A tradable or gold-valued quest material, a gold-valued untradable item, or `sell_items` on an untradable item (D15) |
 | `meal-without-energy` | A `meal` item without a `restore_energy` consumable (D18) |
 | `achievement` | Unknown stat, missing category, or tiers that aren't strictly increasing with xp > 0 (D19) |
@@ -316,11 +323,18 @@ Every error code has a broken fixture in `backend/crates/content/tests/fixtures/
 ## 5. Balance simulator (`cargo run -p content -- simulate [--days 7] [--seed 1] [--step-secs 60] [--dir <path>]`)
 
 - Runs a scripted, greedy player bot (`backend/crates/content/src/sim.rs`) through the content for N simulated days using the real `domain` engine (`Content::rules()`, D25). Use `--release`: a week takes a few seconds.
-- Every `--step-secs` the bot settles, turns in and accepts quests, works on the active quests' objectives, enables tools, crafts and tiers up every piece of equipment it can afford, wears its best gear, keeps stations queued, eats meals when a fight needs energy, fights at the hardest difficulty it wins at least half the time, and quick-sells items nothing uses.
-- Reports time to each main quest (and the one it's stuck on), time to each category level, gold at the end of each day, gold earned by source and spent by sink, and the energy budget (meals eaten, energy restored/wasted/spent, fights won/lost). The output is deterministic for a seed.
+- Every `--step-secs` the bot settles, claims every ready quest, works on the goals of every open quest, enables tools, crafts and tiers up every piece of equipment it can afford, wears its best gear, keeps stations queued, eats meals when a fight needs energy, fights at the hardest difficulty it wins at least half the time, and quick-sells items nothing uses.
+- Reports each claimed quest with its group and time (and the quests still open), time to each category level, gold at the end of each day, gold earned by source and spent by sink, and the energy budget (meals eaten, energy restored/wasted/spent, fights won/lost). The output is deterministic for a seed.
 - The market isn't simulated yet (Phase 7), so market fees don't appear.
 - In CI on content PRs, the `balance diff` job shows a **before/after diff** of the report in the job summary. That's how you judge a patch.
-- `backend/crates/content/tests/engine.rs` fails if the bot can't finish the tutorial chain (main 001–015) within one simulated day.
+- `backend/crates/content/tests/engine.rs` fails if the bot can't claim the tutorial (main 001–015) within one simulated day.
+
+### 5.1 Adding a quest objective kind (a new quest mechanic)
+1. `domain::rules::Objective`: add the variant. If it's counted, map it to a lifetime stat in `Objective::stat` and give it a target in `counted_target`; otherwise add its check in `actions::quests::goal_progress`.
+2. `domain::subscribers::stats`: make sure an event bumps that stat (quests have no subscriber of their own).
+3. If claiming should take something (like `deliver_items`), handle it in `actions::quests::claim`.
+4. `content::schema::Objective` + the conversion in `content/src/rules.rs` + checks in `validate.rs` (`objective`).
+5. This doc (§3.1) and GAME_DESIGN §8, plus a domain unit test and a fixture.
 
 ## 6. Patching workflow (buff, nerf, new content)
 

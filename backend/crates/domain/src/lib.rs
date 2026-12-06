@@ -47,18 +47,19 @@ pub struct Outcome {
     pub battle: Option<BattleReport>,
 }
 
-/// Settles to `now` and runs subscribers (the read path, `GET /me/state`).
+/// Settles to `now`, runs subscribers and refreshes the quest tree (the read path,
+/// `GET /me/state`).
 pub fn catch_up(state: &mut PlayerState, rules: &Rules, now: Timestamp) -> Vec<Event> {
     let mut events = settle::settle(state, rules, now);
     subscribers::run(state, rules, now, &mut events);
+    events.extend(actions::quests::refresh(state, rules, now));
     events
 }
 
-/// The write path: settle → action → subscribers.
+/// The write path: settle → action → subscribers → quest refresh.
 ///
-/// Settling (and its subscribers) runs before the action, so quest progress from production
-/// that happened earlier never counts toward a quest the action accepts. On `Err` the state is
-/// settled but the action left no trace; the caller may persist or discard it.
+/// Settling (and its subscribers) runs before the action. On `Err` the state is settled but
+/// the action left no trace; the caller may persist or discard it.
 pub fn apply(
     state: &mut PlayerState,
     rules: &Rules,
@@ -69,6 +70,7 @@ pub fn apply(
     let mut next = state.clone();
     let (mut action_events, battle) = actions::run(&mut next, rules, now, action)?;
     subscribers::run(&mut next, rules, now, &mut action_events);
+    action_events.extend(actions::quests::refresh(&mut next, rules, now));
     *state = next;
     events.extend(action_events);
     Ok(Outcome { events, battle })

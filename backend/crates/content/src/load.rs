@@ -7,7 +7,7 @@ use serde::de::DeserializeOwned;
 use crate::diag::Diags;
 use crate::schema::{
     Achievement, Biome, Category, Config, Consumable, Equipment, FileDoc, Item, LootTable,
-    Modifier, Monster, Producer, Quest, Recipe, UpgradeTable,
+    Modifier, Monster, Producer, Quest, QuestGroup, Recipe, UpgradeTable,
 };
 use crate::source::{ICON_DIR, Sources, is_generated};
 
@@ -45,6 +45,7 @@ pub struct Content {
     pub biomes: Map<Biome>,
     pub loot_tables: Map<LootTable>,
     pub quests: Map<Quest>,
+    pub quest_groups: Map<QuestGroup>,
     pub achievements: Map<Achievement>,
     pub modifiers: Map<Modifier>,
     /// Icon key → file path (`assets/icons/<key>.png`).
@@ -114,7 +115,7 @@ const DIRS: &[(&str, &[&str])] = &[
     ("upgrades", &["upgrade_table"]),
     ("consumables", &["consumable"]),
     ("combat", &["biome", "monster", "loot_table"]),
-    ("quests", &["quest"]),
+    ("quests", &["quest", "quest_group"]),
     ("achievements", &["achievement"]),
     ("modifiers", &["modifier"]),
 ];
@@ -215,6 +216,7 @@ struct Defs {
     biomes: Map<Biome>,
     loot_tables: Map<LootTable>,
     quests: Map<Quest>,
+    quest_groups: Map<QuestGroup>,
     achievements: Map<Achievement>,
     modifiers: Map<Modifier>,
     icons: BTreeMap<String, String>,
@@ -267,6 +269,7 @@ pub(crate) fn load(sources: &Sources, diags: &mut Diags) -> Option<Content> {
         biomes: d.biomes,
         loot_tables: d.loot_tables,
         quests: d.quests,
+        quest_groups: d.quest_groups,
         achievements: d.achievements,
         modifiers: d.modifiers,
         icons: d.icons,
@@ -337,6 +340,10 @@ fn add_file(c: &mut Defs, path: &str, allowed: &[&str], doc: FileDoc, diags: &mu
     for v in doc.quest {
         let k = v.key.clone();
         insert(&mut c.quests, "quest", &k, path, v, d);
+    }
+    for v in doc.quest_group {
+        let k = v.key.clone();
+        insert(&mut c.quest_groups, "quest group", &k, path, v, d);
     }
     for v in doc.achievement {
         let k = v.key.clone();

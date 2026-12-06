@@ -1,13 +1,13 @@
 [[quest]]
 key = "side.a"
-chain = "side"
+group = "mining"
 title = "A"
-objective = { kind = "pay_gold", gold = 1 }
-next = "side.b"
+unlock = { quests = ["side.b"] }
+objectives = [{ kind = "pay_gold", gold = 1 }]
 
 [[quest]]
 key = "side.b"
-chain = "side"
+group = "mining"
 title = "B"
-objective = { kind = "pay_gold", gold = 1 }
-next = "side.a"
+unlock = { any_of = ["side.a"] }
+objectives = [{ kind = "pay_gold", gold = 1 }]

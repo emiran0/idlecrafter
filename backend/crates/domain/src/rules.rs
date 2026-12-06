@@ -96,19 +96,6 @@ pub struct Rules {
     pub modifiers: Vec<Modifier>,
 }
 
-impl Rules {
-    /// The chain of `starting_kit.first_quest`: its quests auto-accept (GAME_DESIGN §8).
-    pub fn main_chain(&self) -> Option<&ContentKey> {
-        self.quests
-            .get(&self.config.starting_kit.first_quest)
-            .map(|q| &q.chain)
-    }
-
-    pub fn is_main(&self, quest: &Quest) -> bool {
-        self.main_chain() == Some(&quest.chain)
-    }
-}
-
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Config {
     pub offline_cap_secs: u64,
@@ -116,7 +103,6 @@ pub struct Config {
     pub energy_regen_per_minute: u32,
     pub quick_sell_mult: f64,
     pub combat: CombatConfig,
-    pub quests_max_active: u32,
     pub starting_kit: StartingKit,
 }
 
@@ -138,7 +124,6 @@ pub struct StartingKit {
     pub energy: u32,
     pub items: QtyMap,
     pub equipment: Vec<ContentKey>,
-    pub first_quest: ContentKey,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -364,13 +349,38 @@ pub struct Drop {
     pub max: u64,
 }
 
+/// A node of the quest tree (GAME_DESIGN §8, D31). No accept step: it opens when `unlock`
+/// is met, its goals are tracked from lifetime stats, and the player claims the rewards.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Quest {
-    pub chain: ContentKey,
-    pub requires: Vec<ContentKey>,
-    pub objective: Objective,
+    /// Display section (`[[quest_group]]`); the engine doesn't use it.
+    pub group: ContentKey,
+    pub unlock: QuestUnlock,
+    /// All must be met. Never empty in validated content.
+    pub objectives: Vec<Objective>,
+    pub count: CountMode,
     pub rewards: Rewards,
-    pub next: Option<ContentKey>,
+}
+
+/// When a quest opens. Empty = open from the start.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct QuestUnlock {
+    /// All of these must be claimed.
+    pub quests: Vec<ContentKey>,
+    /// At least one of these must be claimed (ignored when empty).
+    pub any_of: Vec<ContentKey>,
+    pub level: LevelReq,
+}
+
+/// Which stat values count toward a quest's counted goals.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CountMode {
+    /// Everything the player ever did counts (can complete as soon as it opens).
+    #[default]
+    Lifetime,
+    /// Only what happens after the quest opens.
+    SinceUnlock,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -418,7 +428,26 @@ pub enum Objective {
 }
 
 impl Objective {
-    /// Target count for event-counted objectives; `None` for state-checked ones.
+    /// The lifetime stat (GAME_DESIGN §9) a counted objective reads; `None` for state-checked
+    /// ones. The `stats` subscriber keeps every one of these.
+    pub fn stat(&self) -> Option<String> {
+        Some(match self {
+            Self::ProduceItems { item, .. } => format!("produced:{item}"),
+            Self::CraftItems { item, .. } => format!("crafted:{item}"),
+            Self::DefeatMonsters { monster, .. } => format!("defeated:{monster}"),
+            Self::ClearBiome {
+                biome, difficulty, ..
+            } => format!("cleared:{biome}:{difficulty}"),
+            Self::SellItems { item, .. } => format!("sold:{item}"),
+            Self::UseItems { item, .. } => format!("used:{item}"),
+            Self::DeliverItems { .. }
+            | Self::ReachLevel { .. }
+            | Self::PayGold { .. }
+            | Self::UpgradeEquipment { .. } => return None,
+        })
+    }
+
+    /// Target count for stat-counted objectives; `None` for state-checked ones.
     pub fn counted_target(&self) -> Option<u64> {
         match self {
             Self::ProduceItems { qty, .. }

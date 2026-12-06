@@ -3,8 +3,8 @@
 use domain::rules::{
     Achievement, Biome, Buff, Category, CombatConfig, Config, Craft, Difficulty, Drop, Effect,
     Equipment, EquipmentKind, EquipmentTier, Item, LevelCurve, LootTable, MaterialGrowth, Modifier,
-    ModifierStat, Monster, Objective, Power, Producer, ProducerOutput, Quest, Recipe, Rewards,
-    Rules, StartingKit, StatRef, Target, Trigger, Unlock, UpgradeTable,
+    ModifierStat, Monster, Objective, Power, Producer, ProducerOutput, Quest, QuestUnlock, Recipe,
+    Rewards, Rules, StartingKit, StatRef, Target, Trigger, Unlock, UpgradeTable,
 };
 use domain::{Gold, Timestamp};
 
@@ -15,6 +15,9 @@ impl Content {
     /// The engine view of this content. Expects content that passed `check`; anything the
     /// engine can't represent is an error naming the entry.
     pub fn rules(&self) -> Result<Rules, String> {
+        // Deprecated quests disappear; as prerequisites (of quests, biomes and difficulties)
+        // they count as met (D31).
+        let live = |k: &domain::ContentKey| self.quests.get(k).is_some_and(|q| !q.deprecated);
         let mut r = Rules {
             config: config(&self.config),
             ..Rules::default()
@@ -56,13 +59,13 @@ impl Content {
             r.monsters.insert(k.clone(), monster(m).map_err(ctx(k))?);
         }
         for (k, b) in &self.biomes {
-            r.biomes.insert(k.clone(), biome(b));
+            r.biomes.insert(k.clone(), biome(b, &live));
         }
         for (k, l) in &self.loot_tables {
             r.loot_tables.insert(k.clone(), loot_table(l));
         }
         for (k, q) in self.quests.iter().filter(|(_, q)| !q.deprecated) {
-            r.quests.insert(k.clone(), quest(q));
+            r.quests.insert(k.clone(), quest(q, &live));
         }
         for (k, a) in &self.achievements {
             r.achievements.insert(
@@ -100,13 +103,11 @@ fn config(cfg: &schema::Config) -> Config {
             base: cfg.combat.player.base.clone(),
             per_level: cfg.combat.player.per_level.clone(),
         },
-        quests_max_active: cfg.quests.max_active,
         starting_kit: StartingKit {
             gold: cfg.starting_kit.gold,
             energy: cfg.starting_kit.energy,
             items: cfg.starting_kit.items.clone(),
             equipment: cfg.starting_kit.equipment.clone(),
-            first_quest: cfg.starting_kit.first_quest.clone(),
         },
     }
 }
@@ -188,9 +189,9 @@ fn monster(m: &schema::Monster) -> Result<Monster, String> {
     })
 }
 
-fn biome(b: &schema::Biome) -> Biome {
+fn biome(b: &schema::Biome, live: &impl Fn(&domain::ContentKey) -> bool) -> Biome {
     Biome {
-        unlock: unlock(b.unlock.as_ref()),
+        unlock: unlock(b.unlock.as_ref(), live),
         difficulties: b
             .difficulties
             .iter()
@@ -200,7 +201,7 @@ fn biome(b: &schema::Biome) -> Biome {
                 stat_mult: d.stat_mult,
                 loot_mult: d.loot_mult,
                 xp_mult: d.xp_mult,
-                unlock: unlock(d.unlock.as_ref()),
+                unlock: unlock(d.unlock.as_ref(), live),
             })
             .collect(),
         monsters: b
@@ -341,16 +342,38 @@ fn upgrade_table(t: &schema::UpgradeTable) -> Result<UpgradeTable, String> {
     })
 }
 
-fn unlock(u: Option<&schema::Unlock>) -> Unlock {
+/// A biome or difficulty unlock. A deprecated unlock quest is dropped: it can't be claimed
+/// any more, so it counts as met (D31).
+fn unlock(u: Option<&schema::Unlock>, live: &impl Fn(&domain::ContentKey) -> bool) -> Unlock {
     u.map_or_else(Unlock::default, |u| Unlock {
         level: u.level.clone(),
-        quest: u.quest.clone(),
+        quest: u.quest.clone().filter(|q| live(q)),
     })
 }
 
-fn quest(q: &schema::Quest) -> Quest {
+fn quest(q: &schema::Quest, live: &impl Fn(&domain::ContentKey) -> bool) -> Quest {
+    let keep = |v: &[domain::ContentKey]| v.iter().filter(|k| live(k)).cloned().collect();
+    Quest {
+        group: q.group.clone(),
+        unlock: QuestUnlock {
+            quests: keep(&q.unlock.quests),
+            any_of: keep(&q.unlock.any_of),
+            level: q.unlock.level.clone(),
+        },
+        objectives: q.objectives.iter().map(objective).collect(),
+        count: q.count,
+        rewards: Rewards {
+            gold: q.rewards.gold.unwrap_or(Gold::ZERO),
+            items: q.rewards.items.clone(),
+            equipment: q.rewards.equipment.clone(),
+            xp: q.rewards.xp.clone(),
+        },
+    }
+}
+
+fn objective(o: &schema::Objective) -> Objective {
     use schema::Objective as O;
-    let objective = match &q.objective {
+    match o {
         O::DeliverItems { items } => Objective::DeliverItems {
             items: items.clone(),
         },
@@ -392,18 +415,6 @@ fn quest(q: &schema::Quest) -> Quest {
             item: item.clone(),
             qty: *qty,
         },
-    };
-    Quest {
-        chain: q.chain.clone(),
-        requires: q.requires.clone(),
-        objective,
-        rewards: Rewards {
-            gold: q.rewards.gold.unwrap_or(Gold::ZERO),
-            items: q.rewards.items.clone(),
-            equipment: q.rewards.equipment.clone(),
-            xp: q.rewards.xp.clone(),
-        },
-        next: q.next.clone(),
     }
 }
 

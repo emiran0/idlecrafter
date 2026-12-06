@@ -62,19 +62,31 @@ Gather (producers) → process (converters) → cook (meals) → eat (energy) �
 
 ## 8. Quests
 
-- Quests are content-defined **chains** with prerequisites: one **main chain** plus optional side chains per category.
-- They're **direct**: one clear goal each, shown with progress.
-- Pacing: the first ~10 quests teach the loop in minutes (collect stone → craft pickaxe → enable it → sell → cook a meal → eat → win a fight). Mid-game quests take hours, late-game quests take days. Rewards grow to match (`reward_scale` curve in the content guide).
-- Objective types:
-  - `deliver_items`: items are consumed on turn-in.
-  - `produce_items`, `craft_items`, `defeat_monsters`, `sell_items` (quick-sell), `use_items` (eat or drink a consumable): counted from when the quest is accepted, via events. `craft_items` counts recipe outputs and newly crafted equipment (a tier-up is not a new item and doesn't count); for equipment it also starts with the instances already owned, so owning the maximum early can't softlock it (D30).
-  - `reach_level`, `pay_gold`, `upgrade_equipment`, `clear_biome` (win N fights in a biome at a difficulty).
-- Rewards: gold, items, equipment, **quest materials** (untradable, used in upgrades), XP. Unlocks are declared on the unlocked side (e.g. a biome's `unlock.quest`).
-- At most `config.quests.max_active` side quests at once. Main-chain quests (the chain of `starting_kit.first_quest`) only arrive by auto-accept when the previous one is turned in; they can't be accepted by hand. A quest that another quest names as `next` becomes available only once that quest is done; a side quest's `next` must then be accepted by hand.
+- Quests form a **branching tree** (D31). There is **no accept step**. A quest **opens** as soon as its `unlock` is met:
+  - every quest in `unlock.quests` has been claimed;
+  - at least one quest in `unlock.any_of` has been claimed (when the list isn't empty);
+  - every category level in `unlock.level` is reached.
+  A quest with no `unlock` is open from the start.
+- Every open quest is tracked at once. When all of its **objectives** are met, the app shows **"Quest complete: claim reward"**: the `QuestReady` event, sent when the goals become met (again, if spent items are gathered back). A quest with no goals never completes. The player **claims** the reward (`POST /quests/{key}/claim`). Claiming can open the next quests in the tree (`QuestUnlocked`).
+- Content puts quests in **groups** (`[[quest_group]]`, e.g. Tutorial, Guide), so the app can show tabs or tree sections. The tutorial comes first; late-game "guide" quests show the long-term goals.
+- **Progress is derived, never stored.** Counted objectives read lifetime stats (GAME_DESIGN §9). A quest's `count` picks which part counts:
+  - `lifetime` (the default): everything the player ever did. It can be ready the moment it opens, and it can't softlock.
+  - `since_unlock`: only what happens after it opened. Each stat is snapshotted when the quest opens; a goal added later by a patch counts from when it was first seen.
+- Objective types (a quest can list several; all must be met):
+  - Counted: `produce_items` (`produced:<item>`), `craft_items` (`crafted:<item or equipment>`, recipe outputs and newly crafted equipment; a tier-up doesn't count), `defeat_monsters` (`defeated:<monster>`), `clear_biome` (`cleared:<biome>:<difficulty>`, fights won there), `sell_items` (`sold:<item>`, quick-sell), `use_items` (`used:<item>`).
+  - Checked now: `reach_level`, `upgrade_equipment` (any instance at that level), `deliver_items` and `pay_gold`. The last two are **taken when the reward is claimed**; claiming fails if they are no longer there.
+  - `since_unlock` can't be combined with `craft_items` on equipment (the validator refuses it): a piece made earlier wouldn't count, and `max_instances` could forbid making another.
+- Pacing: the first ~15 quests teach the loop in minutes (craft a pickaxe → produce → sell → smelt → fish → cook → eat → fight → gear up). Mid-game quests take hours, late-game ones days. Rewards grow to match.
+- Rewards: gold, items, equipment (ignores `max_instances`, D27), **quest materials** (untradable, used in upgrades), XP. Unlocks are declared on the unlocked side: a quest's `unlock`, or a biome's `unlock.quest` (that quest is claimed).
+- **Changing quests**:
+  - Add one: write the TOML; it opens for everyone whose unlock is met on their next request.
+  - Patch goals or rewards: takes effect at once, because progress is derived.
+  - Remove one: set `deprecated = true`. It disappears; as a prerequisite (of a quest, a biome or a difficulty) it counts as met, so what it unlocked opens; claimed rewards are kept.
 
 ## 9. Achievements
 
 - **Lifetime stats** are counters incremented from events, e.g. `produced:<item>`, `produced_category:mining`, `defeated:<monster>`, `battles_won`, `gold_earned`, `meals_eaten`.
+- Quest goals read the same stats (`sold:<item>`, `used:<item>` and `cleared:<biome>:<difficulty>` too), so achievements and quests count the same things.
 - An achievement has a stat, tiered thresholds ("Mine 1k / 10k / 100k / 1M ore"), a category, and **XP to that category only** (D19).
 - They're granted automatically, never claimed. The app shows progress to the next tier.
 
@@ -107,5 +119,6 @@ Comes from `config.starting_kit`: gold, items, equipment instances and the first
 - Total items + gold only change through defined sources and sinks (property tests for conservation).
 - `settle(t1)` followed by `settle(t2)` gives the same result as `settle(t2)` alone (within the offline cap).
 - A refused action leaves no trace (only the settle before it).
+- A quest can be claimed at most once.
 - The same seed gives the same result.
 - Every battle ends within `max_turns`.

@@ -49,6 +49,8 @@ max_unit_price = 1_000_000_000
 [combat]
 max_turns = 50
 defence_factor = 0.5
+damage_roll = [0.9, 1.1]        # attack × uniform roll in this range
+category = "combat"             # D26: gets fight XP; its level is the combat level
 
 [combat.player]                 # player stats = base + per_level × combat level (+ gear, buffs)
 base = { hp = 50, attack = 5, defence = 2, speed = 3, crit_chance = 0.05, crit_mult = 1.5 }
@@ -265,6 +267,8 @@ The Rust structs in `backend/crates/content/src/schema.rs` are the exact schema;
 | `producers/` | `outputs[].inputs` | Consumed per successful roll |
 | `recipes/` | `min_station_tier` (default 1), `level_req` | |
 | effects | `stat_mod { stat, op, value, duration_seconds?, turns?, target? }`, `heal { amount }`, `damage_over_time { per_turn, turns }`, `shield { amount, turns? }`, `stun { turns }`, `restore_energy { amount }` | `stat` is a `config.stats` name or a modifier stat (`production_chance`, `tick_speed`, `craft_speed`, `xp_gain`, `loot_mult`, `energy_cost`). Consumables use `duration_seconds`, combat powers use `turns`. `target` narrows modifier stats: `global`, `category:<key>`, `equipment:<key>`, `item:<key>`, `biome:<key>` |
+| `config.toml` | `combat.category` | The category that gets fight XP (D26) |
+| | `combat.damage_roll` | `[lo, hi]` with `0 < lo ≤ hi`: each hit multiplies attack by a uniform roll in the range |
 | `combat/` monster powers | `trigger` | `"on_start"`, `{ every_n_turns = N }` or `{ below_hp_pct = 1..99 }` |
 | `combat/` biome and difficulty | `unlock = { level = { combat = 3 }, quest = "…" }` | Both parts optional |
 | `quests/` | `objective.kind` | `deliver_items { items }`, `produce_items { item, qty }`, `craft_items { item, qty }` (a recipe output or equipment), `defeat_monsters { monster, qty }`, `reach_level { category, level }`, `pay_gold { gold }`, `upgrade_equipment { equipment, level }`, `clear_biome { biome, difficulty, qty }`, `sell_items { item, qty }`, `use_items { item, qty }` |
@@ -309,11 +313,14 @@ Warnings: `never-produced` (an item or equipment nothing gives), `unused-icon` (
 
 Every error code has a broken fixture in `backend/crates/content/tests/fixtures/broken/<case>/`: files overlaid on the valid fixture plus `expect.toml` (`code`, `contains`, optional `strict`, `delete`). A test fails if a code has no fixture.
 
-## 5. Balance simulator (`cargo run -p content -- simulate`)
+## 5. Balance simulator (`cargo run -p content -- simulate [--days 7] [--seed 1] [--step-secs 60] [--dir <path>]`)
 
-- Runs a scripted, greedy player bot through the content for N simulated days using the real `domain` engine.
-- Reports time to each category level, time to each main quest, the gold curve, the energy budget (meals cooked vs fights), and market sinks.
-- In CI on content PRs, it posts a **before/after diff** of these numbers. That's how you judge a patch.
+- Runs a scripted, greedy player bot (`backend/crates/content/src/sim.rs`) through the content for N simulated days using the real `domain` engine (`Content::rules()`, D25). Use `--release`: a week takes a few seconds.
+- Every `--step-secs` the bot settles, turns in and accepts quests, works on the active quests' objectives, enables tools, crafts and tiers up every piece of equipment it can afford, wears its best gear, keeps stations queued, eats meals when a fight needs energy, fights at the hardest difficulty it wins at least half the time, and quick-sells items nothing uses.
+- Reports time to each main quest (and the one it's stuck on), time to each category level, gold at the end of each day, gold earned by source and spent by sink, and the energy budget (meals eaten, energy restored/wasted/spent, fights won/lost). The output is deterministic for a seed.
+- The market isn't simulated yet (Phase 7), so market fees don't appear.
+- In CI on content PRs, the `balance diff` job shows a **before/after diff** of the report in the job summary. That's how you judge a patch.
+- `backend/crates/content/tests/engine.rs` fails if the bot can't finish the tutorial chain (main 001–015) within one simulated day.
 
 ## 6. Patching workflow (buff, nerf, new content)
 

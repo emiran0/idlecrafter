@@ -150,7 +150,7 @@ Startup fails fast if a required variable is missing or invalid. Secrets are nev
 
 ## 8. Testing
 
-- **domain**: unit tests per mechanic, proptest for invariants (`GAME_DESIGN.md §14`), insta snapshots of battle logs.
+- **domain**: unit tests per mechanic on a hand-built fixture (`src/test_fixture.rs`), proptest for invariants (`src/invariant_tests.rs`, GAME_DESIGN §14), insta snapshots of battle logs (`src/snapshot_tests.rs`, `src/snapshots/`; review changes with `cargo insta review` or rerun with `INSTA_UPDATE=always` and read the diff). Line coverage must stay ≥ 90 %: `cargo llvm-cov nextest -p domain --fail-under-lines 90` (CI `coverage` job).
 - **content**: valid fixtures pass, a broken fixture for every validation rule fails with the expected message.
 - **db and api**: `#[sqlx::test]` gives each test a fresh database. Integration tests per feature go through the HTTP router.
 - **Concurrency tests**: parallel crafts on the same station, 20 buyers racing for 10 units, parallel energy spends. Assert no double-spend.

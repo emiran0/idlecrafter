@@ -17,6 +17,8 @@ max_unit_price = 1_000_000
 [combat]
 max_turns = 50
 defence_factor = 0.5
+damage_roll = [0.9, 1.1]      # ±10 % per hit: fights vary without big swings
+category = "combat"          # gets fight XP; its level is the combat level (D26)
 
 [combat.player]
 base = { hp = 50, attack = 5, defence = 2, speed = 3, crit_chance = 0.05, crit_mult = 1.5 }

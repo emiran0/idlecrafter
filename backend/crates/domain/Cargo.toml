@@ -6,13 +6,17 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-# Allowed dependencies (ARCHITECTURE §3): std, serde, rand_core, thiserror only.
+# Allowed dependencies (ARCHITECTURE §3): std, serde, rand_core (+ rand_chacha, D25), thiserror only.
 # Never another workspace crate.
 [dependencies]
+rand_chacha.workspace = true
+rand_core.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+insta.workspace = true
+proptest.workspace = true
 toml.workspace = true
 
 [lints]

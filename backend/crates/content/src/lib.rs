@@ -5,7 +5,9 @@
 
 mod diag;
 mod load;
+mod rules;
 pub mod schema;
+pub mod sim;
 mod source;
 mod validate;
 mod version;

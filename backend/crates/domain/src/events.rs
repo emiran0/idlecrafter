@@ -1,0 +1,213 @@
+//! Domain events (ARCHITECTURE §6). Every change to gold or items is an event that carries the
+//! amount, so `Event::ledger` can prove conservation (GAME_DESIGN §14).
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::types::{InstanceId, QtyMap};
+use crate::{ContentKey, Gold};
+
+/// Why gold or items left the player.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Sink {
+    ProducerInput,
+    JobInput,
+    EquipmentCraft,
+    Upgrade,
+    QuestDelivery,
+    QuestPayment,
+    Use,
+}
+
+/// Where gold or items came from (besides production, crafting and selling).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Source {
+    JobRefund,
+    Loot,
+    QuestReward,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Event {
+    ItemProduced {
+        instance: InstanceId,
+        item: ContentKey,
+        qty: u64,
+    },
+    ItemCrafted {
+        station: InstanceId,
+        recipe: ContentKey,
+        item: ContentKey,
+        qty: u64,
+    },
+    ItemsConsumed {
+        sink: Sink,
+        items: QtyMap,
+    },
+    ItemsGained {
+        source: Source,
+        items: QtyMap,
+    },
+    GoldSpent {
+        sink: Sink,
+        amount: Gold,
+    },
+    GoldGained {
+        source: Source,
+        amount: Gold,
+    },
+    EquipmentCrafted {
+        instance: InstanceId,
+        equipment: ContentKey,
+        tier: u32,
+    },
+    /// An owned instance crafted to its next tier (D27). Not a new item: quests and
+    /// `crafted:` stats don't count it.
+    EquipmentTierUp {
+        instance: InstanceId,
+        equipment: ContentKey,
+        tier: u32,
+    },
+    EquipmentGranted {
+        instance: InstanceId,
+        equipment: ContentKey,
+    },
+    EquipmentUpgraded {
+        instance: InstanceId,
+        equipment: ContentKey,
+        level: u32,
+    },
+    EquipmentEnabled {
+        instance: InstanceId,
+        enabled: bool,
+    },
+    EquipmentEquipped {
+        instance: InstanceId,
+        slot: String,
+    },
+    EquipmentUnequipped {
+        instance: InstanceId,
+        slot: String,
+    },
+    JobQueued {
+        station: InstanceId,
+        job: InstanceId,
+        recipe: ContentKey,
+        count: u64,
+    },
+    JobCancelled {
+        station: InstanceId,
+        job: InstanceId,
+        refunded_units: u64,
+    },
+    ItemUsed {
+        item: ContentKey,
+        qty: u64,
+    },
+    EnergyChanged {
+        from: u32,
+        to: u32,
+        /// Energy above the maximum that was thrown away (GAME_DESIGN §6).
+        wasted: u32,
+    },
+    ItemSold {
+        item: ContentKey,
+        qty: u64,
+        gold: Gold,
+    },
+    BattleWon {
+        biome: ContentKey,
+        difficulty: ContentKey,
+        monster: ContentKey,
+    },
+    BattleLost {
+        biome: ContentKey,
+        difficulty: ContentKey,
+        monster: ContentKey,
+    },
+    MonsterDefeated {
+        monster: ContentKey,
+    },
+    XpGained {
+        category: ContentKey,
+        amount: u64,
+    },
+    LevelUp {
+        category: ContentKey,
+        level: u32,
+    },
+    QuestAccepted {
+        quest: ContentKey,
+    },
+    QuestProgressed {
+        quest: ContentKey,
+        progress: u64,
+        target: u64,
+    },
+    QuestCompleted {
+        quest: ContentKey,
+    },
+    StatChanged {
+        stat: String,
+        value: u64,
+    },
+    AchievementUnlocked {
+        achievement: ContentKey,
+        tier: u32,
+    },
+    RankChanged {
+        total_level: u64,
+        total_xp: u64,
+    },
+}
+
+/// Net gold and item change of a list of events.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Ledger {
+    pub gold: i128,
+    pub items: BTreeMap<ContentKey, i128>,
+}
+
+impl Ledger {
+    pub fn of(events: &[Event]) -> Self {
+        let mut l = Self::default();
+        for e in events {
+            l.add(e);
+        }
+        l.items.retain(|_, v| *v != 0);
+        l
+    }
+
+    fn item(&mut self, key: &ContentKey, delta: i128) {
+        *self.items.entry(key.clone()).or_default() += delta;
+    }
+
+    fn add(&mut self, e: &Event) {
+        match e {
+            Event::ItemProduced { item, qty, .. } | Event::ItemCrafted { item, qty, .. } => {
+                self.item(item, i128::from(*qty));
+            }
+            Event::ItemsConsumed { items, .. } => {
+                for (k, q) in items {
+                    self.item(k, -i128::from(*q));
+                }
+            }
+            Event::ItemsGained { items, .. } => {
+                for (k, q) in items {
+                    self.item(k, i128::from(*q));
+                }
+            }
+            Event::GoldSpent { amount, .. } => self.gold -= i128::from(amount.get()),
+            Event::GoldGained { amount, .. } => self.gold += i128::from(amount.get()),
+            Event::ItemSold { item, qty, gold } => {
+                self.item(item, -i128::from(*qty));
+                self.gold += i128::from(gold.get());
+            }
+            _ => {}
+        }
+    }
+}

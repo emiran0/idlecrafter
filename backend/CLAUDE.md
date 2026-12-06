@@ -19,4 +19,9 @@ cargo clippy --all-targets -- -D warnings
 cargo sqlx prepare --workspace          # after changing queries (offline metadata)
 cargo run -p api -- openapi > ../openapi/openapi.json
 cargo deny check
+cargo llvm-cov nextest -p domain --fail-under-lines 90   # coverage gate (CI)
 ```
+
+## Engine
+- `domain::apply(state, rules, now, action)` is the write path; `domain::catch_up` is the read path. Persist the state and the returned events.
+- `domain::Rules` comes from `content::Content::rules()` (D25). Domain tests use `src/test_fixture.rs`, never real content.

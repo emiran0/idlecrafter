@@ -151,6 +151,41 @@ pub async fn read(state: &AppState, user: AuthUser) -> Result<GameResponse, ApiE
     })
 }
 
+/// Who is asking, as every gameplay service needs it.
+#[derive(Debug, Clone, Copy)]
+pub struct Caller<'a> {
+    pub user: AuthUser,
+    pub ctx: &'a Ctx,
+    pub idempotency: IdempotencyKey,
+}
+
+impl Caller<'_> {
+    /// Runs `action` through [`write`] for this caller.
+    pub async fn write<F>(
+        self,
+        state: &AppState,
+        name: &'static str,
+        fingerprint: Value,
+        action: F,
+    ) -> Result<Response, ApiError>
+    where
+        F: FnOnce(&PlayerState) -> Result<Action, ApiError>,
+    {
+        write(
+            state,
+            Write {
+                user: self.user,
+                ctx: self.ctx,
+                idempotency: self.idempotency,
+                name,
+                fingerprint,
+                action,
+            },
+        )
+        .await
+    }
+}
+
 /// One gameplay write.
 pub struct Write<'a, F> {
     pub user: AuthUser,

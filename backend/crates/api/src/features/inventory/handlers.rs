@@ -1,12 +1,11 @@
 use axum::extract::State;
 use axum::response::Response;
-use domain::Action;
-use serde_json::json;
 
 use super::dto::{SellRequest, UseRequest};
+use super::service;
 use crate::core::error::{ApiError, Problem};
-use crate::core::extract::{AuthUser, Ctx, Json, Path, content_key};
-use crate::core::gameplay::{self, GameResponse, IdempotencyKey, Write};
+use crate::core::extract::{AuthUser, Ctx, Json, Path};
+use crate::core::gameplay::{Caller, GameResponse, IdempotencyKey};
 use crate::core::state::AppState;
 
 /// Quick-sell items to the game. Quest materials are refused (`untradable`, D15).
@@ -24,19 +23,12 @@ pub async fn sell(
     idempotency: IdempotencyKey,
     Json(req): Json<SellRequest>,
 ) -> Result<Response, ApiError> {
-    let item = content_key(&req.item)?;
-    gameplay::write(
-        &state,
-        Write {
-            user,
-            ctx: &ctx,
-            idempotency,
-            name: "inventory.sell",
-            fingerprint: json!(req),
-            action: |_: &domain::PlayerState| Ok(Action::Sell { item, qty: req.qty }),
-        },
-    )
-    .await
+    let caller = Caller {
+        user,
+        ctx: &ctx,
+        idempotency,
+    };
+    service::sell(&state, caller, req).await
 }
 
 /// Use a consumable (meals restore energy, potions buff).
@@ -56,17 +48,10 @@ pub async fn use_item(
     Path(key): Path<String>,
     Json(req): Json<UseRequest>,
 ) -> Result<Response, ApiError> {
-    let item = content_key(&key)?;
-    gameplay::write(
-        &state,
-        Write {
-            user,
-            ctx: &ctx,
-            idempotency,
-            name: "inventory.use_item",
-            fingerprint: json!({ "item": key, "qty": req.qty }),
-            action: |_: &domain::PlayerState| Ok(Action::UseItem { item, qty: req.qty }),
-        },
-    )
-    .await
+    let caller = Caller {
+        user,
+        ctx: &ctx,
+        idempotency,
+    };
+    service::use_item(&state, caller, &key, req).await
 }

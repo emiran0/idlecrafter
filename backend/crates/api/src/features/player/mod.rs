@@ -1,6 +1,7 @@
 //! The player's settled state (`GET /me/state`, ARCHITECTURE §5 read path).
 
 pub mod handlers;
+mod service;
 #[cfg(test)]
 mod tests;
 

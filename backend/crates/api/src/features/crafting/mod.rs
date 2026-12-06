@@ -2,6 +2,7 @@
 
 pub mod dto;
 pub mod handlers;
+mod service;
 #[cfg(test)]
 mod tests;
 

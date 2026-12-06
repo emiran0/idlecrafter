@@ -1,8 +1,9 @@
 use axum::extract::State;
 
+use super::service;
 use crate::core::error::{ApiError, Problem};
 use crate::core::extract::AuthUser;
-use crate::core::gameplay::{self, GameResponse};
+use crate::core::gameplay::GameResponse;
 use crate::core::state::AppState;
 
 /// The settled snapshot: gold, energy, inventory, equipment, queues, buffs, levels, quests.
@@ -13,5 +14,5 @@ pub async fn state(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> Result<axum::Json<GameResponse>, ApiError> {
-    gameplay::read(&state, user).await.map(axum::Json)
+    service::state(&state, user).await.map(axum::Json)
 }

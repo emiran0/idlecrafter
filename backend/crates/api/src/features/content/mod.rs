@@ -1,6 +1,7 @@
 //! The content bundle (`GET /v1/content`, `ETag` = content version) and, in dev, the icons.
 
 pub mod handlers;
+mod service;
 #[cfg(test)]
 mod tests;
 

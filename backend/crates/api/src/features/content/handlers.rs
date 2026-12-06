@@ -1,6 +1,8 @@
 use axum::extract::State;
-use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
-use axum::response::{IntoResponse, Response};
+use axum::http::{HeaderMap, header};
+use axum::response::Response;
+
+use super::service;
 
 use crate::core::error::{ApiError, Problem};
 use crate::core::extract::{AuthUser, Path};
@@ -20,35 +22,10 @@ pub async fn content(
     _user: AuthUser,
     headers: HeaderMap,
 ) -> Response {
-    let bundle = &state.bundle;
-    let etag = HeaderValue::from_str(&bundle.etag).ok();
-    let matches = headers
+    let inm = headers
         .get(header::IF_NONE_MATCH)
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| {
-            // Weak comparison (RFC 9110 §13.1.2): `W/"x"` matches `"x"`.
-            v.split(',')
-                .map(str::trim)
-                .any(|t| t == "*" || t.strip_prefix("W/").unwrap_or(t) == bundle.etag)
-        });
-    let mut res = if matches {
-        StatusCode::NOT_MODIFIED.into_response()
-    } else {
-        (
-            [(
-                header::CONTENT_TYPE,
-                HeaderValue::from_static("application/json"),
-            )],
-            bundle.body.clone(),
-        )
-            .into_response()
-    };
-    if let Some(etag) = etag {
-        res.headers_mut().insert(header::ETAG, etag);
-    }
-    res.headers_mut()
-        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
-    res
+        .and_then(|v| v.to_str().ok());
+    service::bundle(&state, inm)
 }
 
 /// A content icon by hash. Dev only (`SERVE_ASSETS=true`); Caddy serves these in production.
@@ -60,20 +37,5 @@ pub async fn asset(
     State(state): State<AppState>,
     Path(file): Path<String>,
 ) -> Result<Response, ApiError> {
-    let bytes = state
-        .bundle
-        .icons
-        .get(&file)
-        .ok_or_else(ApiError::not_found)?;
-    Ok((
-        [
-            (header::CONTENT_TYPE, HeaderValue::from_static("image/png")),
-            (
-                header::CACHE_CONTROL,
-                HeaderValue::from_static("public, max-age=31536000, immutable"),
-            ),
-        ],
-        bytes.clone(),
-    )
-        .into_response())
+    service::icon(&state, &file)
 }

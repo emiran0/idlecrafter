@@ -1,6 +1,7 @@
 //! Weapons and armour: equip, unequip, upgrade.
 
 pub mod handlers;
+mod service;
 #[cfg(test)]
 mod tests;
 

@@ -1,36 +1,11 @@
+use super::service;
 use axum::extract::State;
-use axum::http::StatusCode;
 use axum::response::Response;
-use domain::{Action, InstanceId};
-use serde_json::json;
 
 use crate::core::error::{ApiError, Problem};
 use crate::core::extract::{AuthUser, Ctx, Path};
-use crate::core::gameplay::{self, GameResponse, IdempotencyKey, Write};
+use crate::core::gameplay::{Caller, GameResponse, IdempotencyKey};
 use crate::core::state::AppState;
-
-async fn run(
-    state: &AppState,
-    ctx: &Ctx,
-    user: AuthUser,
-    idempotency: IdempotencyKey,
-    name: &'static str,
-    id: u64,
-    action: impl FnOnce(&domain::PlayerState) -> Result<Action, ApiError>,
-) -> Result<Response, ApiError> {
-    gameplay::write(
-        state,
-        Write {
-            user,
-            ctx,
-            idempotency,
-            name,
-            fingerprint: json!({ "instance": id }),
-            action,
-        },
-    )
-    .await
-}
 
 /// Equip a weapon or armour piece in its slot (replacing what was there).
 #[utoipa::path(post, path = "/v1/equipment/{id}/equip", tag = "equipment", security(("bearer" = [])),
@@ -45,20 +20,12 @@ pub async fn equip(
     idempotency: IdempotencyKey,
     Path(id): Path<u64>,
 ) -> Result<Response, ApiError> {
-    run(
-        &state,
-        &ctx,
+    let caller = Caller {
         user,
+        ctx: &ctx,
         idempotency,
-        "equipment.equip",
-        id,
-        |_| {
-            Ok(Action::Equip {
-                instance: InstanceId(id),
-            })
-        },
-    )
-    .await
+    };
+    service::equip(&state, caller, id).await
 }
 
 /// Take an equipped instance off.
@@ -74,25 +41,12 @@ pub async fn unequip(
     idempotency: IdempotencyKey,
     Path(id): Path<u64>,
 ) -> Result<Response, ApiError> {
-    run(
-        &state,
-        &ctx,
+    let caller = Caller {
         user,
+        ctx: &ctx,
         idempotency,
-        "equipment.unequip",
-        id,
-        |s| {
-            s.equipped
-                .iter()
-                .find(|(_, i)| i.0 == id)
-                .map(|(slot, _)| Action::Unequip { slot: slot.clone() })
-                .ok_or_else(|| {
-                    ApiError::new(StatusCode::CONFLICT, "not_equipped", "Action refused")
-                        .detail("this instance isn't equipped")
-                })
-        },
-    )
-    .await
+    };
+    service::unequip(&state, caller, id).await
 }
 
 /// Raise an instance's upgrade level (gold and items from its upgrade table).
@@ -108,18 +62,10 @@ pub async fn upgrade(
     idempotency: IdempotencyKey,
     Path(id): Path<u64>,
 ) -> Result<Response, ApiError> {
-    run(
-        &state,
-        &ctx,
+    let caller = Caller {
         user,
+        ctx: &ctx,
         idempotency,
-        "equipment.upgrade",
-        id,
-        |_| {
-            Ok(Action::Upgrade {
-                instance: InstanceId(id),
-            })
-        },
-    )
-    .await
+    };
+    service::upgrade(&state, caller, id).await
 }

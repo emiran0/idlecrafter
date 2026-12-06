@@ -1,12 +1,11 @@
 use axum::extract::State;
 use axum::response::Response;
-use domain::{Action, InstanceId};
-use serde_json::json;
 
 use super::dto::{CraftEquipmentRequest, QueueJobRequest};
+use super::service;
 use crate::core::error::{ApiError, Problem};
-use crate::core::extract::{AuthUser, Ctx, Json, Path, content_key};
-use crate::core::gameplay::{self, GameResponse, IdempotencyKey, Write};
+use crate::core::extract::{AuthUser, Ctx, Json, Path};
+use crate::core::gameplay::{Caller, GameResponse, IdempotencyKey};
 use crate::core::state::AppState;
 
 /// Craft equipment: tier 1 makes a new instance (up to `max_instances`), tier N upgrades an
@@ -25,25 +24,12 @@ pub async fn craft_equipment(
     idempotency: IdempotencyKey,
     Json(req): Json<CraftEquipmentRequest>,
 ) -> Result<Response, ApiError> {
-    let equipment = content_key(&req.key)?;
-    gameplay::write(
-        &state,
-        Write {
-            user,
-            ctx: &ctx,
-            idempotency,
-            name: "crafting.craft_equipment",
-            fingerprint: json!(req),
-            action: |_: &domain::PlayerState| {
-                Ok(Action::CraftEquipment {
-                    equipment,
-                    tier: req.tier,
-                    instance: req.instance.map(InstanceId),
-                })
-            },
-        },
-    )
-    .await
+    let caller = Caller {
+        user,
+        ctx: &ctx,
+        idempotency,
+    };
+    service::craft_equipment(&state, caller, req).await
 }
 
 /// Queue a recipe on a station.
@@ -63,25 +49,12 @@ pub async fn queue_job(
     Path(id): Path<u64>,
     Json(req): Json<QueueJobRequest>,
 ) -> Result<Response, ApiError> {
-    let recipe = content_key(&req.recipe)?;
-    gameplay::write(
-        &state,
-        Write {
-            user,
-            ctx: &ctx,
-            idempotency,
-            name: "crafting.queue_job",
-            fingerprint: json!({ "station": id, "recipe": req.recipe, "count": req.count }),
-            action: |_: &domain::PlayerState| {
-                Ok(Action::QueueRecipe {
-                    station: InstanceId(id),
-                    recipe,
-                    count: req.count,
-                })
-            },
-        },
-    )
-    .await
+    let caller = Caller {
+        user,
+        ctx: &ctx,
+        idempotency,
+    };
+    service::queue_job(&state, caller, id, req).await
 }
 
 /// Cancel a queued job; unstarted units are refunded.
@@ -97,21 +70,10 @@ pub async fn cancel_job(
     idempotency: IdempotencyKey,
     Path((id, job_id)): Path<(u64, u64)>,
 ) -> Result<Response, ApiError> {
-    gameplay::write(
-        &state,
-        Write {
-            user,
-            ctx: &ctx,
-            idempotency,
-            name: "crafting.cancel_job",
-            fingerprint: json!({ "station": id, "job": job_id }),
-            action: |_: &domain::PlayerState| {
-                Ok(Action::CancelJob {
-                    station: InstanceId(id),
-                    job: InstanceId(job_id),
-                })
-            },
-        },
-    )
-    .await
+    let caller = Caller {
+        user,
+        ctx: &ctx,
+        idempotency,
+    };
+    service::cancel_job(&state, caller, id, job_id).await
 }

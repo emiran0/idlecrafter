@@ -1,12 +1,11 @@
 use axum::extract::State;
 use axum::response::Response;
-use domain::{Action, InstanceId};
-use serde_json::json;
 
 use super::dto::SetEnabledRequest;
+use super::service;
 use crate::core::error::{ApiError, Problem};
 use crate::core::extract::{AuthUser, Ctx, Json, Path};
-use crate::core::gameplay::{self, GameResponse, IdempotencyKey, Write};
+use crate::core::gameplay::{Caller, GameResponse, IdempotencyKey};
 use crate::core::state::AppState;
 
 /// Enable or disable a tool (producer).
@@ -25,21 +24,10 @@ pub async fn set_enabled(
     Path(id): Path<u64>,
     Json(req): Json<SetEnabledRequest>,
 ) -> Result<Response, ApiError> {
-    gameplay::write(
-        &state,
-        Write {
-            user,
-            ctx: &ctx,
-            idempotency,
-            name: "production.set_enabled",
-            fingerprint: json!({ "instance": id, "enabled": req.enabled }),
-            action: |_: &domain::PlayerState| {
-                Ok(Action::SetEnabled {
-                    instance: InstanceId(id),
-                    enabled: req.enabled,
-                })
-            },
-        },
-    )
-    .await
+    let caller = Caller {
+        user,
+        ctx: &ctx,
+        idempotency,
+    };
+    service::set_enabled(&state, caller, id, req.enabled).await
 }

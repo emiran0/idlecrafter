@@ -86,6 +86,40 @@
         }
       }
     },
+    "/v1/achievements": {
+      "get": {
+        "tags": [
+          "achievements"
+        ],
+        "summary": "Every achievement with the current stat value, tiers reached and the next threshold.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AchievementsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/auth/login": {
       "post": {
         "tags": [
@@ -1058,6 +1092,314 @@
         ]
       }
     },
+    "/v1/friends": {
+      "get": {
+        "tags": [
+          "friends"
+        ],
+        "summary": "Your friends.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/friends/requests": {
+      "get": {
+        "tags": [
+          "friends"
+        ],
+        "summary": "Pending requests you received and sent.",
+        "operationId": "requests",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "friends"
+        ],
+        "summary": "Send a friend request by username. If they already asked you, you become friends at once.",
+        "operationId": "send",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "They had asked you: now friends",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendResult"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Request sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`user_not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`already_friends`, `request_exists`, `friend_limit`, `pending_limit`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`cannot_friend_self`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/friends/requests/{id}": {
+      "delete": {
+        "tags": [
+          "friends"
+        ],
+        "summary": "Cancel a request you sent.",
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Request id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "description": "`request_not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/friends/requests/{id}/accept": {
+      "post": {
+        "tags": [
+          "friends"
+        ],
+        "summary": "Accept a request you received.",
+        "operationId": "accept",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Request id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "description": "`request_not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`friend_limit`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/friends/requests/{id}/decline": {
+      "post": {
+        "tags": [
+          "friends"
+        ],
+        "summary": "Decline a request you received.",
+        "operationId": "decline",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Request id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "description": "`request_not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/friends/{user_id}": {
+      "delete": {
+        "tags": [
+          "friends"
+        ],
+        "summary": "Remove a friend.",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "The friend's user id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "description": "`not_friends`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/inventory/sell": {
       "post": {
         "tags": [
@@ -1208,6 +1550,113 @@
           },
           "422": {
             "description": "`invalid_quantity`, `invalid_key`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/leaderboard": {
+      "get": {
+        "tags": [
+          "leaderboard"
+        ],
+        "summary": "The all-time leaderboard: total level ↓, total XP ↓, earliest to reach it first. Pages\nchain with `next_cursor`; the first page is cached for about 30 s.",
+        "operationId": "page",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "path",
+            "description": "`next_cursor` from the previous page.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "1–100, default 50.",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaderboardPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_cursor`, `invalid_query`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`invalid_limit`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/leaderboard/me": {
+      "get": {
+        "tags": [
+          "leaderboard"
+        ],
+        "summary": "The caller's rank (exact, not cached).",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyRank"
+                }
+              }
+            }
+          },
+          "401": {
             "content": {
               "application/json": {
                 "schema": {
@@ -1409,6 +1858,118 @@
         ]
       }
     },
+    "/v1/quests": {
+      "get": {
+        "tags": [
+          "quests"
+        ],
+        "summary": "Open quests with per-goal progress, and the claimed ones. Names, rewards and the tree\nshape come from `/v1/content`.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/quests/{key}/claim": {
+      "post": {
+        "tags": [
+          "quests"
+        ],
+        "summary": "Claim a ready quest's rewards (pays `deliver_items` / `pay_gold` goals). Opens the quests\nit unlocks.",
+        "operationId": "claim",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Quest content key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID; retries return the stored response",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_content`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`quest_locked`, `quest_already_claimed`, `objective_incomplete`, `insufficient_items`, `insufficient_gold`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`invalid_key`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/stations/{id}/jobs": {
       "post": {
         "tags": [
@@ -1571,6 +2132,69 @@
   },
   "components": {
     "schemas": {
+      "AchievementView": {
+        "type": "object",
+        "required": [
+          "key",
+          "category",
+          "stat",
+          "value",
+          "tiers_reached",
+          "tiers"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "Gets the XP (D19)."
+          },
+          "key": {
+            "type": "string"
+          },
+          "next_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Threshold of the next tier; absent when all are reached.",
+            "minimum": 0
+          },
+          "stat": {
+            "type": "string",
+            "description": "The lifetime stat it counts."
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TierView"
+            }
+          },
+          "tiers_reached": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "value": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "AchievementsResponse": {
+        "type": "object",
+        "required": [
+          "achievements"
+        ],
+        "properties": {
+          "achievements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AchievementView"
+            }
+          }
+        }
+      },
       "BattleView": {
         "allOf": [
           {
@@ -1683,6 +2307,22 @@
           }
         }
       },
+      "ClaimedQuest": {
+        "type": "object",
+        "required": [
+          "key",
+          "group"
+        ],
+        "properties": {
+          "group": {
+            "type": "string",
+            "description": "Empty for a quest that was removed from content after it was claimed."
+          },
+          "key": {
+            "type": "string"
+          }
+        }
+      },
       "CraftEquipmentRequest": {
         "type": "object",
         "required": [
@@ -1791,6 +2431,38 @@
           }
         }
       },
+      "Entry": {
+        "type": "object",
+        "required": [
+          "rank",
+          "user_id",
+          "username",
+          "total_level",
+          "total_xp"
+        ],
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Competition rank: players strictly ahead + 1 (full ties share a rank)."
+          },
+          "total_level": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_xp": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
       "FightRequest": {
         "type": "object",
         "required": [
@@ -1814,6 +2486,49 @@
         "properties": {
           "email": {
             "type": "string"
+          }
+        }
+      },
+      "FriendView": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "username",
+          "since"
+        ],
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total_level": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Absent until they have played."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "FriendsResponse": {
+        "type": "object",
+        "required": [
+          "friends"
+        ],
+        "properties": {
+          "friends": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FriendView"
+            }
           }
         }
       },
@@ -1988,6 +2703,27 @@
           }
         }
       },
+      "LeaderboardPage": {
+        "type": "object",
+        "required": [
+          "entries"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Entry"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Absent on the last page."
+          }
+        }
+      },
       "LoginRequest": {
         "type": "object",
         "required": [
@@ -2030,6 +2766,67 @@
           },
           "username": {
             "type": "string"
+          }
+        }
+      },
+      "MyRank": {
+        "type": "object",
+        "required": [
+          "rank",
+          "total_level",
+          "total_xp",
+          "players"
+        ],
+        "properties": {
+          "players": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Players on the leaderboard."
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_level": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_xp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "OpenQuest": {
+        "type": "object",
+        "required": [
+          "key",
+          "group",
+          "unlocked_at",
+          "ready",
+          "goals"
+        ],
+        "properties": {
+          "goals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoalView"
+            }
+          },
+          "group": {
+            "type": "string",
+            "description": "Display group (`[[quest_group]]` in content)."
+          },
+          "key": {
+            "type": "string"
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "All goals met: `POST /quests/{key}/claim` will succeed."
+          },
+          "unlocked_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -2099,6 +2896,27 @@
           "type": {
             "type": "string",
             "description": "`/problems/<code>`."
+          }
+        }
+      },
+      "QuestsResponse": {
+        "type": "object",
+        "required": [
+          "open",
+          "claimed"
+        ],
+        "properties": {
+          "claimed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClaimedQuest"
+            }
+          },
+          "open": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenQuest"
+            }
           }
         }
       },
@@ -2198,6 +3016,54 @@
           }
         }
       },
+      "RequestView": {
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "username",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The other player."
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "RequestsResponse": {
+        "type": "object",
+        "required": [
+          "incoming",
+          "outgoing"
+        ],
+        "properties": {
+          "incoming": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequestView"
+            }
+          },
+          "outgoing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequestView"
+            }
+          }
+        }
+      },
       "ResetPasswordRequest": {
         "type": "object",
         "required": [
@@ -2232,6 +3098,42 @@
             "format": "int64",
             "description": "≥ 1.",
             "minimum": 0
+          }
+        }
+      },
+      "SendRequest": {
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "properties": {
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "SendResult": {
+        "type": "object",
+        "required": [
+          "status",
+          "user_id"
+        ],
+        "properties": {
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The new request (when pending)."
+          },
+          "status": {
+            "type": "string",
+            "description": "`pending`, or `accepted` when they had already asked you (auto-accept)."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -2362,6 +3264,25 @@
             "propertyNames": {
               "type": "string"
             }
+          }
+        }
+      },
+      "TierView": {
+        "type": "object",
+        "required": [
+          "at",
+          "xp"
+        ],
+        "properties": {
+          "at": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "xp": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },

@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.user_id, u.username::text AS \"username!\", r.total_level, r.total_xp, r.reached_at\n           FROM player_rank r JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL\n           WHERE r.user_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "player_rank",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "username!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "total_level",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "player_rank",
+            "name": "total_level"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "total_xp",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "player_rank",
+            "name": "total_xp"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "reached_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "player_rank",
+            "name": "reached_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "290d28402f73ea6f88df776756d91db018b5ebc1880c77ff6f03116e1c8d33f6"
+}

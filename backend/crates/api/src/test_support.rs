@@ -467,3 +467,19 @@ impl TestApp {
         *r.instances(equipment).last().expect("new instance")
     }
 }
+
+/// Test-only: an active account inserted directly (no password hashing), for filling limits.
+pub async fn insert_user(pool: &db::PgPool, name: &str) -> uuid::Uuid {
+    let id = uuid::Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO users (id, username, email, password_hash, created_at)
+         VALUES ($1, $2, $3, 'x', now())",
+    )
+    .bind(id)
+    .bind(name)
+    .bind(format!("{name}@example.com"))
+    .execute(pool)
+    .await
+    .expect("insert user");
+    id
+}

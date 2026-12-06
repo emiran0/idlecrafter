@@ -7,6 +7,7 @@ use auth::throttle::{FailureBackoff, RateLimiter};
 use tokio::sync::Semaphore;
 
 use super::bundle::ContentBundle;
+use super::cache::TtlCache;
 use super::clock::Clock;
 use super::config::{Config, Limits};
 use super::error::ApiError;
@@ -28,6 +29,8 @@ pub struct Inner {
     pub hasher: Arc<Hasher>,
     pub hash_permits: Semaphore,
     pub limiters: Limiters,
+    /// Short-lived response cache (leaderboard first page).
+    pub cache: TtlCache,
 }
 
 impl std::ops::Deref for AppState {
@@ -96,6 +99,7 @@ impl AppState {
             hasher: p.hasher,
             hash_permits,
             limiters,
+            cache: TtlCache::default(),
             config: p.config,
         }))
     }

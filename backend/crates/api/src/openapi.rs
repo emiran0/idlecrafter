@@ -7,7 +7,8 @@ use crate::core::error::Problem;
 use crate::core::gameplay::GameResponse;
 use crate::core::session::TokenPair;
 use crate::features::{
-    account, auth, combat, content, crafting, equipment, inventory, player, production,
+    account, achievements, auth, combat, content, crafting, equipment, friends, inventory,
+    leaderboard, player, production, quests,
 };
 
 #[derive(OpenApi)]
@@ -43,6 +44,18 @@ use crate::features::{
         combat::handlers::biomes,
         combat::handlers::fight,
         combat::handlers::get_fight,
+        quests::handlers::list,
+        quests::handlers::claim,
+        achievements::handlers::list,
+        leaderboard::handlers::page,
+        leaderboard::handlers::me,
+        friends::handlers::list,
+        friends::handlers::remove,
+        friends::handlers::requests,
+        friends::handlers::send,
+        friends::handlers::accept,
+        friends::handlers::decline,
+        friends::handlers::cancel,
     ),
     components(schemas(Problem, TokenPair, GameResponse)),
     modifiers(&Bearer),

@@ -1,0 +1,75 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.user_id, u.username::text AS \"username!\", r.total_level, r.total_xp,\n                          r.reached_at\n                   FROM player_rank r JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL\n                   WHERE r.total_level <= $1\n                     AND (r.total_level < $1\n                          OR r.total_xp < $2\n                          OR (r.total_xp = $2 AND r.reached_at > $3)\n                          OR (r.total_xp = $2 AND r.reached_at = $3 AND r.user_id > $4))\n                   ORDER BY r.total_level DESC, r.total_xp DESC, r.reached_at, r.user_id\n                   LIMIT $5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "player_rank",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "username!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "total_level",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "player_rank",
+            "name": "total_level"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "total_xp",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "player_rank",
+            "name": "total_xp"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "reached_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "player_rank",
+            "name": "reached_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Timestamptz",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "4789ed461728d024cc5b1f825404f3cedc04ee5a6cbfb741b89062190d426d7f"
+}

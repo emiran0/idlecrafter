@@ -6,6 +6,7 @@ use auth::password::Hasher;
 use auth::throttle::{FailureBackoff, RateLimiter};
 use tokio::sync::Semaphore;
 
+use super::bundle::ContentBundle;
 use super::clock::Clock;
 use super::config::{Config, Limits};
 use super::error::ApiError;
@@ -20,6 +21,8 @@ pub struct Inner {
     pub config: Config,
     pub content: Arc<content::Content>,
     pub content_version: String,
+    pub rules: Arc<domain::Rules>,
+    pub bundle: Arc<ContentBundle>,
     pub clock: Arc<dyn Clock>,
     pub mailer: Arc<dyn Mailer>,
     pub hasher: Arc<Hasher>,
@@ -42,6 +45,7 @@ pub struct Limiters {
     pub login_identifier: RateLimiter,
     pub signups: RateLimiter,
     pub user: RateLimiter,
+    pub public_ip: RateLimiter,
     /// Failed password checks, keyed by login identifier or `pw:<user_id>`.
     pub failures: FailureBackoff,
 }
@@ -54,6 +58,7 @@ impl Limiters {
             login_identifier: RateLimiter::new(l.login_per_identifier_per_min, 60),
             signups: RateLimiter::new(l.signups_per_hour, 3600),
             user: RateLimiter::new(l.user_per_min, 60),
+            public_ip: RateLimiter::new(l.public_per_ip_per_min, 60),
             failures: FailureBackoff::new(
                 l.login_free_failures,
                 l.login_backoff_base_secs,
@@ -69,6 +74,8 @@ pub struct Parts {
     pub config: Config,
     pub content: Arc<content::Content>,
     pub content_version: String,
+    pub rules: Arc<domain::Rules>,
+    pub bundle: Arc<ContentBundle>,
     pub clock: Arc<dyn Clock>,
     pub mailer: Arc<dyn Mailer>,
     pub hasher: Arc<Hasher>,
@@ -82,6 +89,8 @@ impl AppState {
             pool: p.pool,
             content: p.content,
             content_version: p.content_version,
+            rules: p.rules,
+            bundle: p.bundle,
             clock: p.clock,
             mailer: p.mailer,
             hasher: p.hasher,

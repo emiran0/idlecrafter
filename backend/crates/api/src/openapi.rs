@@ -4,8 +4,9 @@ use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
 use utoipa::{Modify, OpenApi};
 
 use crate::core::error::Problem;
+use crate::core::gameplay::GameResponse;
 use crate::core::session::TokenPair;
-use crate::features::{account, auth};
+use crate::features::{account, auth, content, crafting, equipment, inventory, player, production};
 
 #[derive(OpenApi)]
 #[openapi(
@@ -25,8 +26,20 @@ use crate::features::{account, auth};
         account::handlers::me,
         account::handlers::change_password,
         account::handlers::delete_account,
+        player::handlers::state,
+        content::handlers::content,
+        content::handlers::asset,
+        production::handlers::set_enabled,
+        crafting::handlers::craft_equipment,
+        crafting::handlers::queue_job,
+        crafting::handlers::cancel_job,
+        equipment::handlers::equip,
+        equipment::handlers::unequip,
+        equipment::handlers::upgrade,
+        inventory::handlers::sell,
+        inventory::handlers::use_item,
     ),
-    components(schemas(Problem, TokenPair)),
+    components(schemas(Problem, TokenPair, GameResponse)),
     modifiers(&Bearer),
 )]
 pub struct ApiDoc;

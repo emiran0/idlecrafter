@@ -1,0 +1,82 @@
+use axum::http::StatusCode;
+use serde_json::json;
+
+use crate::test_support::{TestApp, key, rules};
+
+const MIGRATOR: &sqlx::migrate::Migrator = &db::MIGRATOR;
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn equip_unequip_and_upgrade_a_weapon(pool: db::PgPool) {
+    let app = TestApp::new(pool);
+    let (token, user) = app.player("alice").await;
+    let sword = app.craft_ready(&token, user, "combat.copper_sword").await;
+    let r = app
+        .post(
+            &format!("/v1/equipment/{sword}/equip"),
+            json!({}),
+            Some(&token),
+        )
+        .await;
+    r.assert(StatusCode::OK);
+    assert_eq!(r.body["state"]["equipped"]["weapon"], sword);
+
+    let r = app
+        .post(
+            &format!("/v1/equipment/{sword}/unequip"),
+            json!({}),
+            Some(&token),
+        )
+        .await;
+    r.assert(StatusCode::OK);
+    assert!(r.body["state"]["equipped"].get("weapon").is_none());
+    app.post(
+        &format!("/v1/equipment/{sword}/unequip"),
+        json!({}),
+        Some(&token),
+    )
+    .await
+    .assert_problem(StatusCode::CONFLICT, "not_equipped");
+
+    // Upgrade: give plenty of everything the table can ask for.
+    let table = rules().equipment[&key("combat.copper_sword")]
+        .upgrade_table
+        .clone()
+        .unwrap();
+    let t = rules().upgrade_tables[&table].clone();
+    let mut items: Vec<(String, u64)> = t
+        .materials
+        .iter()
+        .map(|m| (m.item.as_str().to_owned(), 1_000_000))
+        .collect();
+    for extra in t.special.values() {
+        items.extend(extra.keys().map(|k| (k.as_str().to_owned(), 1_000_000)));
+    }
+    let refs: Vec<(&str, u64)> = items.iter().map(|(k, q)| (k.as_str(), *q)).collect();
+    app.give(user, &refs).await;
+    app.edit_player(user, |s| s.gold = domain::Gold::new(1_000_000_000).unwrap())
+        .await;
+    let r = app
+        .post(
+            &format!("/v1/equipment/{sword}/upgrade"),
+            json!({}),
+            Some(&token),
+        )
+        .await;
+    r.assert(StatusCode::OK);
+    assert_eq!(r.instance(sword)["upgrade_level"], 1);
+    assert!(r.gold() < 1_000_000_000);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn tools_cant_be_equipped(pool: db::PgPool) {
+    let app = TestApp::new(pool);
+    let (token, _) = app.player("alice").await;
+    let hands = app.state(&token).await.instances("core.player_hands")[0];
+    app.post(
+        &format!("/v1/equipment/{hands}/equip"),
+        json!({}),
+        Some(&token),
+    )
+    .await
+    .assert_problem(StatusCode::CONFLICT, "wrong_kind");
+}

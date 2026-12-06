@@ -37,6 +37,8 @@ pub struct Limits {
     pub refresh_per_ip_per_min: u32,
     /// Every authenticated endpoint, per user.
     pub user_per_min: u32,
+    /// Public static files (`/assets`, dev only), per client IP.
+    pub public_per_ip_per_min: u32,
     /// Concurrent Argon2 computations (each holds 19 MiB).
     pub max_concurrent_hashes: usize,
 }
@@ -52,6 +54,7 @@ impl Default for Limits {
             signups_per_hour: 200,
             refresh_per_ip_per_min: 30,
             user_per_min: 120,
+            public_per_ip_per_min: 600,
             max_concurrent_hashes: 4,
         }
     }
@@ -79,6 +82,8 @@ pub struct Config {
     pub content_dir: PathBuf,
     /// Key for `sessions.ip_hash` (at least 16 bytes).
     pub ip_hash_secret: SecretString,
+    /// Serve `/assets/<hash>.png` from the API (dev only; Caddy serves them in prod).
+    pub serve_assets: bool,
     pub limits: Limits,
 }
 
@@ -95,6 +100,7 @@ impl std::fmt::Debug for Config {
             .field("mailer", &self.mailer)
             .field("content_dir", &self.content_dir)
             .field("ip_hash_secret", &"[redacted]")
+            .field("serve_assets", &self.serve_assets)
             .field("limits", &self.limits)
             .finish()
     }
@@ -171,6 +177,16 @@ impl Config {
                 reason: "must be at least 16 characters".into(),
             });
         }
+        let serve_assets = match get("SERVE_ASSETS").as_deref() {
+            None | Some("false" | "0") => false,
+            Some("true" | "1") => true,
+            Some(_) => {
+                return Err(ConfigError {
+                    var: "SERVE_ASSETS",
+                    reason: "must be true or false".into(),
+                });
+            }
+        };
         Ok(Self {
             database_url,
             database_max_connections,
@@ -182,6 +198,7 @@ impl Config {
             mailer,
             content_dir,
             ip_hash_secret,
+            serve_assets,
             limits: Limits::default(),
         })
     }
@@ -215,6 +232,12 @@ mod tests {
         assert_eq!(c.database_max_connections, 20);
         assert_eq!(c.bind_addr.port(), 8080);
         assert_eq!(c.mailer, MailerKind::Log);
+        assert!(!c.serve_assets);
+        assert!(env(&[("SERVE_ASSETS", "true")]).unwrap().serve_assets);
+        assert_eq!(
+            env(&[("SERVE_ASSETS", "yes")]).unwrap_err().var,
+            "SERVE_ASSETS"
+        );
         let dbg = format!("{c:?}");
         assert!(!dbg.contains("u:p@"), "{dbg}");
         assert!(!dbg.contains("unit-test-ip-hash-key"), "{dbg}");

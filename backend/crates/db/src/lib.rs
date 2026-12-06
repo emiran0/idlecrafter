@@ -7,6 +7,10 @@
 pub mod audit;
 pub mod content;
 pub mod email_codes;
+pub mod housekeeping;
+pub mod idempotency;
+pub mod outbox;
+pub mod players;
 pub mod sessions;
 pub mod users;
 

@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE players SET state = $2, gold = $3, energy = $4, version = version + 1,\n                updated_at = $5\n         WHERE user_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb",
+        "Int8",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6539184b21d69bf2defe5aa9eb6e4460db1c8ce13fffef1b608e9a0d7e8d0b30"
+}

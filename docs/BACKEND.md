@@ -46,10 +46,10 @@ Features don't import each other. Shared needs go into `domain`, `db` or `api::c
 
 - Base path `/v1`. JSON with `snake_case` fields. Timestamps are RFC 3339 UTC. Gold is an integer.
 - Auth: `Authorization: Bearer <access_token>`. Tokens are opaque.
-- Mutating endpoints accept `Idempotency-Key` (UUID). Same key and same user within 24 h returns the stored response.
+- Mutating gameplay endpoints accept `Idempotency-Key` (UUID). Same key and same user within 24 h returns the stored response; the same key with a different request is `422 idempotency_key_reused`. Only successful responses are stored (a refused action left no trace, so retrying it is safe).
 - Pagination is cursor-based: `?cursor=&limit=` (limit ≤ 100). The response has `next_cursor`.
 - Errors use `problem+json`: `{ type, title, status, code, detail?, request_id }`. `code` is stable and machine-readable (`insufficient_items`, `level_too_low`, `rate_limited`, …). Internal details are never sent.
-- Gameplay writes return the fresh relevant part of the state, so the app doesn't need to refetch.
+- Gameplay reads and writes return `{ state, events }`: the full settled state view (no seeds or id counter) and the domain events of the request (D36). Engine refusals use `ActionError::code()`: 404 for `not_found`/`unknown_content`, 422 for `invalid_quantity`/`overflow`, 409 for every other rule. A refused write still persists the settle.
 - Every endpoint has a utoipa annotation. `openapi/openapi.json` is regenerated and checked in CI.
 
 ## 4. Endpoint catalogue (v1)
@@ -59,9 +59,9 @@ Features don't import each other. Shared needs go into `domain`, `db` or `api::c
 | Auth | `POST /auth/register`, `/auth/login` (`identifier`: email or username), `/auth/refresh`, `/auth/logout`, `/auth/logout-all`, `/auth/verify-email`, `/auth/verify-email/resend`, `/auth/password/forgot`, `/auth/password/reset` |
 | Account | `GET /me`, `POST /me/password`, `DELETE /me` |
 | State | `GET /me/state` (settled snapshot: gold, energy, inventory, instances, equipped, producers, queues, active buffs, quests summary) |
-| Content | `GET /content` (ETag = content_version, 304 support). Icons at `/assets/<hash>.png` (served by Caddy) |
+| Content | `GET /content` (authenticated; ETag = hash of the bundle, weak or strong `If-None-Match` → 304). Body `{ version, config, entries: { <kind>: [...] }, icons: { <icon key>: url } }`. Icons at `/assets/<hash>.png` (Caddy in prod; the API serves them when `SERVE_ASSETS=true`) |
 | Production | `PATCH /equipment/{id}` `{ enabled }` |
-| Crafting | `POST /stations/{id}/jobs` `{ recipe, count }`, `DELETE /stations/{id}/jobs/{job_id}`, `POST /equipment/craft` `{ key, tier }` |
+| Crafting | `POST /stations/{id}/jobs` `{ recipe, count }`, `DELETE /stations/{id}/jobs/{job_id}`, `POST /equipment/craft` `{ key, tier, instance? }` (`instance` for tier > 1) |
 | Equipment | `POST /equipment/{id}/equip`, `/unequip`, `/upgrade` |
 | Inventory | `POST /inventory/sell` `{ item, qty }`, `POST /items/{key}/use` `{ qty }` |
 | Combat | `GET /combat/biomes`, `POST /combat/fights` `{ biome, difficulty }`, `GET /combat/fights/{id}` |
@@ -82,7 +82,7 @@ Features don't import each other. Shared needs go into `domain`, `db` or `api::c
 
 ## 5. Database schema (core)
 
-Migrations live in `backend/crates/db/migrations/` and run at API startup; each phase adds the tables it uses (Phase 3: `users`, `sessions`, `email_codes`, `content_*`, `audit_log`). All tables use `snake_case` and `timestamptz`. Primary keys are `uuid` (v7) for users and records, `bigint` identity for high-volume rows.
+Migrations live in `backend/crates/db/migrations/` and run at API startup; each phase adds the tables it uses (Phase 3: `users`, `sessions`, `email_codes`, `content_*`, `audit_log`; Phase 4: `players`, `player_rank`, `idempotency_keys`, `outbox`). Player data is one jsonb document per player plus projections for anything other features query in SQL (D35); the market adds its own listing/escrow tables in Phase 7. All tables use `snake_case` and `timestamptz`. Primary keys are `uuid` (v7) for users and records, `bigint` identity for high-volume rows.
 
 ```
 users(id, username citext UNIQUE, email citext UNIQUE NULL, email_verified_at, password_hash NULL,
@@ -97,21 +97,10 @@ content_versions(version PK, loaded_at)
 content_entries(key, kind, version FK, data jsonb, deprecated, PK(key, kind, version))
                                                           -- producers keyed `<equipment>@<tier>`, config.toml as `config`
 
-players(user_id PK FK, gold bigint CHECK ≥ 0, energy int CHECK ≥ 0, energy_settled_at,
-        settled_at, version int)                          -- version = optimistic check
-inventory(user_id, item_key, qty bigint CHECK ≥ 0, PK(user_id, item_key))
-item_instances(id, owner_id, item_key, tier, upgrade_level, state, acquired_at)
-                                                          -- state: owned|equipped|enabled|escrow
-equipped(user_id, slot, instance_id UNIQUE, PK(user_id, slot))
-producer_state(instance_id PK, seed bigint, last_settled_at, last_tick bigint)
-craft_jobs(id, station_instance_id, recipe_snapshot jsonb, count, done, started_at, position)
-active_effects(id, user_id, source_key, effect jsonb, expires_at)
-category_xp(user_id, category, xp bigint, level int, PK(user_id, category))
-player_rank(user_id PK, total_level, total_xp, reached_at)   -- INDEX(total_level DESC, total_xp DESC, reached_at)
-player_stats(user_id, stat_key, value bigint, PK(user_id, stat_key))
+players(user_id PK FK, state jsonb, gold bigint CHECK ≥ 0, energy bigint CHECK ≥ 0,
+        version bigint, created_at, updated_at)           -- state = the whole domain::PlayerState (D35)
+player_rank(user_id PK FK, total_level, total_xp, reached_at)   -- projection, same tx; INDEX(total_level DESC, total_xp DESC, reached_at)
 
-quest_progress(user_id, quest_key, unlocked_at, baselines jsonb, ready bool, claimed_at, PK(user_id, quest_key))   -- progress itself is derived from stats (D31)
-achievement_unlocks(user_id, achievement_key, tier, unlocked_at, PK(user_id, achievement_key, tier))
 battles(id, user_id, biome_key, difficulty, seed, won, log jsonb, created_at)
 
 market_listings(id, seller_id, item_key, instance_id NULL, qty_remaining CHECK > 0,
@@ -126,17 +115,17 @@ chat_reports(id, message_id, reporter_id, reason, status, created_at, UNIQUE(mes
 user_sanctions(id, user_id, kind, reason, until, created_by, created_at)   -- global mute/ban
 
 audit_log(id, user_id, action, request_id, payload jsonb, created_at)   -- INDEX(user_id, created_at)
-idempotency_keys(user_id, key, request_hash, response jsonb, created_at, PK(user_id, key))
-outbox(id, topic, payload jsonb, created_at, delivered_at)
+idempotency_keys(user_id, key uuid, request_hash, status, response jsonb, created_at, PK(user_id, key))
+outbox(id, topic, payload jsonb, created_at, delivered_at)   -- topic `player.<uuid>`; NOTIFY outbox on insert
 ```
 
 ## 6. Transactions and concurrency
 
-- Gameplay writes lock the player row with `SELECT … FOR UPDATE` and run the pipeline in `ARCHITECTURE.md §5`.
+- Gameplay writes lock the player row with `SELECT … FOR UPDATE` and run the pipeline in `ARCHITECTURE.md §5` (`api::core::gameplay`). The player is created from the starting kit on first access. The idempotency check runs under the player lock, so retries of one key apply once.
 - Cross-player operations (market buy) lock rows **in a fixed order** (listing first, then players by `user_id` ascending) to avoid deadlocks.
-- Conditional updates as a second line of defence: `UPDATE inventory SET qty = qty - $1 WHERE … AND qty >= $1 RETURNING qty`.
+- Second line of defence: `players.gold`/`energy` are copied out of the state with `CHECK ≥ 0`; item quantities are guarded by the engine's `Quantity` newtype and conservation tests (D35).
 - Isolation is `READ COMMITTED` plus explicit locks. Retry once on serialization or deadlock errors.
-- Housekeeping uses one tokio task with `pg_try_advisory_lock`, so only one instance runs it: expire listings, purge sessions, codes, idempotency keys and old battle logs, deliver the outbox.
+- Housekeeping uses one tokio task with `pg_try_advisory_lock`, so only one instance runs it (`db::housekeeping`, every 10 min): purge idempotency keys (> 24 h), sessions (refresh expired > 7 d), codes (expired > 1 d) and outbox rows (delivered > 7 d, or undelivered > 3 d until Phase 8 delivers them). Later phases add listing expiry, battle logs and outbox delivery.
 
 ## 7. Configuration (env)
 
@@ -148,6 +137,7 @@ TRUSTED_PROXIES=<caddy ip/cidr>               # only these may set X-Forwarded-F
 MAILER=log|smtp, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, MAIL_FROM   # pending (D20)
 CONTENT_DIR=/app/content
 IP_HASH_SECRET=<≥16 chars>                    # keys sessions.ip_hash (D34)
+SERVE_ASSETS=false                            # true in dev: the API serves /assets/<hash>.png
 RUST_LOG=info
 ```
 Required: `DATABASE_URL`, `PUBLIC_BASE_URL`, `ASSET_BASE_URL`, `IP_HASH_SECRET`. Startup fails fast if a required variable is missing or invalid (`MAILER=smtp` too, until D20 is settled). Secrets are `SecretString` and never logged. In debug builds `cargo run -p api` also reads `.env`. Throttle values live in `api::core::config::Limits` (SECURITY §2).

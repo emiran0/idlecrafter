@@ -4,6 +4,8 @@ Old repos: `emiran0/IdleCrafterApp` (SwiftUI) and `emiran0/IdleCrafter-Backend` 
 
 ## Features to keep (parity checklist)
 
+Boxes are ticked when both the API and the app have them. API status: register/login/current user (Phase 3); starting kit, categories, producers with caps, station crafting, tool crafting and tier-ups with level gates and max instances, enable/disable, quick-sell and the content needed for "can craft" lists all pass as API tests (Phase 4). Market and chat come in Phases 7–8; the screens in Phase 10.
+
 - [ ] Register, login, current user
 - [ ] Starting kit (the player tool + 10 stone)
 - [ ] Categories with XP and levels (10 levels each in the old data)

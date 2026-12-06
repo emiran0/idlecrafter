@@ -39,13 +39,15 @@ pub fn raw_entries(sources: &Sources) -> Vec<RawEntry> {
                     continue;
                 };
                 for section in sections {
-                    let Some(toml::Value::Array(items)) = table.get(*section) else {
-                        continue;
+                    // `[[item]]` (array of tables) or a single `[category]` table.
+                    let items: Vec<&toml::Table> = match table.get(*section) {
+                        Some(toml::Value::Array(a)) => {
+                            a.iter().filter_map(toml::Value::as_table).collect()
+                        }
+                        Some(toml::Value::Table(t)) => vec![t],
+                        _ => continue,
                     };
-                    for item in items {
-                        let toml::Value::Table(data) = item else {
-                            continue;
-                        };
+                    for data in items {
                         let Some(key) = entry_key(section, data) else {
                             continue;
                         };
@@ -107,6 +109,7 @@ mod tests {
                 "producers/p.toml",
                 "[[producer]]\nequipment = \"m.pick\"\ntier = 2\n",
             ),
+            ("categories/m.toml", "[category]\nkey = \"mining\"\n"),
             ("items/README.md", "[[item]]\nkey = \"nope\"\n"),
             ("assets/icons/m.ore.png", "png"),
         ]);
@@ -118,6 +121,7 @@ mod tests {
         assert_eq!(
             ids,
             [
+                ("category", "mining", false),
                 ("config", "config", false),
                 ("item", "m.old", true),
                 ("item", "m.ore", false),
@@ -125,7 +129,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            e[0].data.get("a").and_then(toml::Value::as_integer),
+            e[1].data.get("a").and_then(toml::Value::as_integer),
             Some(1)
         );
     }
@@ -139,5 +143,12 @@ mod tests {
         let mut ids: Vec<_> = e.iter().map(|e| (&e.kind, &e.key)).collect();
         ids.dedup();
         assert_eq!(ids.len(), e.len(), "(kind, key) must be unique");
+        // Every loaded entry is mirrored, whatever its table shape.
+        let c = crate::load_dir(&dir).unwrap().0;
+        let count = |kind: &str| e.iter().filter(|x| x.kind == kind).count();
+        assert_eq!(count("category"), c.categories.len());
+        assert_eq!(count("item"), c.items.len());
+        assert_eq!(count("producer"), c.producers.len());
+        assert_eq!(count("quest"), c.quests.len());
     }
 }

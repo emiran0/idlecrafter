@@ -89,7 +89,7 @@ auth middleware → rate limit → idempotency check
      settle:      catch up producers, jobs, energy, buffs
      action:      checked first, run on a copy; a refusal leaves only the settle
      subscribers: quests, achievements, stats, rank
-→ persist diff + audit_log + outbox(events)
+→ persist state (one jsonb row, D35) + projections + audit_log + outbox(events)
 → COMMIT
 → NOTIFY player.events
 → respond with fresh snapshot (or delta)

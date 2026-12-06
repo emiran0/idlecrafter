@@ -31,18 +31,13 @@ impl Sources {
     pub fn insert(&mut self, path: &str, bytes: impl Into<Vec<u8>>) {
         self.files.insert(path.to_owned(), bytes.into());
     }
-
-    /// Files that count for `content_version` (everything except generated `_*` previews).
-    pub(crate) fn versioned(&self) -> impl Iterator<Item = (&String, &Vec<u8>)> {
-        self.files.iter().filter(|(p, _)| !is_generated(p))
-    }
 }
 
-/// Generated files such as `assets/icons/_preview.png`. Not content, not versioned.
+/// Generated files: `assets/icons/_*.png` (e.g. `_preview.png`). Not content, not versioned.
+/// Only the icon directory has generated files; a `_name.toml` elsewhere is ordinary content.
 pub(crate) fn is_generated(path: &str) -> bool {
-    path.rsplit('/')
-        .next()
-        .is_some_and(|name| name.starts_with('_'))
+    path.strip_prefix(ICON_DIR)
+        .is_some_and(|name| name.starts_with('_') && !name.contains('/'))
 }
 
 fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) -> io::Result<()> {

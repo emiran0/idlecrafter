@@ -281,7 +281,7 @@ The directory is `--dir`, else `$CONTENT_DIR`, else `./content`. Output lines lo
 | Code | Fails when |
 |---|---|
 | `parse` | TOML syntax error, unknown field, wrong type, invalid key, or `config.toml` missing |
-| `stray-file` | A file outside the layout in §1 (`*.md` files and `_*` generated files are allowed) |
+| `stray-file` | A file outside the layout in §1 (`*.md` docs and generated `assets/icons/_*.png` files are allowed) |
 | `wrong-section` | A section in the wrong directory (e.g. `[[monster]]` in `items/`) |
 | `duplicate-key` | A key defined twice (items and equipment share one namespace), or a repeated slot, stat or difficulty |
 | `bad-key` | A tag that isn't snake_case |
@@ -292,7 +292,7 @@ The directory is `--dir`, else `$CONTENT_DIR`, else `./content`. Output lines lo
 | `non-positive-cost` | A cost of 0, or a recipe or craft with no cost at all |
 | `level-curve` | A level curve that doesn't start at 0 and strictly increase |
 | `tier-gap` | Equipment tiers not listed as 1, 2, 3… |
-| `unreachable-input` | An input, upgrade material or quest item that nothing reachable produces (fixpoint from the starting kit through producers, recipes, crafts, loot and quest rewards) |
+| `unreachable-input` | An input, upgrade material or quest item that nothing reachable produces, or a recipe whose station can't be obtained at `min_station_tier`. Reachability is a fixpoint from the starting kit, tracked per equipment tier: producers count only at their own tier, quest rewards only from reachable non-deprecated quests, loot only from biomes whose unlock quest is reachable |
 | `quest-cycle` | A loop through `next` / `requires` |
 | `quest-unreachable` | A quest with no path from the first quest |
 | `untradable` | A tradable or gold-valued quest material, a gold-valued untradable item, or `sell_items` on an untradable item (D15) |
@@ -329,10 +329,11 @@ Every error code has a broken fixture in `backend/crates/content/tests/fixtures/
 - `content/assets/icons/<icon_key>.png`, 32×32 PNG, transparent background. The style rules are in `DESIGN_UI.md`.
 - `cargo run -p gen-icons` creates deterministic placeholder pixel icons for every key that doesn't have one yet. It never overwrites an existing file, so your own art always wins. The silhouette comes from the entry type (equipment kind and slot, tool name, item tags, monster, biome, category, achievement) and the colour from a stable hash of the key. It also rewrites `_preview.png`, a contact sheet of every icon.
 - The build hashes each file and serves it at `/assets/<sha256-16>.png`. The content bundle maps `icon_key → hash` (`content::icon_manifest`).
-- `content_version` is the SHA-256 of every content file and icon (sorted by path), excluding generated `_*` files.
+- `content_version` is the SHA-256 of every content file and icon (sorted by path). Docs (`*.md`), generated previews and stray files don't count, so editing a README never forces clients to re-download content.
 
 ## 8. Legacy conversion (`cargo run -p csv2toml`)
 
 - Converts the old prototype's CSVs in `tools/csv2toml/legacy/` into `content/`. Renames, text fixes, tags and dropped entries live in `tools/csv2toml/legacy_map.toml` (D24).
 - It's a **one-shot bootstrap**: it never overwrites an existing file (unless `--force`), and the converted files are hand-maintained afterwards. `--out <dir>` writes elsewhere, `--dry-run` only lists files.
+- An unknown item reference or a category that isn't a plain lowercase name stops the conversion with an error (add a rename to the map); nothing is silently dropped.
 - Rules: rows sharing (station, tier, output) become one multi-input recipe; tool tiers without legacy outputs inherit the lower tier's outputs; each output chance is the item's legacy probability × the tier's `ProbabilityBoost` (max 1.0); `tick_seconds = 5`; gold values are rounded to integers.

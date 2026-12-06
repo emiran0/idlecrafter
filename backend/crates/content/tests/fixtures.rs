@@ -57,6 +57,18 @@ fn valid_fixture_without_icons_only_warns() {
     assert!(!check(&s, true).is_ok());
 }
 
+#[test]
+fn underscore_files_outside_icons_are_loaded() {
+    let mut s = valid_sources();
+    s.insert(
+        "items/_shared.toml",
+        "[[item]]\nkey = \"mining.gravel\"\nname = \"Gravel\"\ncategory = \"mining\"\ngold_value = 1\n",
+    );
+    let report = check(&s, false);
+    let content = report.content.unwrap();
+    assert!(content.items.keys().any(|k| k.as_str() == "mining.gravel"));
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Expect {

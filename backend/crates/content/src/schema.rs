@@ -350,19 +350,20 @@ pub struct UpgradeTable {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UpgradeCost {
-    pub gold: Growth,
+    pub gold: GoldGrowth,
     #[serde(default)]
     pub materials: Vec<MaterialGrowth>,
 }
 
-/// Cost at level `n` (upgrading from `n - 1`) = `base × growth^(n - 1)`, rounded.
+/// Gold cost at level `n` (upgrading from `n - 1`) = `base × growth^(n - 1)`, rounded.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Growth {
-    pub base: u64,
+pub struct GoldGrowth {
+    pub base: Gold,
     pub growth: f64,
 }
 
+/// Material cost at level `n`, same formula as [`GoldGrowth`].
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MaterialGrowth {

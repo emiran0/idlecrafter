@@ -127,6 +127,15 @@ enum FileKind {
     Stray,
 }
 
+/// Whether a file is content (config, a section file or an icon), i.e. counts for
+/// `content_version`. Docs, generated previews and stray files don't.
+pub(crate) fn is_content_file(path: &str) -> bool {
+    matches!(
+        classify(path),
+        FileKind::Config | FileKind::Toml(_) | FileKind::Icon(_)
+    )
+}
+
 // Extensions are matched exactly: content files must be lowercase `.toml` / `.png` / `.md`.
 #[allow(clippy::case_sensitive_file_extension_comparisons)]
 fn classify(path: &str) -> FileKind {

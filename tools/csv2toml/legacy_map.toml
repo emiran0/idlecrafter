@@ -62,6 +62,8 @@ name = "Pine Log"
 name = "Maple Log"
 [override."farming.aquasprout_seed"]
 name = "Aquasprout Seed"                    # typo "Aquasproud" in ItemData.csv
+[override."mining.stone"]
+description = "Found everywhere in the ground. Boring, but useful."   # legacy "ground-boring stone"
 [override."core.player_hands"]
 name = "Your Hands"
 description = "Your first tool: you, gathering what you can by hand."

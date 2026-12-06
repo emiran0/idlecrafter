@@ -744,7 +744,7 @@ impl V<'_> {
             if t.max_level == 0 {
                 self.err("bad-value", f, k, "max_level must be ≥ 1");
             }
-            if t.cost.gold.base == 0 {
+            if t.cost.gold.base.get() == 0 {
                 self.err("non-positive-cost", f, k, "gold base cost must be > 0");
             }
             if !(t.cost.gold.growth.is_finite() && t.cost.gold.growth >= 1.0) {
@@ -1160,35 +1160,8 @@ impl V<'_> {
         if reported {
             return;
         }
-        // Reachability: from the first quest along `next`; a quest whose prerequisites are all
-        // reachable is reachable too, as is a side-chain start without prerequisites.
         let first = &c.config.starting_kit.first_quest;
-        let mut reach: BTreeSet<&ContentKey> = BTreeSet::new();
-        if c.quests.contains_key(first) {
-            reach.insert(first);
-        }
-        loop {
-            let before = reach.len();
-            for (key, q) in &c.quests {
-                if reach.contains(key) {
-                    if let Some(n) = &q.next
-                        && c.quests.contains_key(n)
-                    {
-                        reach.insert(n);
-                    }
-                    continue;
-                }
-                let side_start = q.requires.is_empty() && q.chain.as_str() != "main";
-                let reqs_met =
-                    !q.requires.is_empty() && q.requires.iter().all(|r| reach.contains(r));
-                if side_start || reqs_met {
-                    reach.insert(key);
-                }
-            }
-            if reach.len() == before {
-                break;
-            }
-        }
+        let reach = reachable_quests(c);
         for (key, q) in &c.quests {
             if !reach.contains(key) && !q.deprecated {
                 self.err(
@@ -1293,26 +1266,39 @@ impl V<'_> {
         }
     }
 
-    /// Fixpoint over everything a player can obtain, starting from the starting kit.
+    /// Fixpoint over everything a player can obtain, starting from the starting kit. Equipment
+    /// is tracked per tier: a producer only counts at its own tier, and a recipe only when its
+    /// station is reachable at `min_station_tier` or higher. Quest rewards and biome loot only
+    /// count when the quest or biome can be reached.
     fn reachability(&mut self) {
         let c = self.c;
         let kit = &c.config.starting_kit;
+        let quests: BTreeSet<&ContentKey> = reachable_quests(c)
+            .into_iter()
+            .filter(|k| c.quests.get(*k).is_some_and(|q| !q.deprecated))
+            .collect();
         let mut items: BTreeSet<&ContentKey> = kit.items.keys().collect();
-        let mut equip: BTreeSet<&ContentKey> = kit.equipment.iter().collect();
+        // (equipment, tier) pairs a player can own. Kit and reward equipment start at tier 1.
+        let mut equip: BTreeSet<(&ContentKey, u32)> =
+            kit.equipment.iter().map(|k| (k, 1)).collect();
         let has_all = |set: &BTreeSet<&ContentKey>, m: &QtyMap| m.keys().all(|k| set.contains(k));
+        let station_ok = |equip: &BTreeSet<(&ContentKey, u32)>, station: &ContentKey, min: u32| {
+            equip.iter().any(|(k, t)| *k == station && *t >= min)
+        };
         loop {
             let before = items.len() + equip.len();
             for (key, e) in &c.equipment {
-                if e.tiers.iter().any(|t| {
-                    t.craft
+                for t in &e.tiers {
+                    if t.craft
                         .as_ref()
                         .is_some_and(|cr| has_all(&items, &cr.inputs))
-                }) {
-                    equip.insert(key);
+                    {
+                        equip.insert((key, t.tier));
+                    }
                 }
             }
             for p in &c.producers {
-                if equip.contains(&p.equipment) {
+                if equip.contains(&(&p.equipment, p.tier)) {
                     for o in &p.outputs {
                         if has_all(&items, &o.inputs) {
                             items.insert(&o.item);
@@ -1321,11 +1307,16 @@ impl V<'_> {
                 }
             }
             for r in c.recipes.values() {
-                if equip.contains(&r.station) && has_all(&items, &r.inputs) {
+                if station_ok(&equip, &r.station, r.min_station_tier) && has_all(&items, &r.inputs)
+                {
                     items.extend(r.outputs.keys());
                 }
             }
             for b in c.biomes.values() {
+                let unlock_quest = b.unlock.as_ref().and_then(|u| u.quest.as_ref());
+                if unlock_quest.is_some_and(|q| !quests.contains(q)) {
+                    continue;
+                }
                 for wm in &b.monsters {
                     let loot = c
                         .monsters
@@ -1336,12 +1327,30 @@ impl V<'_> {
                     }
                 }
             }
-            for q in c.quests.values() {
+            for q in quests.iter().filter_map(|k| c.quests.get(*k)) {
                 items.extend(q.rewards.items.keys());
-                equip.extend(q.rewards.equipment.iter());
+                equip.extend(q.rewards.equipment.iter().map(|k| (k, 1)));
             }
             if items.len() + equip.len() == before {
                 break;
+            }
+        }
+
+        for (key, r) in &c.recipes {
+            let exists = c.equipment.get(&r.station).is_some_and(|e| {
+                e.kind == EquipmentKind::Station
+                    && e.tiers.iter().any(|t| t.tier >= r.min_station_tier)
+            });
+            if exists && !station_ok(&equip, &r.station, r.min_station_tier) {
+                self.err(
+                    "unreachable-input",
+                    &r.file,
+                    key.as_str(),
+                    format!(
+                        "needs `{}` tier {} or higher, which no player can obtain",
+                        r.station, r.min_station_tier
+                    ),
+                );
             }
         }
 
@@ -1411,7 +1420,7 @@ impl V<'_> {
             }
         }
         for (key, e) in &c.equipment {
-            if !equip.contains(key) && !e.deprecated {
+            if !equip.iter().any(|(k, _)| *k == key) && !e.deprecated {
                 self.d.warn(
                     "never-produced",
                     &e.file,
@@ -1462,6 +1471,37 @@ impl V<'_> {
                     "no content entry uses this icon",
                 );
             }
+        }
+    }
+}
+
+/// Quests a player can reach: the first quest, then along `next`; a quest whose prerequisites
+/// are all reachable is reachable too, as is a side-chain start without prerequisites.
+fn reachable_quests(c: &Content) -> BTreeSet<&ContentKey> {
+    let first = &c.config.starting_kit.first_quest;
+    let mut reach: BTreeSet<&ContentKey> = BTreeSet::new();
+    if c.quests.contains_key(first) {
+        reach.insert(first);
+    }
+    loop {
+        let before = reach.len();
+        for (key, q) in &c.quests {
+            if reach.contains(key) {
+                if let Some(n) = &q.next
+                    && c.quests.contains_key(n)
+                {
+                    reach.insert(n);
+                }
+                continue;
+            }
+            let side_start = q.requires.is_empty() && q.chain.as_str() != "main";
+            let reqs_met = !q.requires.is_empty() && q.requires.iter().all(|r| reach.contains(r));
+            if side_start || reqs_met {
+                reach.insert(key);
+            }
+        }
+        if reach.len() == before {
+            return reach;
         }
     }
 }

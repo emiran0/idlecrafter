@@ -4,7 +4,7 @@
 [[item]]
 key = "mining.stone"
 name = "Stone"
-description = "Commonly found in the ground, boring stone we know."
+description = "Found everywhere in the ground. Boring, but useful."
 category = "mining"
 gold_value = 1
 xp = 1

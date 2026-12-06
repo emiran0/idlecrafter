@@ -201,9 +201,20 @@ fn qty_map(m: &BTreeMap<String, u64>) -> String {
     format!("{{ {} }}", body.join(", "))
 }
 
-/// Legacy descriptions used `-` as a separator: "The classic metal-used for many things."
+/// Legacy descriptions used `-` before "used": "The classic metal-used for many things."
+/// Other hyphens are kept; odd ones are fixed with `[override]` in `legacy_map.toml`.
 fn tidy(desc: &str) -> String {
-    desc.trim().replace('-', ", ")
+    desc.trim().replace("-used ", ", used ")
+}
+
+/// A legacy category name as a one-segment content key. It becomes part of an output path,
+/// so anything else (`/`, `..`, spaces) is rejected.
+fn category_key(name: &str) -> Result<String, String> {
+    let key = name.trim().to_lowercase();
+    match ContentKey::new(key.clone()) {
+        Ok(k) if !k.as_str().contains('.') => Ok(key),
+        _ => Err(format!("category `{name}` is not a plain lowercase name")),
+    }
 }
 
 const HEADER: &str = "# Converted from the legacy prototype's CSVs by tools/csv2toml (see legacy_map.toml).\n\
@@ -246,7 +257,7 @@ pub fn convert(legacy: &Legacy, map: &LegacyMap) -> Result<Output, String> {
     let mut known_items: BTreeSet<String> = BTreeSet::new();
     for r in &legacy.items {
         let key = map.key(&r.unique_name)?;
-        let cat = r.category.trim().to_lowercase();
+        let cat = category_key(&r.category)?;
         let ov = map.overrides.get(&key);
         let name = ov
             .and_then(|o| o.name.clone())
@@ -287,14 +298,16 @@ pub fn convert(legacy: &Legacy, map: &LegacyMap) -> Result<Output, String> {
         out.files.insert(format!("items/{cat}.toml"), text);
     }
 
-    let item = |legacy_name: &str, out: &mut Output| -> Result<Option<String>, String> {
+    // An unknown reference is an error, never a silently shorter recipe: fix the CSV name or
+    // add a rename in legacy_map.toml.
+    let item = |legacy_name: &str| -> Result<String, String> {
         let k = map.key(legacy_name)?;
         if known_items.contains(&k) {
-            Ok(Some(k))
+            Ok(k)
         } else {
-            out.notes
-                .push(format!("skipped reference to unknown item `{legacy_name}`"));
-            Ok(None)
+            Err(format!(
+                "unknown item `{legacy_name}` (→ `{k}`): add a rename to legacy_map.toml"
+            ))
         }
     };
 
@@ -320,9 +333,7 @@ pub fn convert(legacy: &Legacy, map: &LegacyMap) -> Result<Output, String> {
             continue;
         }
         let tier = num("OutputToolTier", &r.output_tool_tier)?;
-        let Some(input) = item(&r.input_item_unique_name, &mut out)? else {
-            continue;
-        };
+        let input = item(&r.input_item_unique_name)?;
         let e = crafts
             .entry((r.output_tool_unique_name.clone(), tier))
             .or_insert_with(|| (BTreeMap::new(), 0, 1));
@@ -417,9 +428,7 @@ pub fn convert(legacy: &Legacy, map: &LegacyMap) -> Result<Output, String> {
             let boost: f64 = num("ProbabilityBoost", &r.probability_boost)?;
             let mut outputs = Vec::new();
             for g in rows {
-                let Some(it) = item(&g.item_unique_name, &mut out)? else {
-                    continue;
-                };
+                let it = item(&g.item_unique_name)?;
                 let chance = (item_prob.get(&it).copied().unwrap_or(1.0) * boost).min(1.0);
                 let qty: u64 = num_or("OutputItemQuantity", &g.output_item_quantity, 1)?;
                 let mut o = format!(
@@ -427,9 +436,8 @@ pub fn convert(legacy: &Legacy, map: &LegacyMap) -> Result<Output, String> {
                     q(&it),
                     float(chance)
                 );
-                if !g.resource_unique_name.trim().is_empty()
-                    && let Some(res) = item(&g.resource_unique_name, &mut out)?
-                {
+                if !g.resource_unique_name.trim().is_empty() {
+                    let res = item(&g.resource_unique_name)?;
                     let n: u64 = num_or("ResourceQuantity", &g.resource_quantity, 1)?;
                     let _ = write!(o, ", inputs = {{ {} = {n} }}", q(&res));
                 }
@@ -463,12 +471,10 @@ pub fn convert(legacy: &Legacy, map: &LegacyMap) -> Result<Output, String> {
         .iter()
         .filter(|r| !dropped(&r.tool_unique_name))
     {
-        let (Some(input), Some(output)) = (
-            item(&r.input_item_unique_name, &mut out)?,
-            item(&r.output_item_unique_name, &mut out)?,
-        ) else {
-            continue;
-        };
+        let (input, output) = (
+            item(&r.input_item_unique_name)?,
+            item(&r.output_item_unique_name)?,
+        );
         let e = recipes
             .entry((
                 r.tool_unique_name.clone(),
@@ -518,7 +524,7 @@ pub fn convert(legacy: &Legacy, map: &LegacyMap) -> Result<Output, String> {
             .insert(num("Level", &r.level)?, num("StartingXp", &r.starting_xp)?);
     }
     for (name, table) in levels {
-        let key = name.to_lowercase();
+        let key = category_key(&name)?;
         let xp: Vec<String> = table.values().map(u64::to_string).collect();
         out.files.insert(
             format!("categories/{key}.toml"),
@@ -601,6 +607,33 @@ mod tests {
                 .iter()
                 .any(|n| n.starts_with("dropped mining_oil_silo"))
         );
+    }
+
+    #[test]
+    fn unknown_references_fail() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut legacy = Legacy::read(&root.join("legacy")).unwrap();
+        let map = LegacyMap::load(&root.join("legacy_map.toml")).unwrap();
+        legacy.recipes[0].input_item_unique_name = "mining_unobtainium".into();
+        let err = convert(&legacy, &map).unwrap_err();
+        assert!(err.contains("unknown item `mining_unobtainium`"), "{err}");
+    }
+
+    #[test]
+    fn rejects_path_like_categories() {
+        assert!(category_key("Mining").is_ok());
+        for bad in ["../x", "a/b", "Two Words", "a.b", ""] {
+            assert!(category_key(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn tidy_keeps_real_hyphens() {
+        assert_eq!(
+            tidy("The classic metal-used for things."),
+            "The classic metal, used for things."
+        );
+        assert_eq!(tidy("A well-known ore."), "A well-known ore.");
     }
 
     #[test]

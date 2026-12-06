@@ -10,6 +10,7 @@ pub mod equipment;
 pub mod friends;
 pub mod inventory;
 pub mod leaderboard;
+pub mod market;
 pub mod player;
 pub mod production;
 pub mod quests;

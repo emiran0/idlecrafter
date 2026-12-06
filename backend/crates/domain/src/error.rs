@@ -45,6 +45,10 @@ pub enum ActionError {
     ObjectiveIncomplete,
     #[error("a value is out of range")]
     Overflow,
+    #[error("price out of range")]
+    PriceOutOfRange,
+    #[error("unequip, disable and empty the instance first")]
+    InstanceInUse,
 }
 
 impl ActionError {
@@ -72,6 +76,8 @@ impl ActionError {
             Self::QuestAlreadyClaimed => "quest_already_claimed",
             Self::ObjectiveIncomplete => "objective_incomplete",
             Self::Overflow => "overflow",
+            Self::PriceOutOfRange => "price_out_of_range",
+            Self::InstanceInUse => "instance_in_use",
         }
     }
 }
@@ -114,6 +120,8 @@ mod tests {
             ActionError::QuestAlreadyClaimed,
             ActionError::ObjectiveIncomplete,
             ActionError::Overflow,
+            ActionError::PriceOutOfRange,
+            ActionError::InstanceInUse,
         ];
         let codes: std::collections::BTreeSet<_> = all.iter().map(|e| e.code()).collect();
         assert_eq!(codes.len(), all.len());

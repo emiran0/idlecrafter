@@ -100,9 +100,11 @@ Gather (producers) → process (converters) → cook (meals) → eat (energy) �
 ## 11. Market
 
 - Stackable listings (partial fills) and instance listings (one unit).
-- Items are held in escrow when listed. Listings expire after `config.market.listing_hours`, and escrow comes back at the player's next settle.
+- Items are held in escrow when listed. Listings expire after `config.market.listing_hours`, and escrow comes back at the player's next settle (any request). Cancelling returns it at once.
+- Instances can be listed only when idle (not equipped, not enabled, no queued jobs); the buyer gets a fresh instance with the same tier and upgrade level.
+- The buyer pays at once; the seller receives `total − fee` at their next request (D40).
 - A fee of `config.market.fee_pct` is taken from the seller's proceeds, as a gold sink.
-- Price and quantity have bounds. You can't buy your own listing. Untradable items can't be listed.
+- Price and quantity have bounds. You can't buy your own listing. Untradable items can't be listed. Listing and buying need a verified email (D22).
 - Quick-sell to the game pays `item.gold_value × config.market.quick_sell_mult`. Quest materials can't be quick-sold.
 
 ## 12. Social

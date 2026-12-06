@@ -69,7 +69,7 @@ Features don't import each other. Shared needs go into `domain`, `db` or `api::c
 | Achievements | `GET /achievements` (settled; per achievement: stat `value`, `tiers_reached`, `tiers`, `next_at`) |
 | Leaderboard | `GET /leaderboard?cursor=&limit=` (≤ 100, default 50; `{ entries: [{ rank, user_id, username, total_level, total_xp }], next_cursor }`; first page cached 30 s), `GET /leaderboard/me` (`{ rank, total_level, total_xp, players }`, exact) |
 | Friends | `GET /friends`, `DELETE /friends/{user_id}`, `GET /friends/requests` (`incoming`, `outgoing`), `POST /friends/requests` `{ username }` (201 pending, or 200 accepted when they had asked you), `POST /friends/requests/{id}/accept`, `/decline`, `DELETE /friends/requests/{id}`. Codes: `user_not_found`, `cannot_friend_self`, `already_friends`, `request_exists`, `friend_limit`, `pending_limit`, `request_not_found`, `not_friends` (D39) |
-| Market | `GET /market/listings`, `POST /market/listings`, `DELETE /market/listings/{id}`, `POST /market/listings/{id}/buy`, `GET /market/me`, `GET /market/history?item=&from=&to=` |
+| Market | `GET /market/listings?item=&cursor=&limit=` (active, cheapest first), `POST /market/listings` `{ item, qty, unit_price }` or `{ instance, unit_price }` → `{ state, events, listing }`, `DELETE /market/listings/{id}` (own, escrow back at once), `POST /market/listings/{id}/buy` `{ qty }` → `{ state, events, trade }`, `GET /market/me` (active listings, recent trades; collects first), `GET /market/history?item=&from=&to=` (daily min/max/avg/volume, ≤ 90 days). Listing and buying need a verified email (D22). Codes: `email_not_verified`, `untradable`, `price_out_of_range`, `instance_in_use`, `invalid_listing`, `listing_not_found`, `listing_unavailable`, `cannot_buy_own`, `insufficient_quantity`, `insufficient_gold` (D40) |
 | Chat | `GET /chat/history?before=`, `GET /chat/mutes`, `POST /chat/mutes` `{ user_id }`, `DELETE /chat/mutes/{user_id}`, `POST /chat/reports` `{ message_id, reason }` |
 | Realtime | `POST /ws/ticket` → `GET /ws?ticket=` |
 | Ops | `GET /healthz`, `GET /readyz`. `/metrics` only on the internal listener |
@@ -82,7 +82,7 @@ Features don't import each other. Shared needs go into `domain`, `db` or `api::c
 
 ## 5. Database schema (core)
 
-Migrations live in `backend/crates/db/migrations/` and run at API startup; each phase adds the tables it uses (Phase 3: `users`, `sessions`, `email_codes`, `content_*`, `audit_log`; Phase 4: `players`, `player_rank`, `idempotency_keys`, `outbox`; Phase 5: `battles`; Phase 6: `friend_requests`, `friendships`). Player data is one jsonb document per player plus projections for anything other features query in SQL (D35); the market adds its own listing/escrow tables in Phase 7. All tables use `snake_case` and `timestamptz`. Primary keys are `uuid` (v7) for users and records, `bigint` identity for high-volume rows.
+Migrations live in `backend/crates/db/migrations/` and run at API startup; each phase adds the tables it uses (Phase 3: `users`, `sessions`, `email_codes`, `content_*`, `audit_log`; Phase 4: `players`, `player_rank`, `idempotency_keys`, `outbox`; Phase 5: `battles`; Phase 6: `friend_requests`, `friendships`; Phase 7: `market_listings`, `market_trades`). Player data is one jsonb document per player plus projections for anything other features query in SQL (D35); the market adds its own listing/escrow tables in Phase 7. All tables use `snake_case` and `timestamptz`. Primary keys are `uuid` (v7) for users and records, `bigint` identity for high-volume rows.
 
 ```
 users(id, username citext UNIQUE, email citext UNIQUE NULL, email_verified_at, password_hash NULL,
@@ -104,9 +104,11 @@ player_rank(user_id PK FK, total_level, total_xp, reached_at)   -- projection, s
 battles(id, user_id FK, biome, difficulty, monster, seed bigint, won, energy_spent, gold, xp, report jsonb, created_at)
                                                           -- report = whole BattleReport; INDEX(user_id, created_at DESC); purged after 7 d (D37)
 
-market_listings(id, seller_id, item_key, instance_id NULL, qty_remaining CHECK > 0,
-                unit_price bigint CHECK > 0, status, created_at, expires_at)
-market_trades(id, listing_id, buyer_id, seller_id, item_key, instance_id, qty, unit_price, fee, created_at)
+market_listings(id, seller_id FK, item_key, instance jsonb NULL, qty_total, qty_remaining CHECK ≥ 0,
+                unit_price CHECK > 0, status active|sold_out|cancelled|expired, created_at, expires_at,
+                closed_at, escrow_returned)       -- the listing holds the escrow (D40)
+market_trades(id, listing_id FK, buyer_id, seller_id, item_key, instance jsonb NULL, qty, unit_price,
+              fee, proceeds, created_at, paid_out_at NULL)   -- seller is paid at their next request
 
 friend_requests(id, from_id, to_id, created_at, UNIQUE(from_id, to_id), CHECK(from_id <> to_id))   -- pending only (D39); INDEX(to_id)
 friendships(user_low, user_high, since, PK(user_low, user_high))   -- user_low < user_high; INDEX(user_high)
@@ -123,10 +125,10 @@ outbox(id, topic, payload jsonb, created_at, delivered_at)   -- topic `player.<u
 ## 6. Transactions and concurrency
 
 - Gameplay writes lock the player row with `SELECT … FOR UPDATE` and run the pipeline in `ARCHITECTURE.md §5` (`api::core::gameplay`). The player is created from the starting kit on first access. The idempotency check runs under the player lock, so retries of one key apply once.
-- Cross-player operations lock rows **in a fixed order** to avoid deadlocks: friends writes lock both `users` rows by id ascending; the market (Phase 7) locks the listing first, then players by `user_id` ascending.
+- Cross-player operations lock rows **in a fixed order** to avoid deadlocks: friends writes lock both `users` rows by id ascending; the market never locks two players: a request locks its own player row, then listing rows (D40); sellers collect proceeds and returned escrow in their own next request.
 - Second line of defence: `players.gold`/`energy` are copied out of the state with `CHECK ≥ 0`; item quantities are guarded by the engine's `Quantity` newtype and conservation tests (D35).
 - Isolation is `READ COMMITTED` plus explicit locks. Retry once on serialization or deadlock errors.
-- Housekeeping uses one tokio task with `pg_try_advisory_lock`, so only one instance runs it (`db::housekeeping`, every 10 min): purge idempotency keys (> 24 h), sessions (refresh expired > 7 d), codes (expired > 1 d) and outbox rows (delivered > 7 d, or undelivered > 3 d until Phase 8 delivers them) and battles (> 7 d, `BATTLE_RETENTION_DAYS`). Later phases add listing expiry and outbox delivery.
+- Housekeeping uses one tokio task with `pg_try_advisory_lock`, so only one instance runs it (`db::housekeeping`, every 10 min): purge idempotency keys (> 24 h), sessions (refresh expired > 7 d), codes (expired > 1 d) and outbox rows (delivered > 7 d, or undelivered > 3 d until Phase 8 delivers them) battles (> 7 d, `BATTLE_RETENTION_DAYS`), and marks listings past `expires_at` as `expired` (their escrow returns at the seller's next request). Outbox delivery comes with Phase 8.
 
 ## 7. Configuration (env)
 

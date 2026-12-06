@@ -56,7 +56,7 @@ Docs: BACKEND §3–4, §6
 - **Done when:** the tutorial quests can be claimed end to end in an API test, leaderboard tie-break tests pass, and friend edge cases (self, duplicate, reverse-pending → auto-accept, limits) are covered.
 
 ## Phase 7: Market
-- [ ] Stackable and instance listings, escrow, buy, cancel, expiry, fees, history. Untradable items blocked
+- [x] Stackable and instance listings, escrow, buy, cancel, expiry, fees, history. Untradable items blocked
 - **Done when:** conservation property tests pass, and with 20 parallel buyers against a 10-unit listing exactly 10 sell.
 
 ## Phase 8: Realtime

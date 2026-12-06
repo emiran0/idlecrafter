@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE market_listings\n         SET status = 'expired', escrow_returned = true, closed_at = COALESCE(closed_at, $2)\n         WHERE id = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e3814c6766909a605999eb424b834492e4c01bee6bab8dd85a06bfeb9fac66eb"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE market_listings SET status = 'cancelled', closed_at = $2, escrow_returned = true\n         WHERE seller_id = $1 AND status = 'active'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c32a062a5858d4383247c18618743926d83721d3091caabbee09d938966ea097"
+}

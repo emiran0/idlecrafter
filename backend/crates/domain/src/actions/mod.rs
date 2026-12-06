@@ -4,6 +4,7 @@
 pub mod equipment;
 pub mod fight;
 pub mod items;
+pub mod market;
 pub mod quests;
 pub mod station;
 
@@ -12,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use crate::events::Event;
 use crate::rules::Rules;
 use crate::state::PlayerState;
-use crate::types::{InstanceId, Timestamp};
-use crate::{ActionError, ContentKey};
+use crate::types::{InstanceId, QtyMap, Timestamp};
+use crate::{ActionError, ContentKey, Gold};
 
 pub use fight::BattleReport;
 
@@ -66,6 +67,34 @@ pub enum Action {
     ClaimQuest {
         quest: ContentKey,
     },
+    /// Put items into escrow for a market listing (D40).
+    ListItems {
+        item: ContentKey,
+        qty: u64,
+        unit_price: Gold,
+    },
+    /// Put an idle instance into escrow for a market listing.
+    ListInstance {
+        instance: InstanceId,
+        price: Gold,
+    },
+    /// The buyer's side of buying from a stackable listing.
+    BuyItems {
+        item: ContentKey,
+        qty: u64,
+        unit_price: Gold,
+    },
+    /// The buyer's side of buying a listed instance.
+    BuyInstance {
+        snapshot: market::InstanceSnapshot,
+        price: Gold,
+    },
+    /// The seller collects sale proceeds and returned escrow.
+    MarketCollect {
+        proceeds: Gold,
+        items: QtyMap,
+        instances: Vec<market::InstanceSnapshot>,
+    },
 }
 
 /// Runs one action on an already settled state.
@@ -104,6 +133,27 @@ pub(crate) fn run(
             return Ok((ev, Some(report)));
         }
         Action::ClaimQuest { quest } => quests::claim(s, rules, now, quest)?,
+        Action::ListItems {
+            item,
+            qty,
+            unit_price,
+        } => market::list_items(s, rules, item, *qty, *unit_price)?,
+        Action::ListInstance { instance, price } => {
+            market::list_instance(s, rules, now, *instance, *price)?.0
+        }
+        Action::BuyItems {
+            item,
+            qty,
+            unit_price,
+        } => market::buy_items(s, rules, item, *qty, *unit_price)?,
+        Action::BuyInstance { snapshot, price } => {
+            market::buy_instance(s, rules, now, snapshot, *price)?
+        }
+        Action::MarketCollect {
+            proceeds,
+            items,
+            instances,
+        } => market::collect(s, rules, now, *proceeds, items, instances)?,
     };
     Ok((ev, None))
 }

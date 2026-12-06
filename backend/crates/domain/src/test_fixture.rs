@@ -128,6 +128,11 @@ pub fn rules() -> Rules {
             energy_max: 100,
             energy_regen_per_minute: 0,
             quick_sell_mult: 1.0,
+            market: crate::rules::MarketConfig {
+                fee_pct: 5,
+                listing_secs: 3_600,
+                max_unit_price: g(1_000_000),
+            },
             combat: CombatConfig {
                 max_turns: 30,
                 defence_factor: 0.5,

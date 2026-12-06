@@ -101,6 +101,8 @@ pub async fn delete_account(
     db::users::anonymise(&mut tx, user.user_id, &anon, now).await?;
     db::players::delete_rank(&mut tx, user.user_id).await?;
     db::social::forget_user(&mut tx, user.user_id).await?;
+    // Active listings are cancelled and their escrow destroyed (SECURITY §2).
+    db::market::destroy_listings_of(&mut tx, user.user_id, now).await?;
     // Market listings, chat and friends are cleaned up here once those tables exist.
     audit(
         &mut tx,

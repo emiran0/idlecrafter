@@ -1,0 +1,157 @@
+# Backend (Rust)
+
+## 1. Stack
+
+| Concern | Choice |
+|---|---|
+| Runtime / HTTP / WS | tokio, axum, tower-http (trace, timeout, body limit, compression, request-id) |
+| Database | PostgreSQL 17, sqlx (offline mode with `.sqlx/` checked in, migrations in `backend/crates/db/migrations`) |
+| Serialization | serde, serde_json, toml |
+| Validation | domain newtypes + `validator` derive on DTOs |
+| Passwords | argon2 (Argon2id, m=19 MiB, t=2, p=1 or stronger) |
+| Randomness | rand_chacha (game), `getrandom`/`OsRng` (tokens, codes) |
+| Rate limiting | tower_governor |
+| Email | lettre (SMTP) behind a `Mailer` trait; `MAILER=log` in dev |
+| OpenAPI | utoipa (+ utoipa-axum) |
+| Errors | thiserror (libs), one `ApiError` → RFC 9457 `application/problem+json` |
+| Logging / metrics | tracing, tracing-subscriber (JSON), metrics + Prometheus exporter |
+| Config | env vars into one typed `Config` struct; secrets as `secrecy::SecretString` |
+| Tests | cargo-nextest, proptest, `#[sqlx::test]`, insta, reqwest for API tests |
+| Lints | `#![forbid(unsafe_code)]`, clippy `pedantic` (sensible allows), `-D warnings` |
+
+Pin versions with `Cargo.lock`. Toolchain pinned in `rust-toolchain.toml`. Adding a dependency needs a reason in the PR and must pass `cargo deny check`.
+
+## 2. Crates
+
+| Crate | Responsibility | Must not |
+|---|---|---|
+| `domain` | Types (`Gold`, `Quantity`, `Energy`, `Xp`, `Level`, `ContentKey`, `Stats`), `PlayerState`, `settle`, actions, battle sim, events, subscribers | Do IO, async, read the clock, depend on other workspace crates |
+| `content` | TOML schemas, loading, validation, `content_version`, icon manifest, `check`/`simulate`/`changelog` CLI | Touch the DB |
+| `db` | Migrations, repositories (one per aggregate), transaction helpers, outbox | Contain game rules |
+| `auth` | Hashing, sessions, email codes, login throttling | Know about game features |
+| `api` | Router, middleware, features, OpenAPI, WS gateway, background housekeeping | Contain game rules (call `domain`) |
+| `admin-cli` | Reports, global mute/ban, trade reversal, grants, content reload | Be reachable over HTTP |
+
+### Feature module shape (`api/src/features/<name>/`)
+```
+mod.rs        # pub fn router() -> Router<AppState>
+dto.rs        # request/response types (utoipa ToSchema), validation
+handlers.rs   # thin: parse → call service → map result
+service.rs    # orchestration: tx, load, domain call, persist, events
+tests.rs      # integration tests for this feature
+```
+Features don't import each other. Shared needs go into `domain`, `db` or `api::core`.
+
+## 3. API conventions
+
+- Base path `/v1`. JSON with `snake_case` fields. Timestamps are RFC 3339 UTC. Gold is an integer.
+- Auth: `Authorization: Bearer <access_token>`. Tokens are opaque.
+- Mutating endpoints accept `Idempotency-Key` (UUID). Same key and same user within 24 h returns the stored response.
+- Pagination is cursor-based: `?cursor=&limit=` (limit ≤ 100). The response has `next_cursor`.
+- Errors use `problem+json`: `{ type, title, status, code, detail?, request_id }`. `code` is stable and machine-readable (`insufficient_items`, `level_too_low`, `rate_limited`, …). Internal details are never sent.
+- Gameplay writes return the fresh relevant part of the state, so the app doesn't need to refetch.
+- Every endpoint has a utoipa annotation. `openapi/openapi.json` is regenerated and checked in CI.
+
+## 4. Endpoint catalogue (v1)
+
+| Group | Endpoints |
+|---|---|
+| Auth | `POST /auth/register`, `/auth/login` (`identifier`: email or username), `/auth/refresh`, `/auth/logout`, `/auth/logout-all`, `/auth/verify-email`, `/auth/verify-email/resend`, `/auth/password/forgot`, `/auth/password/reset` |
+| Account | `GET /me`, `POST /me/password`, `DELETE /me` |
+| State | `GET /me/state` (settled snapshot: gold, energy, inventory, instances, equipped, producers, queues, active buffs, quests summary) |
+| Content | `GET /content` (ETag = content_version, 304 support). Icons at `/assets/<hash>.png` (served by Caddy) |
+| Production | `PATCH /equipment/{id}` `{ enabled }` |
+| Crafting | `POST /stations/{id}/jobs` `{ recipe, count }`, `DELETE /stations/{id}/jobs/{job_id}`, `POST /equipment/craft` `{ key, tier }` |
+| Equipment | `POST /equipment/{id}/equip`, `/unequip`, `/upgrade` |
+| Inventory | `POST /inventory/sell` `{ item, qty }`, `POST /items/{key}/use` `{ qty }` |
+| Combat | `GET /combat/biomes`, `POST /combat/fights` `{ biome, difficulty }`, `GET /combat/fights/{id}` |
+| Quests | `GET /quests`, `POST /quests/{key}/accept`, `POST /quests/{key}/turn-in` |
+| Achievements | `GET /achievements` |
+| Leaderboard | `GET /leaderboard`, `GET /leaderboard/me` |
+| Friends | `GET /friends`, `DELETE /friends/{user_id}`, `GET /friends/requests`, `POST /friends/requests` `{ username }`, `POST /friends/requests/{id}/accept`, `/decline`, `DELETE /friends/requests/{id}` |
+| Market | `GET /market/listings`, `POST /market/listings`, `DELETE /market/listings/{id}`, `POST /market/listings/{id}/buy`, `GET /market/me`, `GET /market/history?item=&from=&to=` |
+| Chat | `GET /chat/history?before=`, `GET /chat/mutes`, `POST /chat/mutes` `{ user_id }`, `DELETE /chat/mutes/{user_id}`, `POST /chat/reports` `{ message_id, reason }` |
+| Realtime | `POST /ws/ticket` → `GET /ws?ticket=` |
+| Ops | `GET /healthz`, `GET /readyz`. `/metrics` only on the internal listener |
+
+### WebSocket protocol
+- Getting a ticket needs a normal access token. The ticket is single-use and lasts 30 s.
+- Frames are JSON `{ "type": "...", "data": {...} }`. Server → client: `chat.message`, `chat.deleted`, `player.event`, `ping`. Client → server: `chat.send { text }`, `pong`.
+- The server pings every 25 s and drops a client after 2 missed pongs. Each client has a bounded send buffer (e.g. 256 frames). When it's full, the client is disconnected and never blocks others.
+- Multiple instances fan out through Postgres `LISTEN/NOTIFY` (`chat_global`, `player_<uuid>`).
+
+## 5. Database schema (core)
+
+All tables use `snake_case` and `timestamptz`. Primary keys are `uuid` (v7) for users and records, `bigint` identity for high-volume rows.
+
+```
+users(id, username citext UNIQUE, email citext UNIQUE, email_verified_at, password_hash,
+      created_at, deleted_at)
+sessions(id, user_id FK, access_hash UNIQUE, access_expires_at, refresh_hash UNIQUE,
+         refresh_expires_at, family_id, rotated_at, revoked_at, created_at, user_agent, ip_hash)
+email_codes(id, user_id FK, purpose, code_hash, expires_at, attempts, consumed_at)
+
+content_versions(version PK, loaded_at)
+content_entries(key, kind, version, data jsonb, deprecated, PK(key, version))
+
+players(user_id PK FK, gold bigint CHECK ≥ 0, energy int CHECK ≥ 0, energy_settled_at,
+        settled_at, version int)                          -- version = optimistic check
+inventory(user_id, item_key, qty bigint CHECK ≥ 0, PK(user_id, item_key))
+item_instances(id, owner_id, item_key, tier, upgrade_level, state, acquired_at)
+                                                          -- state: owned|equipped|enabled|escrow
+equipped(user_id, slot, instance_id UNIQUE, PK(user_id, slot))
+producer_state(instance_id PK, seed bigint, last_settled_at, last_tick bigint)
+craft_jobs(id, station_instance_id, recipe_snapshot jsonb, count, done, started_at, position)
+active_effects(id, user_id, source_key, effect jsonb, expires_at)
+category_xp(user_id, category, xp bigint, level int, PK(user_id, category))
+player_rank(user_id PK, total_level, total_xp, reached_at)   -- INDEX(total_level DESC, total_xp DESC, reached_at)
+player_stats(user_id, stat_key, value bigint, PK(user_id, stat_key))
+
+quest_progress(user_id, quest_key, state, progress jsonb, accepted_at, completed_at, PK(user_id, quest_key))
+achievement_unlocks(user_id, achievement_key, tier, unlocked_at, PK(user_id, achievement_key, tier))
+battles(id, user_id, biome_key, difficulty, seed, won, log jsonb, created_at)
+
+market_listings(id, seller_id, item_key, instance_id NULL, qty_remaining CHECK > 0,
+                unit_price bigint CHECK > 0, status, created_at, expires_at)
+market_trades(id, listing_id, buyer_id, seller_id, item_key, instance_id, qty, unit_price, fee, created_at)
+
+friend_requests(id, from_id, to_id, status, created_at, UNIQUE(from_id, to_id))
+friendships(user_low, user_high, since, PK(user_low, user_high))   -- user_low < user_high
+chat_messages(id, user_id, body varchar(300), created_at, deleted_at)
+chat_mutes(user_id, muted_user_id, created_at, PK(user_id, muted_user_id))
+chat_reports(id, message_id, reporter_id, reason, status, created_at, UNIQUE(message_id, reporter_id))
+user_sanctions(id, user_id, kind, reason, until, created_by, created_at)   -- global mute/ban
+
+audit_log(id, user_id, action, request_id, payload jsonb, created_at)
+idempotency_keys(user_id, key, request_hash, response jsonb, created_at, PK(user_id, key))
+outbox(id, topic, payload jsonb, created_at, delivered_at)
+```
+
+## 6. Transactions and concurrency
+
+- Gameplay writes lock the player row with `SELECT … FOR UPDATE` and run the pipeline in `ARCHITECTURE.md §5`.
+- Cross-player operations (market buy) lock rows **in a fixed order** (listing first, then players by `user_id` ascending) to avoid deadlocks.
+- Conditional updates as a second line of defence: `UPDATE inventory SET qty = qty - $1 WHERE … AND qty >= $1 RETURNING qty`.
+- Isolation is `READ COMMITTED` plus explicit locks. Retry once on serialization or deadlock errors.
+- Housekeeping uses one tokio task with `pg_try_advisory_lock`, so only one instance runs it: expire listings, purge sessions, codes, idempotency keys and old battle logs, deliver the outbox.
+
+## 7. Configuration (env)
+
+```
+DATABASE_URL, DATABASE_MAX_CONNECTIONS
+BIND_ADDR=0.0.0.0:8080, METRICS_ADDR=127.0.0.1:9090
+PUBLIC_BASE_URL, ASSET_BASE_URL               # domain pending (D20)
+TRUSTED_PROXIES=<caddy ip/cidr>               # only these may set X-Forwarded-For
+MAILER=log|smtp, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, MAIL_FROM   # pending (D20)
+CONTENT_DIR=/app/content
+RUST_LOG=info
+```
+Startup fails fast if a required variable is missing or invalid. Secrets are never logged.
+
+## 8. Testing
+
+- **domain**: unit tests per mechanic, proptest for invariants (`GAME_DESIGN.md §14`), insta snapshots of battle logs.
+- **content**: valid fixtures pass, a broken fixture for every validation rule fails with the expected message.
+- **db and api**: `#[sqlx::test]` gives each test a fresh database. Integration tests per feature go through the HTTP router.
+- **Concurrency tests**: parallel crafts on the same station, 20 buyers racing for 10 units, parallel energy spends. Assert no double-spend.
+- **Load**: a k6 or Rust load script in `tools/load/`. Targets: p95 under 100 ms for gameplay endpoints at 200 req/s on a 2 vCPU / 4 GB box, and 1k WebSocket clients.

@@ -1,0 +1,25 @@
+# Rust
+/target/
+
+# Secrets: only .env.example is committed
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# macOS
+.DS_Store
+
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcuserstate
+
+# Claude Code personal settings
+.claude/settings.local.json
+
+# Editors
+.idea/
+.vscode/
+*.swp

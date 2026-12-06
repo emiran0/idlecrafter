@@ -1,0 +1,50 @@
+# Legacy prototype (reference only)
+
+Old repos: `emiran0/IdleCrafterApp` (SwiftUI) and `emiran0/IdleCrafter-Backend` (FastAPI + SQLAlchemy + Postgres). Nothing is reused except the game content in `GameData/*.csv`, which is converted by `tools/csv2toml`.
+
+## Features to keep (parity checklist)
+
+- [ ] Register, login, current user
+- [ ] Starting kit (the player tool + 10 stone)
+- [ ] Categories with XP and levels (10 levels each in the old data)
+- [ ] Passive producers with probabilities, resource inputs, storage caps
+- [ ] Timed item crafting on stations
+- [ ] Tool crafting and tier upgrades with a category-level gate; multi-instance tools with a maximum count
+- [ ] Enable/disable tools
+- [ ] Inventory grouped by category, quick-sell to the game
+- [ ] Tool and item recipe lists showing "can craft"
+- [ ] Market: list (escrow, expiry), partial buy, my listings, cancel, price history
+- [ ] Global chat showing username and level
+- [ ] App: Info/encyclopaedia, Chat, Categories, Market, Profile (image, settings, change password, privacy policy)
+
+## Old content (to convert)
+
+| File | Rows | Contents |
+|---|---|---|
+| `ItemData.csv` | 37 | Mining 14, Farming 10, Woodcutting 6, Alchemy 5, Fishing 3 |
+| `ToolData.csv` | 26 | player_ultimate, pickaxe T1–3, furnace T1–3, oil extractor T1–3, oil factory, oil silo, drill, excavator, rake T1–3, field, axe T1–3, mortar & pestle T1–3, fishing rod T1–3 |
+| `GeneratableItemsData.csv` | 20 | Producer outputs |
+| `CraftingRecipesData.csv` | 13 | Converter recipes |
+| `ToolCraftingRecipesData.csv` | 17 | Tool recipes with level gates |
+| `CategoryLevelData.csv` | 40 | Mining, Woodcutting, Farming, Crafting × 10 levels |
+| `usersData.csv` | — | **Do not import.** It holds a plaintext test credential. |
+
+## Bugs and anti-patterns we must not repeat
+
+1. Negative quantities accepted. Negative buys stole gold, and negative sell/list/craft duplicated items.
+2. No row locking: oversold listings, lost gold updates, stale objects written back from other sessions.
+3. Market trade history written in a separate transaction from the transfer.
+4. Long-lived, irrevocable JWTs keyed by username. Libraries with known CVEs (`python-jose`) or unmaintained (`passlib`).
+5. `detail=str(e)` sent internal errors to clients.
+6. No rate limits or length limits.
+7. Plaintext credentials committed to git. `.env` copied into the Docker image. Container ran as root.
+8. App stored the token in `UserDefaults`, printed it, used plain `http`/`ws`, and built form bodies by string concatenation.
+9. No email verification, password reset, password change (stub only) or account deletion.
+10. `default=datetime.now()` evaluated once at import. Naive and aware datetimes mixed.
+11. Gold stored as a float.
+12. Global 5 s loops over every user. Progress only while the server ran. Results not reproducible.
+13. Two different `TotalLevel` formulas.
+14. Crafting ignored the recipe's tool tier.
+15. Composite string foreign keys, denormalised usernames, no uniqueness or `CHECK` constraints.
+16. Chat connection list in memory. One dead socket broke the broadcast loop.
+17. App polled every 3 s. Content (names, icons) was hard-coded in the app.

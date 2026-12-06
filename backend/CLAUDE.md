@@ -1,0 +1,22 @@
+# backend/ — Rust workspace
+
+Read first: `../docs/BACKEND.md`, `../docs/ARCHITECTURE.md`. If the change touches auth, gold, items, the market or chat, also read `../docs/SECURITY.md`.
+
+## Rules
+- `crates/domain` is pure: no tokio, sqlx, axum, `SystemTime::now()` or `thread_rng()`. Inject `now` and seeds.
+- Game numbers come from `content`, never from literals in code. Tests may use literals through fixture content.
+- New feature = `crates/api/src/features/<name>/{mod,dto,handlers,service,tests}.rs`. Features never import each other.
+- Gameplay writes follow the pipeline in ARCHITECTURE §5: lock → settle → action → subscribers → persist + audit + outbox.
+- Every new endpoint needs a utoipa annotation, an integration test, and a rate-limit class. Then regenerate `openapi/openapi.json`.
+- Errors: return `ApiError` with a stable `code`. Never send `e.to_string()` to clients.
+- No `unwrap`/`expect` on request paths. `#![forbid(unsafe_code)]`.
+- Schema change = a new migration file. Never edit an applied one. Update BACKEND §5.
+
+## Commands
+```bash
+cargo nextest run --workspace
+cargo clippy --all-targets -- -D warnings
+cargo sqlx prepare --workspace          # after changing queries (offline metadata)
+cargo run -p api -- openapi > ../openapi/openapi.json
+cargo deny check
+```

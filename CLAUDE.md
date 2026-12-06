@@ -1,0 +1,73 @@
+# IdleCrafter
+
+Idle crafting + combat game. **iOS app (SwiftUI)** talking to a **Rust backend (axum + PostgreSQL)**, self-hosted. Fresh rewrite of an older Python/FastAPI + SwiftUI prototype.
+
+This file is the hub. Keep it short; details live in `docs/`. Read the doc for the area you are touching **before** changing code there.
+
+## Doc map
+
+| Read this | When you work on |
+|---|---|
+| `docs/ARCHITECTURE.md` | Anything cross-cutting: repo layout, module boundaries, events, "settle on read" |
+| `docs/GAME_DESIGN.md` | Game rules and formulas: production, crafting, equipment, combat, energy & cooking, quests, achievements, levels, leaderboard, market, chat, friends |
+| `docs/CONTENT.md` | Adding/patching items, tools, monsters, quests…; TOML schemas; validation; balance simulator; icon pipeline |
+| `docs/BACKEND.md` | Rust crates, API conventions, endpoint catalogue, DB schema, errors, tests |
+| `docs/SECURITY.md` | Auth, sessions, input validation, economy integrity, secrets, checklists |
+| `docs/IOS.md` | App architecture, Swift packages, networking, asset cache, Apple standards, testing |
+| `docs/DESIGN_UI.md` | Visual style, pixel-art icons, screens, accessibility |
+| `docs/INFRA.md` | Docker, CI/CD, self-hosting (VPS + home server), backups, env vars |
+| `docs/ROADMAP.md` | Phases, "done when" criteria, current status, v2 backlog |
+| `docs/DECISIONS.md` | Why things are the way they are. Add an entry for every significant decision |
+| `docs/LEGACY.md` | What the old repos did and the bugs we must not repeat |
+
+Area-specific `CLAUDE.md` files also exist in `backend/`, `ios/`, `content/`.
+
+## Repo layout (short)
+
+```
+backend/   Rust workspace (domain, content, db, auth, api, admin-cli)
+ios/       Xcode project + local Swift packages
+content/   Game data (TOML) + icons — the single source of truth for game rules
+openapi/   Generated API spec (never hand-edit)
+tools/     gen-icons, csv2toml
+deploy/    Compose files, Caddy snippet, backup scripts
+docs/      Everything above
+```
+
+## Commands
+
+```bash
+docker compose up -d                       # local Postgres
+cargo run -p content -- check              # validate game content
+cargo run -p content -- simulate           # balance report
+cargo nextest run --workspace              # backend tests
+cargo run -p api                           # run API on :8080
+cargo run -p api -- openapi > openapi/openapi.json
+```
+iOS: open `ios/IdleCrafter.xcodeproj`, scheme `IdleCrafter (Local)`.
+
+## Golden rules
+
+1. **No game numbers or content lists in code.** Balance, items, categories, monsters, quests → `content/`. Code implements generic mechanics only.
+2. **`domain` crate is pure.** No IO, async, DB, clock or global RNG. Time and seeds are injected.
+3. **Every economic change is one DB transaction** (lock or conditional update) + audit row + domain events.
+4. **No raw numbers at boundaries.** Quantities/prices/gold use domain newtypes; gold is `i64` with checked math.
+5. **Server is authoritative.** The app never decides outcomes; it renders server state.
+6. **Features are modules** (backend module + iOS package) that talk through events, not direct calls.
+7. **Security checklist in `docs/SECURITY.md` applies to every PR.**
+8. **Never commit secrets** (`.env`, keys, real user data). `.env.example` only.
+9. **Docs travel with code.** Changing a rule, endpoint or schema? Update the matching doc in the same PR.
+10. **Ask before** adding dependencies, changing the DB schema shape, or anything in `docs/DECISIONS.md`.
+
+## Workflow
+
+- One phase / feature per branch and PR (see `docs/ROADMAP.md`). Start in plan mode for anything non-trivial.
+- Before committing: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo deny check && cargo run -p content -- check` (+ iOS tests when touched).
+- Finish features with `/code-review` and `/security-review`.
+- Update the status checkboxes in `docs/ROADMAP.md` when a phase item is done.
+
+## Pending external decisions (build around them, don't block)
+
+- **Domain**: not chosen. Use `PUBLIC_BASE_URL` / `ASSET_BASE_URL` env vars; staging uses the Tailscale `*.ts.net` name.
+- **Email provider**: not chosen. `MAILER=log` (codes printed to logs) until SMTP settings exist.
+- **Apple Developer**: free account. No Sign in with Apple, push, App Attest, TestFlight yet.

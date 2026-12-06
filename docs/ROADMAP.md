@@ -1,0 +1,98 @@
+# Roadmap
+
+Each phase is one branch and PR (split bigger phases into several PRs). For every phase, start Claude Code with:
+
+> Read `CLAUDE.md` and the docs listed for this phase. Plan Phase N in plan mode, then implement it until every "Done when" item passes.
+
+Tick boxes as items land.
+
+---
+
+## Phase 0: Foundation
+Docs: ARCHITECTURE, BACKEND §1–2, INFRA §2–4
+- [ ] Monorepo layout, `.gitignore`, `.editorconfig`, `.env.example`, root `docker-compose.yml` (Postgres 17 + healthcheck)
+- [ ] Cargo workspace at repo root (members `backend/crates/*`, `tools/*`) with empty crates, `rust-toolchain.toml`, `clippy.toml`, `rustfmt.toml`, `deny.toml`
+- [ ] GitHub Actions skeletons (backend-ci, content-ci, ios-ci stub, security)
+- [ ] Claude Code project settings: hooks to run `cargo fmt` on edited `.rs` files and block writes to `.env*`; allowlist for common read-only commands
+- **Done when:** CI is green on the empty workspace and `docker compose up -d` gives a healthy DB.
+
+## Phase 1: Content system + icons
+Docs: CONTENT, GAME_DESIGN, DESIGN_UI §3
+- [ ] `content` crate: schemas for every kind in CONTENT §3, loader, validator, `content_version`, icon manifest
+- [ ] `tools/csv2toml`: converts the old CSVs (see LEGACY) into `content/`
+- [ ] New content: Cooking category, stove station, about 8 meals. Combat: 2 biomes × 3 difficulties, about 10 monsters, starter weapons and armour, loot tables. Main quests 001–015 (tutorial). About 10 achievements
+- [ ] `tools/gen-icons` + generated placeholder icons + `_preview.png`
+- **Done when:** `content check` passes on real content, and each broken fixture fails with a clear message.
+
+## Phase 2: Domain engine + simulator
+Docs: ARCHITECTURE §5–8, GAME_DESIGN
+- [ ] Newtypes, `PlayerState`, `settle` (producers, converters, energy, effects expiry), modifiers
+- [ ] Actions: craft, queue/cancel, enable/disable, equip/upgrade, use consumable, sell, fight (battle sim), quest accept/turn-in
+- [ ] Events and subscribers: quests, achievements, stats, rank
+- [ ] `content simulate` with a greedy bot and a report
+- **Done when:** the property tests in GAME_DESIGN §14 pass, battle log snapshots are stable, and `domain` has at least 90 % line coverage.
+
+## Phase 3: Database + auth
+Docs: BACKEND §5–7, SECURITY §2
+- [ ] Migrations, content mirroring at startup, `Config` from env
+- [ ] Register, login (email or username), refresh rotation and reuse detection, logout and logout-all, verification and reset codes, change password, delete account
+- [ ] Rate limits, problem+json errors, `MAILER=log`
+- **Done when:** the integration tests in SECURITY §2 pass (duplicates, wrong password, rotation and reuse, logout, code expiry and attempts, throttling).
+
+## Phase 4: Core gameplay API
+Docs: BACKEND §3–4, §6
+- [ ] `/me`, `/me/state`, `/content` (ETag), and icon static dir in dev
+- [ ] Equipment craft, enable and disable, stations and jobs, inventory sell, use consumable, equip and upgrade
+- [ ] Idempotency keys, audit log, outbox
+- [ ] OpenAPI export and CI diff check
+- **Done when:** the LEGACY parity items for gameplay pass as API tests, and concurrency tests never double-spend.
+
+## Phase 5: Combat
+- [ ] Biomes endpoint (unlock state), fights endpoint, loot, XP, battle retention job
+- **Done when:** fights are deterministic for a given seed, energy never goes negative under parallel fights, and a "cook → eat → fight" API test passes.
+
+## Phase 6: Quests, achievements, leaderboard, friends
+- [ ] Quests endpoints, achievements endpoint, leaderboard (+ my rank), friends and requests
+- **Done when:** the tutorial chain can be completed end to end in an API test, leaderboard tie-break tests pass, and friend edge cases (self, duplicate, reverse-pending → auto-accept, limits) are covered.
+
+## Phase 7: Market
+- [ ] Stackable and instance listings, escrow, buy, cancel, expiry, fees, history. Untradable items blocked
+- **Done when:** conservation property tests pass, and with 20 parallel buyers against a 10-unit listing exactly 10 sell.
+
+## Phase 8: Realtime
+- [ ] WS ticket and gateway, heartbeat, bounded buffers, LISTEN/NOTIFY fan-out, chat (300 chars, rate limit), mutes, reports, player events
+- **Done when:** 1k simulated sockets stay within budget in a 4 GB container, a slow client can't stall others, and muted users are invisible to the user who muted them.
+
+## Phase 9: iOS foundation
+Docs: IOS, DESIGN_UI
+- [ ] Xcode project (iOS 26, Swift 6), packages, xcconfigs, generated `APIClient` + middlewares
+- [ ] `Core` (AuthStore and Keychain), `AssetCache`, `GameContent`, `Realtime`, `DesignSystem`
+- [ ] Auth screens (login with email or username, register, verify code, forgot and reset)
+- **Done when:** register and login work on the simulator and on your own iPhone (free provisioning), tokens are only in Keychain, and AssetCache tests pass.
+
+## Phase 10: iOS features
+- [ ] Home, Skills (producers, stations), Inventory, Equipment, Combat (+ battle replay), Quests (+ TipKit tutorial), Achievements, Leaderboard, Friends, Market (+ Swift Charts), Chat (mute, report), Profile (password, delete, logout-all), Encyclopaedia
+- [ ] Accessibility pass, String Catalog, dark mode, privacy manifest
+- **Done when:** every LEGACY parity item and every new system works on device, and the UI test flows in IOS §9 pass in CI.
+
+## Phase 11: Hardening
+- [ ] Full `/security-review`, threat model update, load test on VPS-sized limits, index tuning
+- [ ] `admin-cli`: reports, sanctions, trade reversal, grants, session revoke, `mail test`
+- **Done when:** no high or critical findings are open and the performance targets in BACKEND §8 are met.
+
+## Phase 12: Self-hosted deploy
+Docs: INFRA
+- [ ] Staging stack on Proxmox (Tailscale HTTPS), release workflow, backups and a restore drill, monitoring and alerts
+- [ ] Prod stack on the VPS, ready to switch on once the domain and SMTP are set (D20)
+- **Done when:** a tag deploys to staging automatically, prod deploys on approval, and the restore drill succeeds.
+
+---
+
+## v2 backlog
+- Push notifications (craft finished, friend request), Live Activities and widgets *(paid Apple account)*
+- App Attest anti-cheat *(paid)*, Sign in with Apple *(paid)*, TestFlight and App Store *(paid)*
+- Admin web panel, chat word filter, global moderation tools UI
+- Friend profiles, DMs, friend activity feed, gifting
+- Idle "hunts" (auto-repeat fights), dungeons and bosses, more biomes
+- Per-category and seasonal leaderboards
+- Android or web client (API is ready; add CORS and cookie auth for web)

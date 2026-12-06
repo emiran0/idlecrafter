@@ -1,0 +1,12 @@
+[package]
+name = "content"
+description = "TOML content schemas, loader, validator and the check/simulate/changelog CLI"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

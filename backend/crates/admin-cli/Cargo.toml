@@ -1,0 +1,13 @@
+[package]
+name = "admin-cli"
+description = "Operator CLI: reports, sanctions, trade reversal, grants, content reload"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# May depend on db, content, domain (ARCHITECTURE §3). Never reachable over HTTP.
+[dependencies]
+
+[lints]
+workspace = true

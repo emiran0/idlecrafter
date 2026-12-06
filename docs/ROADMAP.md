@@ -10,10 +10,10 @@ Tick boxes as items land.
 
 ## Phase 0: Foundation
 Docs: ARCHITECTURE, BACKEND §1–2, INFRA §2–4
-- [ ] Monorepo layout, `.gitignore`, `.editorconfig`, `.env.example`, root `docker-compose.yml` (Postgres 17 + healthcheck)
-- [ ] Cargo workspace at repo root (members `backend/crates/*`, `tools/*`) with empty crates, `rust-toolchain.toml`, `clippy.toml`, `rustfmt.toml`, `deny.toml`
-- [ ] GitHub Actions skeletons (backend-ci, content-ci, ios-ci stub, security)
-- [ ] Claude Code project settings: hooks to run `cargo fmt` on edited `.rs` files and block writes to `.env*`; allowlist for common read-only commands
+- [x] Monorepo layout, `.gitignore`, `.editorconfig`, `.env.example`, root `docker-compose.yml` (Postgres 17 + healthcheck)
+- [x] Cargo workspace at repo root (members `backend/crates/*`, `tools/*`) with empty crates, `rust-toolchain.toml`, `clippy.toml`, `rustfmt.toml`, `deny.toml`
+- [x] GitHub Actions skeletons (backend-ci, content-ci, ios-ci stub, security)
+- [x] Claude Code project settings: hooks to run `cargo fmt` on edited `.rs` files and block writes to `.env*`; allowlist for common read-only commands
 - **Done when:** CI is green on the empty workspace and `docker compose up -d` gives a healthy DB.
 
 ## Phase 1: Content system + icons

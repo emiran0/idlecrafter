@@ -160,7 +160,8 @@ async fn idempotency_keys_replay_without_a_second_effect(pool: db::PgPool) {
     let app = TestApp::new(pool);
     let (token, _) = app.player("alice").await;
     let (bob, _) = app.player("bob").await;
-    let key = "8a6e0804-2bd0-4672-b79d-d97027e9ef93";
+    let idem = uuid::Uuid::now_v7().to_string();
+    let idem = idem.as_str();
     let sell = |qty: u64, token: &str| {
         let token = token.to_owned();
         let app = &app;
@@ -171,7 +172,7 @@ async fn idempotency_keys_replay_without_a_second_effect(pool: db::PgPool) {
                 Some(json!({ "item": "mining.stone", "qty": qty })),
                 Some(&token),
                 IP,
-                &[("idempotency-key", key)],
+                &[("idempotency-key", idem)],
             )
             .await
         }
@@ -194,7 +195,7 @@ async fn idempotency_keys_replay_without_a_second_effect(pool: db::PgPool) {
     // Keys are per user.
     sell(2, &bob).await.assert(StatusCode::OK);
     // Parallel retries of one key apply once.
-    let k2 = "1c3f6a1e-8f7b-4f0e-9a51-0b8d7e3e2c11";
+    let k2 = uuid::Uuid::now_v7().to_string();
     let before = app.state(&token).await.qty("mining.stone");
     let results = app
         .parallel(
@@ -203,7 +204,7 @@ async fn idempotency_keys_replay_without_a_second_effect(pool: db::PgPool) {
             "/v1/inventory/sell",
             Some(json!({ "item": "mining.stone", "qty": 1 })),
             &token,
-            &[("idempotency-key", k2)],
+            &[("idempotency-key", k2.as_str())],
         )
         .await;
     assert!(results.iter().all(|r| r.status == StatusCode::OK));

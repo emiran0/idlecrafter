@@ -38,12 +38,17 @@ enum UITest {
         return name
     }
 
-    /// The verify sheet can show up once after register and once in the signed-in app.
+    /// Unverified players are offered the verify sheet once, when the signed-in app has loaded
+    /// their account (a network round trip, slow on CI). Wait for it generously, then skip it.
+    /// The app never shows it over a sheet the player opened, so a late offer can't get in the
+    /// way afterwards either.
     @MainActor
     static func skipVerification(_ app: XCUIApplication) {
-        for _ in 0..<2 {
-            let later = app.buttons["verify.later"]
-            if later.waitForExistence(timeout: 5) { later.tap() }
+        let later = app.buttons["verify.later"]
+        if later.waitForExistence(timeout: 20) {
+            later.tap()
+            let gone = NSPredicate(format: "exists == false")
+            _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: later)], timeout: 10)
         }
     }
 

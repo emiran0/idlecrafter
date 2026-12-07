@@ -173,13 +173,13 @@ struct MainTabView: View {
         }
     }
 
-    /// New accounts get the verification sheet once per session; it can wait (D22).
+    /// New accounts get the verification sheet once per session; it can wait (D22). Unasked,
+    /// it never replaces a sheet the player already opened (Profile right after login).
     private func offerVerificationOnce() async {
         await app.profile.load()
-        if let me = app.profile.me, !me.emailVerified, !offeredVerify {
-            offeredVerify = true
-            openVerify()
-        }
+        guard let me = app.profile.me, !me.emailVerified, !offeredVerify, sheet == nil else { return }
+        offeredVerify = true
+        sheet = .verifyEmail(VerifyEmailModel(service: app.authService))
     }
 }
 

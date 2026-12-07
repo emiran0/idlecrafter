@@ -1,6 +1,7 @@
 # iOS checks (docs/INFRA.md §4): build the app and run every test (app test plan + each Swift
-# package) on an iPhone simulator. The API client is generated from openapi/openapi.json at
-# build time, so spec changes re-run this job too.
+# package) on an iPhone simulator, including the live UI flows against a real API with the
+# fast UI-test content (IOS §9, D45). The API client is generated from openapi/openapi.json at
+# build time, and the UI tests drive the backend and content, so changes there re-run this job.
 name: ios-ci
 
 on:
@@ -8,13 +9,18 @@ on:
     paths:
       - "ios/**"
       - "openapi/**"
-      - "content/assets/icons/**"
+      - "content/**"
+      - "backend/**"
+      - ".sqlx/**"
+      - "Cargo.lock"
       - ".github/workflows/ios-ci.yml"
   push:
     branches: [main]
     paths:
       - "ios/**"
       - "openapi/**"
+      - "content/**"
+      - "backend/**"
 
 permissions:
   contents: read
@@ -27,7 +33,17 @@ jobs:
   test:
     name: xcodebuild test
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
+    env:
+      # The API for the live UI tests (BACKEND §7). CI-only values; nothing secret.
+      DATABASE_URL: postgres://idlecrafter:ci-only-password@localhost:5432/idlecrafter
+      PUBLIC_BASE_URL: http://localhost:8080
+      ASSET_BASE_URL: http://localhost:8080/assets
+      IP_HASH_SECRET: ci-only-ip-hash-secret
+      BIND_ADDR: 127.0.0.1:8080
+      MAILER: log
+      SERVE_ASSETS: "true"
+      SQLX_OFFLINE: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -74,7 +90,50 @@ jobs:
             ios-dd-${{ env.XCODE_NAME }}-${{ hashFiles('ios/**/Package.resolved', 'ios/**/Package.swift') }}-
             ios-dd-${{ env.XCODE_NAME }}-
 
+      # macOS runners have no Docker: Postgres comes from Homebrew.
+      - name: Start Postgres
+        run: |
+          brew install postgresql@17
+          pg="$(brew --prefix postgresql@17)/bin"
+          brew services start postgresql@17
+          for _ in $(seq 1 30); do "$pg/pg_isready" -h localhost -q && break; sleep 1; done
+          "$pg/psql" -h localhost -d postgres -c "CREATE ROLE idlecrafter LOGIN PASSWORD 'ci-only-password'"
+          "$pg/createdb" -h localhost -O idlecrafter idlecrafter
+
+      # Toolchain from rust-toolchain.toml; caches target/ between runs.
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+
+      # Real rules, faster clock and a test starting kit (ios/scripts/ui-backend.sh, D45).
+      - name: Start the API
+        run: |
+          cargo build -p api
+          nohup ios/scripts/ui-backend.sh > "$RUNNER_TEMP/api.log" 2>&1 &
+          for _ in $(seq 1 120); do curl -sf http://localhost:8080/readyz > /dev/null && break; sleep 1; done
+          curl -sf http://localhost:8080/readyz
+
       # -skipPackagePluginValidation (in the script) trusts the OpenAPI generator plugin.
       - name: Test
         working-directory: ios
+        env:
+          # Seen by the UI test runner as IDLECRAFTER_LIVE_BACKEND (the live flows run).
+          TEST_RUNNER_IDLECRAFTER_LIVE_BACKEND: "1"
         run: scripts/test.sh
+
+      # The build extracted every localizable string; each must be in a catalog.
+      - name: String catalogs in step
+        working-directory: ios
+        run: scripts/sync-strings.py --check
+
+      - name: API log
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP/api.log"
+
+      # The quiet test run hides assertion messages: keep the result bundle (failures, UI test
+      # screenshots and screen recordings) to open in Xcode.
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-test-results
+          path: ios/.build/DerivedData/Logs/Test/*.xcresult
+          retention-days: 7

@@ -25,4 +25,43 @@
    <FileRef
       location = "group:Packages/Features/AuthFeature">
    </FileRef>
+   <FileRef
+      location = "group:Packages/GameState">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/Features/HomeFeature">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/Features/SkillsFeature">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/Features/InventoryFeature">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/Features/CombatFeature">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/Features/QuestsFeature">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/Features/AchievementsFeature">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/Features/LeaderboardFeature">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/Features/FriendsFeature">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/Features/MarketFeature">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/Features/ChatFeature">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/Features/ProfileFeature">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/Features/EncyclopediaFeature">
+   </FileRef>
 </Workspace>

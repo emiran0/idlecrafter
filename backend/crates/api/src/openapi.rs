@@ -184,7 +184,42 @@ impl Modify for OperationIds {
 
 /// Pretty JSON with a trailing newline.
 pub fn json() -> Result<String, serde_json::Error> {
-    ApiDoc::openapi().to_pretty_json().map(|s| s + "\n")
+    let mut doc = serde_json::to_value(ApiDoc::openapi())?;
+    plain_optional_refs(&mut doc);
+    serde_json::to_string_pretty(&doc).map(|s| s + "\n")
+}
+
+/// utoipa writes an `Option<Struct>` field as `oneOf: [{ $ref, description }, { type: null }]`.
+/// swift-openapi-generator skips that shape silently (the field vanishes from the Swift type),
+/// so it becomes a plain `$ref` (with the description beside it, valid in OpenAPI 3.1). The
+/// field is still left out of `required`, so clients see it as optional; such fields must use
+/// `skip_serializing_if = "Option::is_none"`, so the server leaves them out instead of sending
+/// `null`.
+fn plain_optional_refs(v: &mut serde_json::Value) {
+    use serde_json::Value;
+    match v {
+        Value::Object(map) => {
+            let replacement = map.get("oneOf").and_then(Value::as_array).and_then(|alts| {
+                let [first, second] = alts.as_slice() else {
+                    return None;
+                };
+                (second.get("type") == Some(&Value::String("null".into()))
+                    && first.get("$ref").is_some())
+                .then(|| first.clone())
+            });
+            if let Some(Value::Object(inner)) = replacement {
+                map.remove("oneOf");
+                for (k, val) in inner {
+                    map.entry(k).or_insert(val);
+                }
+            }
+            for child in map.values_mut() {
+                plain_optional_refs(child);
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(plain_optional_refs),
+        _ => {}
+    }
 }
 
 #[cfg(test)]
@@ -213,6 +248,25 @@ mod tests {
         }
         assert_eq!(ids.len(), n, "operation ids are unique");
         assert!(login["200"]["content"].get("application/json").is_some());
+        // Query strings are documented as `in: query` (utoipa's `IntoParams` default is path).
+        for (route, item) in doc["paths"].as_object().unwrap() {
+            for op in item.as_object().unwrap().values() {
+                for p in op["parameters"].as_array().into_iter().flatten() {
+                    let name = p["name"].as_str().unwrap();
+                    if p["in"] == "path" {
+                        assert!(
+                            route.contains(&format!("{{{name}}}")),
+                            "{route}: `{name}` isn't in the path"
+                        );
+                    }
+                }
+            }
+        }
+        // Optional structs are plain refs (swift-openapi-generator drops `oneOf` + null).
+        assert_eq!(
+            doc["components"]["schemas"]["GameResponse"]["properties"]["battle"]["$ref"],
+            "#/components/schemas/BattleView"
+        );
         assert!(!super::json().unwrap().contains(
             "\"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/Problem\""
         ));

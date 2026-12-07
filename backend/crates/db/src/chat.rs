@@ -10,6 +10,8 @@ pub struct Message {
     pub id: i64,
     pub user_id: Uuid,
     pub username: String,
+    /// The author's total level; `None` until they have played.
+    pub total_level: Option<i64>,
     pub body: String,
     pub created_at: OffsetDateTime,
 }
@@ -19,13 +21,16 @@ pub struct Message {
 pub struct Sender {
     pub username: String,
     pub verified: bool,
+    pub total_level: Option<i64>,
 }
 
 pub async fn sender(conn: &mut PgConnection, user: Uuid) -> Result<Option<Sender>, sqlx::Error> {
     sqlx::query_as!(
         Sender,
-        r#"SELECT username::text AS "username!", email_verified_at IS NOT NULL AS "verified!"
-           FROM users WHERE id = $1 AND deleted_at IS NULL"#,
+        r#"SELECT u.username::text AS "username!", u.email_verified_at IS NOT NULL AS "verified!",
+                  r.total_level AS "total_level?"
+           FROM users u LEFT JOIN player_rank r ON r.user_id = u.id
+           WHERE u.id = $1 AND u.deleted_at IS NULL"#,
         user
     )
     .fetch_optional(conn)
@@ -57,8 +62,10 @@ pub async fn history(
 ) -> Result<Vec<Message>, sqlx::Error> {
     sqlx::query_as!(
         Message,
-        r#"SELECT m.id, m.user_id, u.username::text AS "username!", m.body, m.created_at
+        r#"SELECT m.id, m.user_id, u.username::text AS "username!",
+                  r.total_level AS "total_level?", m.body, m.created_at
            FROM chat_messages m JOIN users u ON u.id = m.user_id
+           LEFT JOIN player_rank r ON r.user_id = m.user_id
            WHERE m.deleted_at IS NULL
              AND ($2::bigint IS NULL OR m.id < $2)
              AND NOT EXISTS (SELECT 1 FROM chat_mutes x

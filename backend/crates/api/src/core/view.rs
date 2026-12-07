@@ -41,6 +41,8 @@ pub struct StateView {
     /// Lifetime counters (GAME_DESIGN §9).
     pub stats: BTreeMap<String, u64>,
     pub rank: RankView,
+    /// Combat stats right now: base + combat level + equipped gear + active buffs (D44).
+    pub combat_stats: BTreeMap<String, f64>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -66,6 +68,18 @@ pub struct InstanceView {
     pub next_tick_at: Option<OffsetDateTime>,
     /// Station jobs, head first.
     pub queue: Vec<JobView>,
+    /// Cost of the next upgrade level; absent at the maximum level or when the equipment has
+    /// no upgrade table (D44). Left out rather than `null`, as the spec says.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next_upgrade: Option<UpgradeCostView>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct UpgradeCostView {
+    /// The level the upgrade reaches.
+    pub level: u32,
+    pub gold: i64,
+    pub items: BTreeMap<String, u64>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -180,6 +194,7 @@ impl StateView {
                         outputs: keys(&j.outputs),
                     })
                     .collect(),
+                next_upgrade: next_upgrade(rules, &i.key, i.upgrade_level),
             })
             .collect();
         let effects = s
@@ -242,6 +257,23 @@ impl StateView {
                 total_xp: s.rank.total_xp,
                 reached_at: to_datetime(s.rank.reached_at),
             },
+            combat_stats: domain::combat::player_stats(s, rules, to_timestamp(now)),
         }
     }
+}
+
+fn next_upgrade(rules: &Rules, key: &domain::ContentKey, level: u32) -> Option<UpgradeCostView> {
+    let table = rules
+        .equipment
+        .get(key)?
+        .upgrade_table
+        .as_ref()
+        .and_then(|t| rules.upgrade_tables.get(t))?;
+    let next = level.checked_add(1).filter(|n| *n <= table.max_level)?;
+    let (gold, items) = domain::actions::equipment::upgrade_cost(table, next).ok()?;
+    Some(UpgradeCostView {
+        level: next,
+        gold: gold.get(),
+        items: keys(&items),
+    })
 }

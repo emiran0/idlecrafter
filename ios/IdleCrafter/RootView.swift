@@ -1,7 +1,7 @@
 import AuthFeature
 import SwiftUI
 
-/// Signed out → the auth flow; signed in → the game (Home arrives in Phase 10).
+/// Signed out → the auth flow; signed in → the game.
 struct RootView: View {
     let app: AppDependencies
 
@@ -10,7 +10,7 @@ struct RootView: View {
         case .signedOut:
             AuthFlowView(model: app.authModel)
         case .signedIn:
-            SignedInView(app: app)
+            MainTabView(app: app)
         }
     }
 }

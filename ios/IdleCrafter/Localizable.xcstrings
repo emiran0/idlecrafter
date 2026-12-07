@@ -1,43 +1,1132 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Connected" : {
+    "%@ %lld/%lld" : {
 
     },
+    "%@ / %@ · +%lld %@ XP" : {
+
+    },
+    "%@ XP" : {
+
+    },
+    "%@ gold" : {
+
+    },
+    "%@ grew stronger" : {
+
+    },
+    "%@ healed %lld" : {
+
+    },
+    "%@ hit for %lld" : {
+
+    },
+    "%@ is muted. You won't see their messages." : {
+
+    },
+    "%@ is stunned" : {
+
+    },
+    "%@ landed a critical hit for %lld!" : {
+
+    },
+    "%@ level %lld" : {
+
+    },
+    "%@ of %@" : {
+
+    },
+    "%@ raised a shield of %lld" : {
+
+    },
+    "%@ reached level %lld!" : {
+
+    },
+    "%@ reached tier %lld" : {
+
+    },
+    "%@ stunned the foe for %lld turns" : {
+
+    },
+    "%@ upgraded to +%lld" : {
+
+    },
+    "%d of %lld tiers" : {
+
+    },
+    "%lld %@ XP" : {
+
+    },
+    "%lld damage over time" : {
+
+    },
+    "%lld energy" : {
+
+    },
+    "%lld energy would be wasted (over the maximum)" : {
+
+    },
+    "%lld gold" : {
+
+    },
+    "%lld of %lld HP" : {
+
+    },
+    "%lld turns · %lld energy" : {
+
+    },
+    "%lld/%lld left · ends %@" : {
+
+    },
+    "+%lld XP" : {
+
+    },
+    "+%lld energy" : {
+
+    },
+    "3–20 characters: a–z, 0–9 and _" : {
+
+    },
+    "6-digit code" : {
+
+    },
+    "A friend request was accepted" : {
+
+    },
+    "A market listing sold" : {
+
+    },
+    "A new code is on its way." : {
+
+    },
+    "A request is already pending." : {
+
+    },
+    "A shield absorbed %lld" : {
+
+    },
+    "About %lld gold" : {
+
+    },
+    "Abuse" : {
+
+    },
+    "Accept" : {
+
+    },
+    "Achievement: %@ (tier %lld)" : {
+
+    },
+    "Achievements" : {
+
+    },
+    "Active" : {
+
+    },
+    "Add a friend" : {
+
+    },
+    "Add a job to %@" : {
+
+    },
+    "Add job" : {
+
+    },
+    "All quests" : {
+
+    },
+    "All tiers reached" : {
+
+    },
+    "Already at the maximum level." : {
+
+    },
+    "An account with that email already exists." : {
+
+    },
+    "App settings" : {
+
+    },
+    "At least 10 characters" : {
+
+    },
+    "Average" : {
+
+    },
+    "Average price by day, with the daily low and high" : {
+
+    },
+    "Battle" : {
+
+    },
+    "Being crafted" : {
+
+    },
+    "Biomes" : {
+
+    },
+    "Bought %lld %@" : {
+
+    },
+    "Bought %lld." : {
+
+    },
+    "Browse" : {
+
+    },
+    "Buy" : {
+
+    },
+    "Can craft" : {
+
+    },
+    "Can't craft yet" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Cancel %@; unmade units are refunded" : {
+
+    },
+    "Cancel listing" : {
+
+    },
+    "Category" : {
+
+    },
+    "Change" : {
+
+    },
+    "Change password" : {
+
+    },
+    "Chat" : {
+
+    },
+    "Cheapest listings" : {
+
+    },
+    "Claim reward" : {
+
+    },
+    "Clear filter" : {
+
+    },
+    "Close" : {
+
+    },
+    "Combat" : {
+
+    },
+    "Comes from" : {
+
+    },
+    "Completed (%lld)" : {
+
+    },
+    "Connected" : {
+      "extractionState" : "stale"
+    },
     "Content" : {
+      "extractionState" : "stale"
+    },
+    "Count: %lld" : {
+
+    },
+    "Craft %@" : {
+
+    },
+    "Craft (tier %lld)" : {
+
+    },
+    "Craft equipment" : {
+
+    },
+    "Craft equipment in other skills to unlock this one." : {
+
+    },
+    "Craft gear in Skills." : {
+
+    },
+    "Craft · %@" : {
+
+    },
+    "Crafted %lld %@" : {
+
+    },
+    "Crafting" : {
+
+    },
+    "Create account" : {
+
+    },
+    "Current password" : {
+
+    },
+    "Day" : {
+
+    },
+    "Decline" : {
+
+    },
+    "Defeat %@" : {
+
+    },
+    "Defeated" : {
+
+    },
+    "Defeated %@" : {
+
+    },
+    "Delete account" : {
+
+    },
+    "Delete for good" : {
+
+    },
+    "Delete your account?" : {
+
+    },
+    "Deletes your account and game data for good. Chat messages you sent are removed." : {
+
+    },
+    "Deliver %@" : {
+
+    },
+    "Difficulty" : {
+
+    },
+    "Done" : {
+
+    },
+    "Done! Claim your reward to open the next step." : {
+
+    },
+    "Drop · %@" : {
+
+    },
+    "Drops" : {
+
+    },
+    "Eat" : {
+
+    },
+    "Eat %@ (+%lld)" : {
 
     },
     "Email" : {
 
     },
+    "Email or username" : {
+
+    },
+    "Email verified" : {
+
+    },
+    "Encyclopaedia" : {
+
+    },
+    "Energy" : {
+
+    },
+    "Energy cost" : {
+
+    },
+    "Enter a valid email address." : {
+
+    },
+    "Enter a valid quantity." : {
+
+    },
+    "Enter the 6-digit code we emailed you. You can play without it; the market and chat need it." : {
+
+    },
+    "Equipment" : {
+
+    },
+    "Equipped" : {
+
+    },
+    "Fight" : {
+
+    },
+    "Fight again" : {
+
+    },
+    "Forgot password?" : {
+
+    },
+    "Found in" : {
+
+    },
+    "Friends" : {
+
+    },
     "Game" : {
+
+    },
+    "Gold" : {
+
+    },
+    "High" : {
+
+    },
+    "Home" : {
 
     },
     "IdleCrafter" : {
 
     },
+    "If an account exists for that email, a code is on its way." : {
+
+    },
+    "Inventory" : {
+
+    },
+    "It isn't ready yet." : {
+
+    },
+    "Items" : {
+
+    },
+    "Kind" : {
+
+    },
+    "Last 90 days" : {
+
+    },
+    "Later" : {
+
+    },
+    "Leaderboard" : {
+
+    },
+    "Level" : {
+
+    },
+    "Level %lld" : {
+
+    },
+    "List" : {
+
+    },
+    "List %@ on the market" : {
+
+    },
+    "List on the market" : {
+
+    },
+    "List something from your inventory." : {
+
+    },
+    "Listed for %lld hours. Items are held until they sell; cancel any time." : {
+
+    },
+    "Listed. Items are held until they sell or you cancel." : {
+
+    },
+    "Listing cancelled; the items are back in your bags." : {
+
+    },
+    "Listings" : {
+
+    },
     "Live updates" : {
+      "extractionState" : "stale"
+    },
+    "Load older messages" : {
+
+    },
+    "Loadout" : {
+
+    },
+    "Loadout and stats" : {
+
+    },
+    "Log in" : {
 
     },
     "Log out" : {
 
     },
+    "Log out everywhere" : {
+
+    },
     "Log out on all devices" : {
 
     },
+    "Log out on all devices?" : {
+
+    },
+    "Loot" : {
+
+    },
+    "Lost to %@" : {
+
+    },
+    "Low" : {
+
+    },
+    "Lv %lld" : {
+
+    },
+    "Market" : {
+
+    },
+    "Max level" : {
+
+    },
+    "Max owned" : {
+
+    },
+    "Maximum level" : {
+
+    },
+    "Message" : {
+
+    },
+    "Monster strength" : {
+
+    },
+    "Monsters" : {
+
+    },
+    "More info" : {
+
+    },
+    "Mute %@" : {
+
+    },
+    "Muted players" : {
+
+    },
+    "My listings" : {
+
+    },
+    "Needs %@" : {
+
+    },
+    "Needs %@ level %lld" : {
+
+    },
+    "Needs a tier %lld station" : {
+
+    },
+    "Needs level" : {
+
+    },
+    "New %@" : {
+
+    },
+    "New friend request" : {
+
+    },
+    "New job" : {
+
+    },
+    "New password" : {
+
+    },
+    "New password (10+ characters)" : {
+
+    },
+    "New quest: %@" : {
+
+    },
+    "New quests open as you level up." : {
+
+    },
+    "Next roll" : {
+
+    },
+    "No achievements" : {
+
+    },
+    "No active listings" : {
+
+    },
+    "No friends yet" : {
+
+    },
+    "No messages yet" : {
+
+    },
+    "No player with that name." : {
+
+    },
+    "No quests" : {
+
+    },
+    "No recipes" : {
+
+    },
+    "No skills yet" : {
+
+    },
+    "No trades yet" : {
+
+    },
+    "Nobody is muted" : {
+
+    },
+    "Not enough energy" : {
+
+    },
+    "Not enough energy. Eat a meal first." : {
+
+    },
+    "Not enough gold" : {
+
+    },
+    "Not enough materials" : {
+
+    },
+    "Not that many are left." : {
+
+    },
     "Not verified" : {
+      "extractionState" : "stale"
+    },
+    "Note (optional)" : {
+
+    },
+    "Nothing for sale" : {
+
+    },
+    "Nothing for this slot" : {
+
+    },
+    "Nothing here yet" : {
+
+    },
+    "Nothing yet. Things you make, sell and win show up here." : {
 
     },
     "Offline" : {
+      "extractionState" : "stale"
+    },
+    "Other" : {
+
+    },
+    "Owned %lld/%lld" : {
+
+    },
+    "Password" : {
+
+    },
+    "Password changed. Log in with your new password." : {
+
+    },
+    "Password changed. Other devices were signed out." : {
+
+    },
+    "Pay %lld gold" : {
+
+    },
+    "Pending" : {
+
+    },
+    "Playing since" : {
+
+    },
+    "Price history: %@" : {
+
+    },
+    "Price per unit" : {
+
+    },
+    "Privacy policy" : {
+
+    },
+    "Produce %@" : {
+
+    },
+    "Produced %lld %@" : {
+
+    },
+    "Producers" : {
+
+    },
+    "Profile" : {
+
+    },
+    "Progress" : {
+
+    },
+    "Quantity sold by day" : {
+
+    },
+    "Quantity: %lld" : {
+
+    },
+    "Quest" : {
+
+    },
+    "Quest complete: %@. Claim your reward!" : {
+
+    },
+    "Quest material: can't be traded or sold" : {
+
+    },
+    "Quest material: it can't be traded or sold." : {
+
+    },
+    "Quests" : {
+
+    },
+    "Queue" : {
+
+    },
+    "Queue slots" : {
+
+    },
+    "Quick-sell" : {
+
+    },
+    "Reach %@ level %lld" : {
+
+    },
+    "Reason" : {
+
+    },
+    "Recent" : {
+
+    },
+    "Recent trades" : {
+
+    },
+    "Recipe" : {
+
+    },
+    "Recipes" : {
+
+    },
+    "Remove" : {
+
+    },
+    "Remove %@" : {
+
+    },
+    "Remove friend" : {
+
+    },
+    "Remove friend?" : {
+
+    },
+    "Report" : {
+
+    },
+    "Report message" : {
+
+    },
+    "Request sent to %@." : {
+
+    },
+    "Requests for you" : {
+
+    },
+    "Reset password" : {
+
+    },
+    "Restores" : {
+
+    },
+    "Rewards: %@" : {
+
+    },
+    "Run %@" : {
+
+    },
+    "Running" : {
+
+    },
+    "Say hello!" : {
+
+    },
+    "Search" : {
+
+    },
+    "Search items" : {
+
+    },
+    "Section" : {
+
+    },
+    "Sell" : {
+
+    },
+    "Sell %@" : {
+
+    },
+    "Sell on the market" : {
+
+    },
+    "Sell to the game" : {
+
+    },
+    "Sell yours" : {
+
+    },
+    "Send" : {
+
+    },
+    "Send a new code" : {
+
+    },
+    "Send a request by username." : {
+
+    },
+    "Send code" : {
+
+    },
+    "Send friend request" : {
+
+    },
+    "Send report" : {
+
+    },
+    "Sent" : {
+
+    },
+    "Set password" : {
+
+    },
+    "Skills" : {
+
+    },
+    "Skip" : {
+
+    },
+    "Slot" : {
+
+    },
+    "Social" : {
+
+    },
+    "Sold" : {
+
+    },
+    "Sold %lld %@" : {
+
+    },
+    "Sold %lld %@ for %lld gold" : {
+
+    },
+    "Sold %lld." : {
+
+    },
+    "Sold by %@" : {
+
+    },
+    "Something went wrong. Please try again." : {
+
+    },
+    "Spam" : {
+
+    },
+    "Start a producer in Skills" : {
+
+    },
+    "Start a producer in Skills." : {
+
+    },
+    "Stations" : {
+
+    },
+    "Stats" : {
+
+    },
+    "Stops at %@ of each item" : {
+
+    },
+    "Takes %@" : {
+
+    },
+    "Thanks. A moderator will look at it." : {
+
+    },
+    "That can't be crafted." : {
+
+    },
+    "That can't be used this way." : {
+
+    },
+    "That code is wrong or has expired." : {
+
+    },
+    "That isn't equipped." : {
+
+    },
+    "That item can't be traded or sold." : {
+
+    },
+    "That item can't be used." : {
+
+    },
+    "That listing is gone." : {
+
+    },
+    "That listing isn't valid." : {
+
+    },
+    "That listing was just sold or closed." : {
+
+    },
+    "That message is gone." : {
+
+    },
+    "That message is too long." : {
+
+    },
+    "That needs a different tier." : {
+
+    },
+    "That no longer exists." : {
+
+    },
+    "That note is too long." : {
+
+    },
+    "That number is too large." : {
+
+    },
+    "That password is wrong." : {
+
+    },
+    "That price is out of range." : {
+
+    },
+    "That quest isn't open yet." : {
+
+    },
+    "That request is gone." : {
+
+    },
+    "That username is taken." : {
+
+    },
+    "That username isn't available." : {
+
+    },
+    "That's still locked." : {
+
+    },
+    "The friend list is full." : {
+
+    },
+    "The game data changed. Pull to refresh." : {
+
+    },
+    "The quest isn't finished yet." : {
+
+    },
+    "This can't be undone." : {
+
+    },
+    "This station's queue is full." : {
+
+    },
+    "This station's tier is too low for that recipe." : {
+
+    },
+    "Tier %d" : {
+
+    },
+    "Tier %d · +%d" : {
+
+    },
+    "Tier %d · queue %lld/%lld" : {
+
+    },
+    "Tier %lld" : {
+
+    },
+    "Tier %lld +%lld" : {
+
+    },
+    "Tier %lld · %@" : {
+
+    },
+    "Too many attempts. Wait a moment and try again." : {
+
+    },
+    "Top players" : {
+
+    },
+    "Total" : {
+
+    },
+    "Total level %lld" : {
+
+    },
+    "Type a message first." : {
+
+    },
+    "Unequip" : {
+
+    },
+    "Unequip or disable it, and wait for its queue to finish, first." : {
+
+    },
+    "Unmute" : {
+
+    },
+    "Upgrade %@ to +%lld" : {
+
+    },
+    "Upgrade to +%d" : {
+
+    },
+    "Upgrade to tier %lld" : {
+
+    },
+    "Upgrade · %@" : {
+
+    },
+    "Upgrades" : {
+
+    },
+    "Use" : {
+
+    },
+    "Use %@" : {
+
+    },
+    "Use 10–128 characters and avoid common passwords." : {
+
+    },
+    "Used %lld." : {
+
+    },
+    "Used %lld. %lld energy was over the maximum." : {
+
+    },
+    "Used for" : {
 
     },
     "Username" : {
 
     },
+    "Usernames are 3–20 characters: letters, digits and _." : {
+
+    },
+    "Value" : {
+
+    },
     "Verified" : {
+      "extractionState" : "stale"
+    },
+    "Verify" : {
 
     },
     "Verify email" : {
+      "extractionState" : "stale"
+    },
+    "Verify your email" : {
+
+    },
+    "Verify your email first." : {
+
+    },
+    "Victory!" : {
+
+    },
+    "Volume" : {
+
+    },
+    "Waiting" : {
+
+    },
+    "We'll email you a 6-digit code." : {
+
+    },
+    "Win fights in %@ (%@)" : {
+
+    },
+    "Wrong username, email or password." : {
+
+    },
+    "XP" : {
+
+    },
+    "You" : {
+
+    },
+    "You already claimed that reward." : {
+
+    },
+    "You already have as many of those as you can." : {
+
+    },
+    "You already reported that message." : {
+
+    },
+    "You aren't friends." : {
+
+    },
+    "You can't add yourself." : {
+
+    },
+    "You can't buy your own listing." : {
+
+    },
+    "You can't mute yourself." : {
+
+    },
+    "You can't report your own message." : {
+
+    },
+    "You don't have enough gold." : {
+
+    },
+    "You don't have enough of the items needed." : {
+
+    },
+    "You get %@ gold after the %lld%% fee" : {
+
+    },
+    "You have %@ gold" : {
+
+    },
+    "You have too many pending requests." : {
+
+    },
+    "You lost only the energy. Eat a meal, gear up and try again." : {
+
+    },
+    "You're already friends." : {
+
+    },
+    "You're now friends with %@." : {
+
+    },
+    "You're offline. Check your connection and try again." : {
+
+    },
+    "Your bags are empty" : {
+
+    },
+    "Your email is already verified." : {
+
+    },
+    "Your level is too low for that." : {
+
+    },
+    "Your mute list is full." : {
+
+    },
+    "Your session ended. Please log in again." : {
+
+    },
+    "of %@ players" : {
+
+    },
+    "quest “%@”" : {
+
+    },
+    "vs" : {
 
     }
   },

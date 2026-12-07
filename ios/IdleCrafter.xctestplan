@@ -69,6 +69,97 @@
         "identifier": "AuthFeatureTests",
         "name": "AuthFeatureTests"
       }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/GameState",
+        "identifier": "GameStateTests",
+        "name": "GameStateTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/Features/HomeFeature",
+        "identifier": "HomeFeatureTests",
+        "name": "HomeFeatureTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/Features/SkillsFeature",
+        "identifier": "SkillsFeatureTests",
+        "name": "SkillsFeatureTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/Features/InventoryFeature",
+        "identifier": "InventoryFeatureTests",
+        "name": "InventoryFeatureTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/Features/CombatFeature",
+        "identifier": "CombatFeatureTests",
+        "name": "CombatFeatureTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/Features/QuestsFeature",
+        "identifier": "QuestsFeatureTests",
+        "name": "QuestsFeatureTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/Features/AchievementsFeature",
+        "identifier": "AchievementsFeatureTests",
+        "name": "AchievementsFeatureTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/Features/LeaderboardFeature",
+        "identifier": "LeaderboardFeatureTests",
+        "name": "LeaderboardFeatureTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/Features/FriendsFeature",
+        "identifier": "FriendsFeatureTests",
+        "name": "FriendsFeatureTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/Features/MarketFeature",
+        "identifier": "MarketFeatureTests",
+        "name": "MarketFeatureTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/Features/ChatFeature",
+        "identifier": "ChatFeatureTests",
+        "name": "ChatFeatureTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/Features/ProfileFeature",
+        "identifier": "ProfileFeatureTests",
+        "name": "ProfileFeatureTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/Features/EncyclopediaFeature",
+        "identifier": "EncyclopediaFeatureTests",
+        "name": "EncyclopediaFeatureTests"
+      }
     }
   ],
   "version": 1

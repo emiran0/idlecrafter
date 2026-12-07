@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.username::text AS \"username!\", u.email_verified_at IS NOT NULL AS \"verified!\",\n                  r.total_level AS \"total_level?\"\n           FROM users u LEFT JOIN player_rank r ON r.user_id = u.id\n           WHERE u.id = $1 AND u.deleted_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "username!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "verified!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "total_level?",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "player_rank",
+            "name": "total_level"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      true
+    ]
+  },
+  "hash": "f4d3fedd3682d1548e6167a98ea7e00f5bf5df80c665c8e4e251910c85caf71f"
+}

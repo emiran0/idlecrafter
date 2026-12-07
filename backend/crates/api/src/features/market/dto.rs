@@ -60,6 +60,7 @@ pub struct TradeView {
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 pub struct BrowseQuery {
     /// Only this item (or equipment) key.
     pub item: Option<String>,
@@ -109,6 +110,7 @@ pub struct MyTrade {
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 pub struct HistoryQuery {
     pub item: String,
     /// RFC 3339; default 30 days before `to`.

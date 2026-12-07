@@ -23,17 +23,18 @@ ios/
     ├── APIClient/                  # generated from openapi/openapi.json + middlewares
     ├── Core/                       # AuthStore, KeychainStore, AppEnvironment, Logger, Clock, errors
     ├── AssetCache/                 # icon download, disk and memory cache
-    ├── GameContent/                # content bundle model, lookup by key, ETag refresh
+    ├── GameContent/                # content bundle, typed views (Typed.swift), lookup by key, ETag refresh
+    ├── GameState/                  # GameStore (/me/state snapshot), GameActions, ActionRunner, events, tutorial guide (D43)
     ├── Realtime/                   # WebSocket client, ticket, heartbeat, reconnect, event stream
-    ├── DesignSystem/               # colours, typography (Audiowide), PixelIcon, buttons, progress, cards
+    ├── DesignSystem/               # colours, typography (Audiowide), PixelIcon, game components (GameComponents.swift)
     └── Features/
-        ├── AuthFeature/  HomeFeature/  ProductionFeature/  CraftingFeature/
-        ├── EquipmentFeature/  CombatFeature/  InventoryFeature/  QuestsFeature/
-        ├── AchievementsFeature/  LeaderboardFeature/  FriendsFeature/
+        ├── AuthFeature/  HomeFeature/  SkillsFeature/  InventoryFeature/  CombatFeature/
+        ├── QuestsFeature/  AchievementsFeature/  LeaderboardFeature/  FriendsFeature/
         ├── MarketFeature/  ChatFeature/  ProfileFeature/  EncyclopediaFeature/
 ```
-- Features depend on `Core`, `APIClient`, `GameContent`, `AssetCache`, `DesignSystem` and `Realtime`, **never on other features**. Navigation between features goes through route enums owned by the app target.
-- Each feature exposes one entry `View` and its `@Observable` model. Its dependencies are injected through `Environment`.
+- Features depend on `Core`, `APIClient`, `GameContent`, `GameState` and `DesignSystem`, **never on other features**. Navigation between features goes through closures and sheets owned by the app target (`MainTabView`: `AppTab`, `AppSheet`).
+- `SkillsFeature` holds producers, stations, recipes and equipment crafting; `CombatFeature` holds biomes, fights, the battle replay and the loadout/upgrades (D43).
+- Each feature exposes its entry `View` and, where it has state of its own, an `@Observable` model. `GameStore`, `ContentStore` and the icon provider come from `Environment`; gameplay writes go through `GameActions` (shared, implemented by the app in `GameServices.swift`) via an `ActionRunner`; a feature's other endpoints sit behind its own small service protocol.
 
 ## 3. Build configurations
 
@@ -65,13 +66,16 @@ The URLs live in `.xcconfig` files (`API_BASE_URL`) and reach Info.plist as `ICA
 
 ## 5. State and sync
 
-- `GameStore` (`@Observable`, `@MainActor`) holds the latest server snapshot from `/me/state`. Feature models read from it.
+- `GameStore` (`GameState` package, `@Observable`, `@MainActor`) holds the latest server snapshot from `/me/state` as a `PlayerSnapshot` (a reshaping of the generated `StateView`, never game logic). Feature views read from it. An older response never replaces a newer state (`settled_at`).
 - **No polling.** Sync happens:
-  - at launch and when returning to the foreground (`scenePhase`),
-  - after every mutation (the response carries the updated state),
-  - on WebSocket `player.event` messages (craft done, level up, quest progress, item sold, friend request),
-  - after every (re)connect of the socket: delivery is live-only, so refetch `/me/state` and chat history (BACKEND §4). Drop frames whose `seq` was already seen.
-- Progress bars and timers are computed locally from server timestamps (`next_completion_at`, `tick_seconds`) using `TimelineView`. A resync happens when a timer completes.
+  - at launch and when returning to the foreground (`scenePhase`), and on pull to refresh,
+  - after every mutation (the response carries the updated state and its events),
+  - on WebSocket `player.event` frames (the frame triggers a sync; only friend and market notes are shown as news, gameplay events already came with the response),
+  - after every (re)connect of the socket: delivery is live-only, so refetch `/me/state` and chat history (BACKEND §4). Drop frames whose `seq` was already seen,
+  - once when the next visible timer ends: an instance being crafted, a station's whole head job, a buff running out. Producer ticks don't count (a local countdown shows them; production appears at the next sync).
+- Progress bars and timers are computed locally from server timestamps (`next_tick_at`, `unit_started_at`, `ready_at`) using `TimelineView`, corrected by the server/device clock skew of the last state.
+- Event lines (Home's "recent", toasts for level-ups, ready quests and achievements) are summaries of the domain events (`GameEvent.lines`); production is totalled per item.
+- **Tutorial guidance**: `TutorialGuide` finds the first open quest of the lowest-ordered quest group and its first unmet goal's objective *kind*; controls mark themselves with `.tutorialHighlight("craft_items", subjects: [...])`, which adds a pulsing outline and a TipKit popover while that step is active and the control is on screen. No quest keys in code.
 - Content: `GameContent` loads the cached bundle from disk first, then refreshes `/content` with `If-None-Match`.
 
 ## 6. Asset cache (icons)
@@ -100,7 +104,7 @@ The URLs live in `.xcconfig` files (`API_BASE_URL`) and reach Info.plist as `ICA
 |---|---|
 | Design | Human Interface Guidelines, the iOS 26 Liquid Glass materials for bars and sheets, SF Symbols for UI chrome (pixel icons for game objects) |
 | Accessibility | Dynamic Type, VoiceOver labels on every icon and control, Reduce Motion respected in battle animation, sufficient contrast |
-| Localization | String Catalogs (`Localizable.xcstrings`), English first, no concatenated strings |
+| Localization | String Catalogs (`Localizable.xcstrings`), English first, no concatenated strings. After adding strings, build and run `ios/scripts/sync-strings.py` (CI runs `--check`): every key goes into the app's catalog, where `Text("…")` resolves even inside packages (D43) |
 | Charts | Swift Charts for market price history and XP graphs |
 | Onboarding | TipKit tips that align with the tutorial quests |
 | Testing | Swift Testing (`@Test`) for models and services, XCUITest for the main flows, previews with mock stores |
@@ -111,11 +115,11 @@ The URLs live in `.xcconfig` files (`API_BASE_URL`) and reach Info.plist as `ICA
 
 ## 9. Testing
 
-- A unit test for every feature model with a mock `APIClient` (protocol-based transport stub).
+- A unit test for every feature model or its display logic, against stub services (`RecordingActions`, `FixedStateService`) and the fixture content/state (`ContentBundle.fixture`, `StateFixture`), which previews use too.
 - `AuthStore`: refresh single-flight, logout on refresh failure, Keychain round-trip.
 - `AssetCache`: a known hash is never re-requested, concurrent requests are de-duplicated, eviction after sync.
 - `Realtime`: reconnect backoff, heartbeat timeout.
 - Run everything with `ios/scripts/test.sh [simulator]` (one `xcodebuild -workspace` session). Package tests only join the plan through the workspace, and they use plain `import` (no `@testable`): Xcode builds packages without testability under our custom configuration names, so tests see `public`/`package` API only. Keychain tests live in the app-hosted `IdleCrafterTests`.
-- The live UI test (`testRegisterLogOutAndLogIn`) needs the backend on `localhost:8080` and `TEST_RUNNER_IDLECRAFTER_LIVE_BACKEND=1` in the environment; otherwise it's skipped.
-- UI tests: register, then the first three tutorial quests; craft and wait; cook, eat and fight.
-- CI runs `xcodebuild test` on the iOS 26 simulator on a macOS runner.
+- The live UI tests need the backend on `localhost:8080` started with `ios/scripts/ui-backend.sh` (real rules, faster clock, a starting kit with a stove and trout; D45) and `TEST_RUNNER_IDLECRAFTER_LIVE_BACKEND=1` in the environment; otherwise they're skipped. They launch the app with `-uitest-signed-out` and `-uitest-no-tips`.
+- UI tests: register, log out and log in; the first three tutorial quests (craft, produce, sell); cook, eat and fight.
+- CI runs `xcodebuild test` on the iOS 26 simulator on a macOS runner, with Postgres and the API on the runner so the live flows run too (D45), then `sync-strings.py --check`.

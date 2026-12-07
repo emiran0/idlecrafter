@@ -6,6 +6,15 @@ public struct RealtimeMessage: Sendable, Equatable {
     public let type: String
     public let seq: Int64?
     public let data: JSONValue
+    /// Echo of the client frame's `ref`, on `error` frames.
+    public let ref: String?
+
+    public init(type: String, seq: Int64?, data: JSONValue, ref: String? = nil) {
+        self.type = type
+        self.seq = seq
+        self.data = data
+        self.ref = ref
+    }
 }
 
 public enum RealtimeEvent: Sendable, Equatable {
@@ -148,7 +157,8 @@ public actor RealtimeClient {
             }
             let seq = frame["seq"]?.int64Value
             if let seq, !remember(seq) { continue }
-            continuation.yield(.message(RealtimeMessage(type: type, seq: seq, data: frame["data"] ?? .null)))
+            continuation.yield(
+                .message(RealtimeMessage(type: type, seq: seq, data: frame["data"] ?? .null, ref: frame["ref"]?.stringValue)))
         }
         throw CancellationError()
     }

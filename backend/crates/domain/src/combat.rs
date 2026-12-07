@@ -77,6 +77,12 @@ pub struct BattleLog {
     pub turns: u32,
     pub player_hp: u64,
     pub monster_hp: u64,
+    /// Starting (maximum) HP of each side, for HP bars. Absent in reports stored before it
+    /// existed (D44).
+    #[serde(default)]
+    pub player_max_hp: u64,
+    #[serde(default)]
+    pub monster_max_hp: u64,
     pub entries: Vec<LogEntry>,
 }
 
@@ -416,6 +422,8 @@ pub fn simulate(
         turns: b.turn,
         player_hp: b.p.hp,
         monster_hp: b.m.hp,
+        player_max_hp: b.p.max_hp,
+        monster_max_hp: b.m.max_hp,
         entries: b.log,
     }
 }

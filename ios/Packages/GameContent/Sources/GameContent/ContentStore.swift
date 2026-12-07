@@ -8,6 +8,13 @@ public struct ContentBundle: Sendable, Codable, Equatable {
     public let config: JSONValue
     public let entries: [String: [JSONValue]]
     public let icons: [String: URL]
+
+    public init(version: String, config: JSONValue, entries: [String: [JSONValue]], icons: [String: URL]) {
+        self.version = version
+        self.config = config
+        self.entries = entries
+        self.icons = icons
+    }
 }
 
 /// One content entry (an item, a category, a monster…), looked up by key.
@@ -16,7 +23,8 @@ public struct ContentEntry: Sendable, Equatable {
     public let key: String
     public let raw: JSONValue
 
-    public var name: String? { raw["name"]?.stringValue }
+    /// `name`, or a quest's `title`.
+    public var name: String? { raw["name"]?.stringValue ?? raw["title"]?.stringValue }
     public var category: String? { raw["category"]?.stringValue }
 }
 
@@ -34,10 +42,18 @@ public typealias ContentFetcher = @Sendable (_ etag: String?) async throws -> Co
 @Observable
 public final class ContentStore {
     public private(set) var bundle: ContentBundle?
+    /// Typed lists of the current bundle (`Typed.swift`).
+    public private(set) var catalog = Catalog()
     @ObservationIgnored private var index: [String: ContentEntry] = [:]
     @ObservationIgnored private var etag: String?
     @ObservationIgnored private let directory: URL
     @ObservationIgnored private let fetcher: ContentFetcher
+
+    /// For previews and tests: a store holding `bundle`, never fetching.
+    public convenience init(preview bundle: ContentBundle) {
+        self.init(directory: URL.temporaryDirectory.appending(path: "preview-content")) { _ in .notModified }
+        apply(bundle)
+    }
 
     public init(directory: URL, fetcher: @escaping ContentFetcher) {
         self.directory = directory
@@ -88,13 +104,17 @@ public final class ContentStore {
     private func apply(_ b: ContentBundle) {
         var idx: [String: ContentEntry] = [:]
         // Sorted, so a key shared by two kinds resolves the same way every time.
+        // A key can be shared (a monster and its loot table): the entry with a name wins.
         for kind in b.entries.keys.sorted() {
             for raw in b.entries[kind] ?? [] {
-                guard let key = raw["key"]?.stringValue, idx[key] == nil else { continue }
-                idx[key] = ContentEntry(kind: kind, key: key, raw: raw)
+                guard let key = raw["key"]?.stringValue else { continue }
+                let entry = ContentEntry(kind: kind, key: key, raw: raw)
+                if let existing = idx[key], existing.name != nil || entry.name == nil { continue }
+                idx[key] = entry
             }
         }
         index = idx
+        catalog = Catalog(b) { key in idx[key]?.name ?? key }
         bundle = b
     }
 

@@ -10,6 +10,7 @@ pub struct SendMessage {
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 pub struct HistoryQuery {
     /// Messages older than this id (from `next_before`).
     pub before: Option<i64>,
@@ -22,6 +23,8 @@ pub struct ChatMessage {
     pub id: i64,
     pub user_id: Uuid,
     pub username: String,
+    /// The author's total level; absent until they have played.
+    pub total_level: Option<i64>,
     /// Plain text; render it verbatim (no markdown or links).
     pub body: String,
     #[serde(with = "time::serde::rfc3339")]

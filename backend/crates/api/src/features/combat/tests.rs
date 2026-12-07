@@ -81,6 +81,8 @@ async fn cook_eat_fight(pool: db::PgPool) {
         energy - u64::from(needed)
     );
     assert!(b["log"]["entries"].is_array());
+    assert!(b["log"]["player_max_hp"].as_u64().unwrap() > 0);
+    assert!(b["log"]["monster_max_hp"].as_u64().unwrap() > 0);
     let won = b["log"]["won"].as_bool().unwrap();
     let loot_gold = b["gold"].as_i64().unwrap();
     assert_eq!(

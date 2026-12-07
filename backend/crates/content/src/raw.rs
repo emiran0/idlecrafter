@@ -8,8 +8,8 @@ use crate::source::Sources;
 pub struct RawEntry {
     /// The section name (`item`, `producer`, …) or `config`.
     pub kind: String,
-    /// The entry's `key`. Producers have none and use `<equipment>@<tier>`; the config
-    /// entry is `config`.
+    /// The entry's `key`. Producers have none and use `<equipment>@<tier>`; consumables use
+    /// their `item`; the config entry is `config`.
     pub key: String,
     pub deprecated: bool,
     pub data: toml::Table,
@@ -74,6 +74,10 @@ fn entry_key(section: &str, data: &toml::Table) -> Option<String> {
     if let Some(key) = data.get("key").and_then(toml::Value::as_str) {
         return Some(key.to_owned());
     }
+    // A consumable describes the item it's named after (meals and potions: their effects).
+    if section == "consumable" {
+        return data.get("item")?.as_str().map(str::to_owned);
+    }
     if section == "producer" {
         let equipment = data.get("equipment")?.as_str()?;
         let tier = data.get("tier")?.as_integer()?;
@@ -98,7 +102,7 @@ mod tests {
     }
 
     #[test]
-    fn collects_sections_config_and_producer_keys() {
+    fn collects_sections_config_producer_and_consumable_keys() {
         let s = sources(&[
             ("config.toml", "a = 1\n"),
             (
@@ -110,6 +114,10 @@ mod tests {
                 "[[producer]]\nequipment = \"m.pick\"\ntier = 2\n",
             ),
             ("categories/m.toml", "[category]\nkey = \"mining\"\n"),
+            (
+                "consumables/meals.toml",
+                "[[consumable]]\nitem = \"c.stew\"\neffects = []\n",
+            ),
             ("items/README.md", "[[item]]\nkey = \"nope\"\n"),
             ("assets/icons/m.ore.png", "png"),
         ]);
@@ -123,6 +131,7 @@ mod tests {
             [
                 ("category", "mining", false),
                 ("config", "config", false),
+                ("consumable", "c.stew", false),
                 ("item", "m.old", true),
                 ("item", "m.ore", false),
                 ("producer", "m.pick@2", false),

@@ -1,7 +1,27 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ gold" : {
 
+    },
+    "%@ of %@" : {
+
+    },
+    "Claim reward" : {
+
+    },
+    "Energy" : {
+
+    },
+    "Level %lld" : {
+
+    },
+    "Max level" : {
+
+    },
+    "Progress" : {
+
+    }
   },
   "version" : "1.0"
 }

@@ -4,20 +4,20 @@ Old repos: `emiran0/IdleCrafterApp` (SwiftUI) and `emiran0/IdleCrafter-Backend` 
 
 ## Features to keep (parity checklist)
 
-Boxes are ticked when both the API and the app have them. API status: register/login/current user (Phase 3); starting kit, categories, producers with caps, station crafting, tool crafting and tier-ups with level gates and max instances, enable/disable, quick-sell and the content needed for "can craft" lists all pass as API tests (Phase 4). Market and chat come in Phases 7–8; the screens in Phase 10.
+Boxes are ticked when both the API and the app have them. API status: register/login/current user (Phase 3); starting kit, categories, producers with caps, station crafting, tool crafting and tier-ups with level gates and max instances, enable/disable, quick-sell and the content needed for "can craft" lists all pass as API tests (Phase 4). Market and chat came in Phases 7–8, every screen in Phase 10.
 
-- [ ] Register, login, current user
-- [ ] Starting kit (the player tool + 10 stone)
-- [ ] Categories with XP and levels (10 levels each in the old data)
-- [ ] Passive producers with probabilities, resource inputs, storage caps
-- [ ] Timed item crafting on stations
-- [ ] Tool crafting and tier upgrades with a category-level gate; multi-instance tools with a maximum count
-- [ ] Enable/disable tools
-- [ ] Inventory grouped by category, quick-sell to the game
-- [ ] Tool and item recipe lists showing "can craft"
-- [ ] Market: list (escrow, expiry), partial buy, my listings, cancel, price history
-- [ ] Global chat showing username and level
-- [ ] App: Info/encyclopaedia, Chat, Categories, Market, Profile (image, settings, change password, privacy policy)
+- [x] Register, login, current user
+- [x] Starting kit (the player tool + 10 stone)
+- [x] Categories with XP and levels (10 levels each in the old data)
+- [x] Passive producers with probabilities, resource inputs, storage caps
+- [x] Timed item crafting on stations
+- [x] Tool crafting and tier upgrades with a category-level gate; multi-instance tools with a maximum count
+- [x] Enable/disable tools
+- [x] Inventory grouped by category, quick-sell to the game
+- [x] Tool and item recipe lists showing "can craft"
+- [x] Market: list (escrow, expiry), partial buy, my listings, cancel, price history
+- [x] Global chat showing username and level
+- [x] App: Info/encyclopaedia, Chat, Categories, Market, Profile (image, settings, change password, privacy policy). The profile image is a generated avatar (no upload API); the privacy policy link appears once `PRIVACY_POLICY_URL` is set (domain pending, D20)
 
 ## Old content (to convert)
 

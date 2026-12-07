@@ -1,16 +1,91 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "A request is already pending." : {
+
+    },
+    "Already at the maximum level." : {
+
+    },
     "An account with that email already exists." : {
 
     },
     "Enter a valid email address." : {
 
     },
+    "Enter a valid quantity." : {
+
+    },
+    "It isn't ready yet." : {
+
+    },
+    "No player with that name." : {
+
+    },
+    "Not enough energy. Eat a meal first." : {
+
+    },
+    "Not that many are left." : {
+
+    },
     "Something went wrong. Please try again." : {
 
     },
+    "That can't be crafted." : {
+
+    },
+    "That can't be used this way." : {
+
+    },
     "That code is wrong or has expired." : {
+
+    },
+    "That isn't equipped." : {
+
+    },
+    "That item can't be traded or sold." : {
+
+    },
+    "That item can't be used." : {
+
+    },
+    "That listing is gone." : {
+
+    },
+    "That listing isn't valid." : {
+
+    },
+    "That listing was just sold or closed." : {
+
+    },
+    "That message is gone." : {
+
+    },
+    "That message is too long." : {
+
+    },
+    "That needs a different tier." : {
+
+    },
+    "That no longer exists." : {
+
+    },
+    "That note is too long." : {
+
+    },
+    "That number is too large." : {
+
+    },
+    "That password is wrong." : {
+
+    },
+    "That price is out of range." : {
+
+    },
+    "That quest isn't open yet." : {
+
+    },
+    "That request is gone." : {
 
     },
     "That username is taken." : {
@@ -19,7 +94,31 @@
     "That username isn't available." : {
 
     },
+    "That's still locked." : {
+
+    },
+    "The friend list is full." : {
+
+    },
+    "The game data changed. Pull to refresh." : {
+
+    },
+    "The quest isn't finished yet." : {
+
+    },
+    "This station's queue is full." : {
+
+    },
+    "This station's tier is too low for that recipe." : {
+
+    },
     "Too many attempts. Wait a moment and try again." : {
+
+    },
+    "Type a message first." : {
+
+    },
+    "Unequip or disable it, and wait for its queue to finish, first." : {
 
     },
     "Use 10–128 characters and avoid common passwords." : {
@@ -28,13 +127,58 @@
     "Usernames are 3–20 characters: letters, digits and _." : {
 
     },
+    "Verify your email first." : {
+
+    },
     "Wrong username, email or password." : {
+
+    },
+    "You already claimed that reward." : {
+
+    },
+    "You already have as many of those as you can." : {
+
+    },
+    "You already reported that message." : {
+
+    },
+    "You aren't friends." : {
+
+    },
+    "You can't add yourself." : {
+
+    },
+    "You can't buy your own listing." : {
+
+    },
+    "You can't mute yourself." : {
+
+    },
+    "You can't report your own message." : {
+
+    },
+    "You don't have enough gold." : {
+
+    },
+    "You don't have enough of the items needed." : {
+
+    },
+    "You have too many pending requests." : {
+
+    },
+    "You're already friends." : {
 
     },
     "You're offline. Check your connection and try again." : {
 
     },
     "Your email is already verified." : {
+
+    },
+    "Your level is too low for that." : {
+
+    },
+    "Your mute list is full." : {
 
     },
     "Your session ended. Please log in again." : {

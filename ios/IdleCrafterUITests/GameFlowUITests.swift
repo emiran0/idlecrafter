@@ -1,0 +1,113 @@
+import XCTest
+
+/// The main game flows against a live backend with the fast UI-test content (IOS §9, D45):
+/// the first three tutorial quests, then cook, eat and fight.
+final class GameFlowUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    /// Craft a pickaxe → claim → run it until 25 stone → claim → quick-sell 10 → claim.
+    @MainActor
+    func testFirstThreeTutorialQuests() throws {
+        try XCTSkipUnless(UITest.liveBackend, "needs a local backend (ios/scripts/ui-backend.sh)")
+        let app = UITest.launch()
+        UITest.register(app)
+
+        // 1. A Real Tool: craft the pickaxe from the starting stone.
+        UITest.openSkill("mining", app: app)
+        let craft = app.buttons["craft.mining.pickaxe.1"]
+        UITest.scrollTo(craft, in: app)
+        UITest.tapWhenReady(craft, timeout: 10)
+        UITest.claimQuest(app, timeout: 20)
+
+        // 2. Strike the Rock: run the pickaxe (usable a moment after crafting).
+        UITest.openSkill("mining", app: app)
+        let toggle = app.switches["producer.toggle.mining.pickaxe"]
+        UITest.scrollTo(toggle, in: app)
+        // The pickaxe is usable a moment after crafting; until then the server refuses.
+        let on = NSPredicate(format: "value == '1' OR value == 1")
+        var running = false
+        for _ in 0..<5 where !running {
+            UITest.tapWhenReady(toggle, timeout: 15)
+            // The element can span the row: tap the switch itself, at the trailing edge.
+            if toggle.value as? String != "1" {
+                toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+            }
+            running = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: on, object: toggle)], timeout: 5) == .completed
+        }
+        XCTAssertTrue(running, "the pickaxe never started")
+        // Production settles on the next request: the quest card waits for a sync.
+        claimWithResyncs(app, timeout: 180)
+
+        // 3. First Sale: quick-sell 10 stone.
+        app.tabBars.buttons["Home"].tap()
+        app.buttons["home.inventory"].tap()
+        let stone = app.buttons["inventory.item.mining.stone"]
+        UITest.scrollTo(stone, in: app)
+        stone.tap()
+        let stepper = app.steppers.element(boundBy: app.steppers.count > 1 ? 1 : 0)
+        XCTAssertTrue(stepper.waitForExistence(timeout: 5))
+        for _ in 0..<9 { stepper.buttons.element(boundBy: 1).tap() }
+        app.buttons["item.sell"].tap()
+        XCTAssertTrue(app.staticTexts["Sold 10."].waitForExistence(timeout: 10))
+        app.buttons["Close"].tap()
+        app.buttons["Done"].tap()
+        claimWithResyncs(app, timeout: 30)
+    }
+
+    /// Cook grilled trout on the stove, eat one, fight in the forest and see the result.
+    @MainActor
+    func testCookEatAndFight() throws {
+        try XCTSkipUnless(UITest.liveBackend, "needs a local backend (ios/scripts/ui-backend.sh)")
+        let app = UITest.launch()
+        UITest.register(app)
+
+        // Cook: the UI-test starting kit has a stove and three trout.
+        UITest.openSkill("cooking", app: app)
+        let add = app.buttons["station.add.cooking.stove"]
+        UITest.scrollTo(add, in: app)
+        UITest.tapWhenReady(add, timeout: 10)
+        app.buttons["recipe.cooking.grilled_trout"].tap()
+        app.buttons["recipe.queue"].tap()
+
+        // Eat: Home offers the best meal once one is cooked (the job finishes on its own).
+        app.tabBars.buttons["Home"].tap()
+        let eat = app.buttons["home.eat"]
+        let appeared = XCTWaiter().wait(
+            for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: eat)], timeout: 60)
+        if appeared != .completed {
+            // Pull to refresh if the timer-based resync hasn't landed yet.
+            app.swipeDown()
+        }
+        UITest.tapWhenReady(eat, timeout: 30)
+
+        // Fight in the forest and skip to the result.
+        app.tabBars.buttons["Combat"].tap()
+        let forest = app.buttons["combat.biome.forest"]
+        UITest.tapWhenReady(forest, timeout: 15)
+        let fight = app.buttons["combat.fight"]
+        UITest.scrollTo(fight, in: app)
+        fight.tap()
+        let skip = app.buttons["battle.skip"]
+        if skip.waitForExistence(timeout: 10) { skip.tap() }
+        let result = app.staticTexts["battle.result"]
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
+        XCTAssertTrue(["Victory!", "Defeated"].contains(result.label), result.label)
+    }
+
+    /// Waits for Home's claim button. Production only shows up when the state is read again
+    /// (settle on read, no polling), so the app goes to the background and back now and then:
+    /// returning to the foreground syncs (IOS §5).
+    @MainActor
+    private func claimWithResyncs(_ app: XCUIApplication, timeout: TimeInterval) {
+        app.tabBars.buttons["Home"].tap()
+        let claim = app.buttons["quest.claim"]
+        let deadline = Date().addingTimeInterval(timeout)
+        while !claim.waitForExistence(timeout: 10) && Date() < deadline {
+            XCUIDevice.shared.press(.home)
+            app.activate()
+        }
+        UITest.claimQuest(app, timeout: 10)
+    }
+}

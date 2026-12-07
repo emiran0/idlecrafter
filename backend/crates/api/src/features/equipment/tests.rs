@@ -65,6 +65,33 @@ async fn equip_unequip_and_upgrade_a_weapon(pool: db::PgPool) {
     r.assert(StatusCode::OK);
     assert_eq!(r.instance(sword)["upgrade_level"], 1);
     assert!(r.gold() < 1_000_000_000);
+    // The next level's cost comes with the state (D44): exactly what the next upgrade takes.
+    let next = r.instance(sword)["next_upgrade"].clone();
+    assert_eq!(next["level"], 2);
+    let (gold, _) = domain::actions::equipment::upgrade_cost(&t, 2).unwrap();
+    assert_eq!(next["gold"], gold.get());
+    let before = r.gold();
+    let r = app
+        .post(
+            &format!("/v1/equipment/{sword}/upgrade"),
+            json!({}),
+            Some(&token),
+        )
+        .await;
+    r.assert(StatusCode::OK);
+    assert_eq!(before - r.gold(), gold.get());
+    // Equipped gear shows in the combat stats.
+    let r = app
+        .post(
+            &format!("/v1/equipment/{sword}/equip"),
+            json!({}),
+            Some(&token),
+        )
+        .await;
+    r.assert(StatusCode::OK);
+    let attack = r.body["state"]["combat_stats"]["attack"].as_f64().unwrap();
+    let base = rules().config.combat.base["attack"];
+    assert!(attack > base, "{attack} > {base}");
 }
 
 #[sqlx::test(migrator = "MIGRATOR")]

@@ -10,6 +10,7 @@ pub struct TicketResponse {
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 pub struct ConnectQuery {
     /// From `POST /v1/ws/ticket`.
     pub ticket: Option<String>,

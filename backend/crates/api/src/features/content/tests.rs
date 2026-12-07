@@ -13,8 +13,17 @@ async fn content_bundle_with_etag(pool: db::PgPool) {
     let etag = r.headers[header::ETAG].to_str().unwrap().to_owned();
     assert!(etag.starts_with('"') && etag.len() > 2);
     assert!(r.body["version"].is_string());
-    // Enough to show "can craft" lists: recipes, equipment with craft costs, items.
-    for kind in ["recipe", "equipment", "item", "category", "quest"] {
+    // Enough to show "can craft" lists (recipes, equipment with craft costs, items), what
+    // producers make, and what meals restore.
+    for kind in [
+        "recipe",
+        "equipment",
+        "item",
+        "category",
+        "quest",
+        "producer",
+        "consumable",
+    ] {
         assert!(
             !r.body["entries"][kind].as_array().unwrap().is_empty(),
             "{kind}"

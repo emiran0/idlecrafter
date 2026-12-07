@@ -6,6 +6,8 @@
 	<string>$(API_BASE_URL)</string>
 	<key>ICConfiguration</key>
 	<string>$(IC_CONFIGURATION)</string>
+	<key>ICPrivacyPolicyURL</key>
+	<string>$(PRIVACY_POLICY_URL)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

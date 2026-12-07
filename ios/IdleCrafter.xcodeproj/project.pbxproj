@@ -14,6 +14,19 @@
 		1C0DE0000000000000000025 /* Realtime in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE000000000000000001E /* Realtime */; };
 		1C0DE0000000000000000026 /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE000000000000000001F /* DesignSystem */; };
 		1C0DE0000000000000000027 /* AuthFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000020 /* AuthFeature */; };
+		1C0DE0000000000000000102 /* GameState in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000101 /* GameState */; };
+		1C0DE0000000000000000105 /* HomeFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000104 /* HomeFeature */; };
+		1C0DE0000000000000000108 /* SkillsFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000107 /* SkillsFeature */; };
+		1C0DE000000000000000010B /* InventoryFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE000000000000000010A /* InventoryFeature */; };
+		1C0DE000000000000000010E /* CombatFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE000000000000000010D /* CombatFeature */; };
+		1C0DE0000000000000000111 /* QuestsFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000110 /* QuestsFeature */; };
+		1C0DE0000000000000000114 /* AchievementsFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000113 /* AchievementsFeature */; };
+		1C0DE0000000000000000117 /* LeaderboardFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000116 /* LeaderboardFeature */; };
+		1C0DE000000000000000011A /* FriendsFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000119 /* FriendsFeature */; };
+		1C0DE000000000000000011D /* MarketFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE000000000000000011C /* MarketFeature */; };
+		1C0DE0000000000000000120 /* ChatFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE000000000000000011F /* ChatFeature */; };
+		1C0DE0000000000000000123 /* ProfileFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000122 /* ProfileFeature */; };
+		1C0DE0000000000000000126 /* EncyclopediaFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000125 /* EncyclopediaFeature */; };
 		1C0DE000000000000000002A /* OpenAPIRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000029 /* OpenAPIRuntime */; };
 /* End PBXBuildFile section */
 
@@ -75,6 +88,19 @@
 				1C0DE0000000000000000025 /* Realtime in Frameworks */,
 				1C0DE0000000000000000026 /* DesignSystem in Frameworks */,
 				1C0DE0000000000000000027 /* AuthFeature in Frameworks */,
+				1C0DE0000000000000000102 /* GameState in Frameworks */,
+				1C0DE0000000000000000105 /* HomeFeature in Frameworks */,
+				1C0DE0000000000000000108 /* SkillsFeature in Frameworks */,
+				1C0DE000000000000000010B /* InventoryFeature in Frameworks */,
+				1C0DE000000000000000010E /* CombatFeature in Frameworks */,
+				1C0DE0000000000000000111 /* QuestsFeature in Frameworks */,
+				1C0DE0000000000000000114 /* AchievementsFeature in Frameworks */,
+				1C0DE0000000000000000117 /* LeaderboardFeature in Frameworks */,
+				1C0DE000000000000000011A /* FriendsFeature in Frameworks */,
+				1C0DE000000000000000011D /* MarketFeature in Frameworks */,
+				1C0DE0000000000000000120 /* ChatFeature in Frameworks */,
+				1C0DE0000000000000000123 /* ProfileFeature in Frameworks */,
+				1C0DE0000000000000000126 /* EncyclopediaFeature in Frameworks */,
 				1C0DE000000000000000002A /* OpenAPIRuntime in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -161,6 +187,19 @@
 				1C0DE000000000000000001E /* Realtime */,
 				1C0DE000000000000000001F /* DesignSystem */,
 				1C0DE0000000000000000020 /* AuthFeature */,
+				1C0DE0000000000000000101 /* GameState */,
+				1C0DE0000000000000000104 /* HomeFeature */,
+				1C0DE0000000000000000107 /* SkillsFeature */,
+				1C0DE000000000000000010A /* InventoryFeature */,
+				1C0DE000000000000000010D /* CombatFeature */,
+				1C0DE0000000000000000110 /* QuestsFeature */,
+				1C0DE0000000000000000113 /* AchievementsFeature */,
+				1C0DE0000000000000000116 /* LeaderboardFeature */,
+				1C0DE0000000000000000119 /* FriendsFeature */,
+				1C0DE000000000000000011C /* MarketFeature */,
+				1C0DE000000000000000011F /* ChatFeature */,
+				1C0DE0000000000000000122 /* ProfileFeature */,
+				1C0DE0000000000000000125 /* EncyclopediaFeature */,
 				1C0DE0000000000000000029 /* OpenAPIRuntime */,
 			);
 			productName = IdleCrafter;
@@ -253,6 +292,19 @@
 				1C0DE0000000000000000017 /* XCLocalSwiftPackageReference "Packages/Realtime" */,
 				1C0DE0000000000000000018 /* XCLocalSwiftPackageReference "Packages/DesignSystem" */,
 				1C0DE0000000000000000019 /* XCLocalSwiftPackageReference "Packages/Features/AuthFeature" */,
+				1C0DE0000000000000000100 /* XCLocalSwiftPackageReference "Packages/GameState" */,
+				1C0DE0000000000000000103 /* XCLocalSwiftPackageReference "Packages/Features/HomeFeature" */,
+				1C0DE0000000000000000106 /* XCLocalSwiftPackageReference "Packages/Features/SkillsFeature" */,
+				1C0DE0000000000000000109 /* XCLocalSwiftPackageReference "Packages/Features/InventoryFeature" */,
+				1C0DE000000000000000010C /* XCLocalSwiftPackageReference "Packages/Features/CombatFeature" */,
+				1C0DE000000000000000010F /* XCLocalSwiftPackageReference "Packages/Features/QuestsFeature" */,
+				1C0DE0000000000000000112 /* XCLocalSwiftPackageReference "Packages/Features/AchievementsFeature" */,
+				1C0DE0000000000000000115 /* XCLocalSwiftPackageReference "Packages/Features/LeaderboardFeature" */,
+				1C0DE0000000000000000118 /* XCLocalSwiftPackageReference "Packages/Features/FriendsFeature" */,
+				1C0DE000000000000000011B /* XCLocalSwiftPackageReference "Packages/Features/MarketFeature" */,
+				1C0DE000000000000000011E /* XCLocalSwiftPackageReference "Packages/Features/ChatFeature" */,
+				1C0DE0000000000000000121 /* XCLocalSwiftPackageReference "Packages/Features/ProfileFeature" */,
+				1C0DE0000000000000000124 /* XCLocalSwiftPackageReference "Packages/Features/EncyclopediaFeature" */,
 				1C0DE0000000000000000028 /* XCRemoteSwiftPackageReference "swift-openapi-runtime" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -574,6 +626,58 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/Features/AuthFeature;
 		};
+		1C0DE0000000000000000100 /* XCLocalSwiftPackageReference "Packages/GameState" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/GameState;
+		};
+		1C0DE0000000000000000103 /* XCLocalSwiftPackageReference "Packages/Features/HomeFeature" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Features/HomeFeature;
+		};
+		1C0DE0000000000000000106 /* XCLocalSwiftPackageReference "Packages/Features/SkillsFeature" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Features/SkillsFeature;
+		};
+		1C0DE0000000000000000109 /* XCLocalSwiftPackageReference "Packages/Features/InventoryFeature" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Features/InventoryFeature;
+		};
+		1C0DE000000000000000010C /* XCLocalSwiftPackageReference "Packages/Features/CombatFeature" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Features/CombatFeature;
+		};
+		1C0DE000000000000000010F /* XCLocalSwiftPackageReference "Packages/Features/QuestsFeature" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Features/QuestsFeature;
+		};
+		1C0DE0000000000000000112 /* XCLocalSwiftPackageReference "Packages/Features/AchievementsFeature" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Features/AchievementsFeature;
+		};
+		1C0DE0000000000000000115 /* XCLocalSwiftPackageReference "Packages/Features/LeaderboardFeature" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Features/LeaderboardFeature;
+		};
+		1C0DE0000000000000000118 /* XCLocalSwiftPackageReference "Packages/Features/FriendsFeature" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Features/FriendsFeature;
+		};
+		1C0DE000000000000000011B /* XCLocalSwiftPackageReference "Packages/Features/MarketFeature" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Features/MarketFeature;
+		};
+		1C0DE000000000000000011E /* XCLocalSwiftPackageReference "Packages/Features/ChatFeature" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Features/ChatFeature;
+		};
+		1C0DE0000000000000000121 /* XCLocalSwiftPackageReference "Packages/Features/ProfileFeature" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Features/ProfileFeature;
+		};
+		1C0DE0000000000000000124 /* XCLocalSwiftPackageReference "Packages/Features/EncyclopediaFeature" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Features/EncyclopediaFeature;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -620,6 +724,58 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 1C0DE0000000000000000028 /* XCRemoteSwiftPackageReference "swift-openapi-runtime" */;
 			productName = OpenAPIRuntime;
+		};
+		1C0DE0000000000000000101 /* GameState */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GameState;
+		};
+		1C0DE0000000000000000104 /* HomeFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HomeFeature;
+		};
+		1C0DE0000000000000000107 /* SkillsFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SkillsFeature;
+		};
+		1C0DE000000000000000010A /* InventoryFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = InventoryFeature;
+		};
+		1C0DE000000000000000010D /* CombatFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CombatFeature;
+		};
+		1C0DE0000000000000000110 /* QuestsFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = QuestsFeature;
+		};
+		1C0DE0000000000000000113 /* AchievementsFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AchievementsFeature;
+		};
+		1C0DE0000000000000000116 /* LeaderboardFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LeaderboardFeature;
+		};
+		1C0DE0000000000000000119 /* FriendsFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FriendsFeature;
+		};
+		1C0DE000000000000000011C /* MarketFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MarketFeature;
+		};
+		1C0DE000000000000000011F /* ChatFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ChatFeature;
+		};
+		1C0DE0000000000000000122 /* ProfileFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ProfileFeature;
+		};
+		1C0DE0000000000000000125 /* EncyclopediaFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EncyclopediaFeature;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

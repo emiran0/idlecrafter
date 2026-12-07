@@ -56,6 +56,8 @@ async fn messages_reach_everyone_and_history(pool: db::PgPool) {
     let m = b.expect("chat.message").await;
     assert_eq!(m["data"]["body"], "hello world");
     assert_eq!(m["data"]["username"], "alice");
+    // Alice hasn't played yet: no level.
+    assert!(m["data"]["total_level"].is_null());
     assert_eq!(m["data"]["user_id"], alice.id.to_string());
     assert!(m["data"]["id"].as_i64().is_some());
     assert_eq!(said(&mut a).await, "hello world");
@@ -88,6 +90,14 @@ async fn messages_reach_everyone_and_history(pool: db::PgPool) {
         .await;
     assert_eq!(bodies(&page.body), ["hello world"]);
     assert!(page.body["next_before"].is_null());
+    // Once she has played, history shows her total level.
+    app.get("/v1/me/state", &alice.token)
+        .await
+        .assert(StatusCode::OK);
+    let page = app
+        .get(&format!("/v1/chat/history?before={before}"), &bob.token)
+        .await;
+    assert!(page.body["messages"][0]["total_level"].as_i64().unwrap() > 0);
     app.get("/v1/chat/history?limit=0", &bob.token)
         .await
         .assert_problem(StatusCode::UNPROCESSABLE_ENTITY, "invalid_limit");

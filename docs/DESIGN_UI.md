@@ -15,8 +15,8 @@
 | `textPrimary`, `textSecondary` | Text |
 | `success`, `warning`, `danger` | Results, errors, low energy |
 | `energy` | Energy bar and meal effects |
-| `rarity.common/uncommon/rare/epic/legendary` | Item borders and name colour |
-| `category.<key>` | Generated per category from content (hue), used for headers and placeholder icons |
+| `rarity.common/uncommon/rare/epic/legendary` | Item borders and name colour (not built yet: content has no rarity field; add one to `items/` first) |
+| `category.<key>` | Generated per category from its key (`CategoryColor`, a stable hue), used for headers and XP bars |
 
 ## 3. Pixel icon spec
 
@@ -39,21 +39,21 @@
 | **Skills** | Category list (level, XP bar) → category screen: producers (toggle, rate, storage), stations (queue), recipes, equipment for that category |
 | **Combat** | Biome map/list (locked/unlocked, difficulty picker, energy cost) → fight → animated battle log → loot summary. Equipment loadout and stats |
 | **Market** | Browse/search, item detail with price history chart, create listing, my listings |
-| **Social** | Chat, friends (requests + list), leaderboard |
+| **Social** | Chat, friends (requests + list), leaderboard (a segmented picker) |
 | **Profile** (top-right avatar) | Account, change password, logout / logout all, delete account, privacy policy, settings, achievements, encyclopaedia, inventory |
 
 Inventory is reachable from the Home toolbar and from Profile. Quests have a persistent card on Home, plus a full list screen.
 
 ## 5. Key screens and components
 
-- `PixelIcon`, `ItemTile` (icon, qty, rarity border), `ProgressBarView` (time-based, driven by `TimelineView`), `EnergyBar`, `StatRow`, `CostView` (inputs with have/need colouring), `QuestCard`, `BattleLogView`, `PriceChart`, `EmptyState`, `ErrorBanner`.
+- `DesignSystem`: `PixelIcon`, `ItemTile` (icon, qty badge), `ProgressBar`, `TimedProgressBar` (server timestamps, `TimelineView`), `XPBar`, `EnergyBar`, `GoldLabel`, `StatRow`, `CostView` (inputs with have/need colouring), `QuestCard`, `EmptyState`, `LoadingRows` (skeleton), `ErrorBanner`, `NoticeBanner`, `ToastView`, `AdaptiveStack`, `Format` (locale-aware numbers and durations). Feature-owned: `BattleReplayView` (CombatFeature), `PriceChart` (MarketFeature, Swift Charts: average line, min–max band, volume bars).
 - **Battle animation**: replay the server log turn by turn (about 0.4 s per turn, tap to skip). Sprites shake or flash on hit, with floating damage numbers. Reduce Motion means an instant summary.
 - **Tutorial guidance**: early main quests highlight the relevant control with TipKit tips and a pulsing outline. Guidance ends once the player finishes the tutorial chain.
 - Every list has empty, loading (skeleton) and error states.
 
 ## 6. Accessibility and copy
 
-- Dynamic Type up to accessibility sizes. Layouts switch to vertical stacks when needed.
+- Dynamic Type up to accessibility sizes. Rows with a label and a value use `AdaptiveStack`, which turns into a column at accessibility sizes so numbers never wrap mid-value.
 - Every icon has an accessibility label (the item name). Progress bars expose their value.
 - Copy is short and friendly, and numbers are formatted per locale (1,000,000 → 1M in compact places).
 - Minimum hit target 44×44 pt.

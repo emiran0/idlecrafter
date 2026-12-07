@@ -72,6 +72,7 @@ pub async fn send(state: &AppState, user: Uuid, text: &str) -> Result<i64, ApiEr
         "id": id,
         "user_id": user,
         "username": sender.username,
+        "total_level": sender.total_level,
         "body": body,
         "created_at": now.format(&time::format_description::well_known::Rfc3339)
             .map_err(|e| ApiError::internal(&e))?,
@@ -104,6 +105,7 @@ pub async fn history(
             id: m.id,
             user_id: m.user_id,
             username: m.username,
+            total_level: m.total_level,
             body: m.body,
             created_at: m.created_at,
         })

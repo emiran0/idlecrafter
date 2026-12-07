@@ -71,8 +71,9 @@ Docs: IOS, DESIGN_UI
 - **Done when:** register and login work on the simulator and on your own iPhone (free provisioning), tokens are only in Keychain, and AssetCache tests pass.
 
 ## Phase 10: iOS features
-- [ ] Home, Skills (producers, stations), Inventory, Equipment, Combat (+ battle replay), Quests (+ TipKit tutorial), Achievements, Leaderboard, Friends, Market (+ Swift Charts), Chat (mute, report), Profile (password, delete, logout-all), Encyclopaedia
-- [ ] Accessibility pass, String Catalog, dark mode, privacy manifest
+- [x] Home, Skills (producers, stations), Inventory, Equipment, Combat (+ battle replay), Quests (+ TipKit tutorial), Achievements, Leaderboard, Friends, Market (+ Swift Charts), Chat (mute, report), Profile (password, delete, logout-all), Encyclopaedia
+- [x] Accessibility pass, String Catalog, dark mode, privacy manifest
+- [ ] Checked on a physical iPhone (free provisioning): the simulator and CI flows pass; the device run is the owner's
 - **Done when:** every LEGACY parity item and every new system works on device, and the UI test flows in IOS §9 pass in CI.
 
 ## Phase 11: Hardening

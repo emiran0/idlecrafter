@@ -4,7 +4,7 @@ import Synchronization
 import Testing
 import UIKit
 
-@testable import AssetCache
+import AssetCache
 
 /// A 1×1 PNG.
 private let png: Data = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).pngData { ctx in

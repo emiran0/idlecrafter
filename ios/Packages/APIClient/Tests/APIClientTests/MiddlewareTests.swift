@@ -5,7 +5,7 @@ import OpenAPIRuntime
 import Synchronization
 import Testing
 
-@testable import APIClient
+import APIClient
 
 /// Replies from a script and records what it was sent.
 private final class FakeTransport: ClientTransport {

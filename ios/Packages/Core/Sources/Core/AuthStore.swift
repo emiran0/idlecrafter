@@ -39,7 +39,7 @@ public final class AuthStore: TokenProvider {
     @ObservationIgnored private var refreshTask: Task<Credentials, any Error>?
     @ObservationIgnored private var signOutHandlers: [@MainActor () -> Void] = []
 
-    static let account = "session"
+    package static let account = "session"
 
     public init(store: any SecretStore) {
         self.store = store

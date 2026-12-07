@@ -3,7 +3,7 @@ import Security
 import Synchronization
 import Testing
 
-@testable import Core
+import Core
 
 private func creds(_ access: String, user: UUID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!)
     -> Credentials

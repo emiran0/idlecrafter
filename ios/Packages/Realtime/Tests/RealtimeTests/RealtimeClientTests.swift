@@ -3,7 +3,7 @@ import Foundation
 import Synchronization
 import Testing
 
-@testable import Realtime
+import Realtime
 
 /// A scripted socket: frames to deliver, then either silence or a drop.
 private final class FakeSocket: SocketConnection {

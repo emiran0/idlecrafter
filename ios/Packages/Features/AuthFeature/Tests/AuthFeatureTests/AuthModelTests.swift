@@ -3,7 +3,7 @@ import Foundation
 import Synchronization
 import Testing
 
-@testable import AuthFeature
+import AuthFeature
 
 private final class StubService: AuthService {
     let calls = Mutex<[String]>([])

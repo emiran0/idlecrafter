@@ -36,6 +36,7 @@ jobs:
           xcode="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
           echo "Using $xcode"
           echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+          echo "XCODE_NAME=$(basename "$xcode" .app)" >> "$GITHUB_ENV"
 
       # By UDID, from the runtime matching the SDK: a bare name means "OS:latest", and the
       # newest runtime may not have that device.
@@ -58,6 +59,20 @@ jobs:
           ')"
           echo "SDK $sdk, simulator $udid"
           echo "IOS_DESTINATION=platform=iOS Simulator,id=$udid" >> "$GITHUB_ENV"
+
+      # Package checkouts and build products (the OpenAPI generator and its dependencies are
+      # most of a cold build). Every run saves a fresh cache; later runs restore the newest one
+      # for the same Xcode and package versions and only rebuild what changed.
+      - name: Cache derived data
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ios/.build/DerivedData
+            !ios/.build/DerivedData/Logs
+          key: ios-dd-${{ env.XCODE_NAME }}-${{ hashFiles('ios/**/Package.resolved', 'ios/**/Package.swift') }}-${{ github.sha }}
+          restore-keys: |
+            ios-dd-${{ env.XCODE_NAME }}-${{ hashFiles('ios/**/Package.resolved', 'ios/**/Package.swift') }}-
+            ios-dd-${{ env.XCODE_NAME }}-
 
       # -skipPackagePluginValidation (in the script) trusts the OpenAPI generator plugin.
       - name: Test

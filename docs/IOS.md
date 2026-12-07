@@ -12,11 +12,12 @@
 
 ```
 ios/
+├── IdleCrafter.xcworkspace        # open this: the project plus every package (their tests join the test plan)
 ├── IdleCrafter.xcodeproj          # hand-written, synchronized folders (D42); schemes IdleCrafter (Local|Staging|Prod)
 ├── IdleCrafter/                    # thin app target: App entry, AppDependencies (DI), RootView, assets, Resources/IconSeed
 ├── IdleCrafterTests/  IdleCrafterUITests/   # app-hosted tests (Keychain, Info.plist), UI tests
-├── IdleCrafter.xctestplan          # the app's test plan
-├── scripts/test.sh                 # every test: app plan + each package (CI runs this)
+├── IdleCrafter.xctestplan          # app, UI and every package's tests
+├── scripts/test.sh                 # runs the test plan in one xcodebuild session (CI runs this)
 ├── Config/                         # Base/Local/Staging/Prod.xcconfig, Info(-Local).plist, Overrides.xcconfig.example
 └── Packages/
     ├── APIClient/                  # generated from openapi/openapi.json + middlewares
@@ -114,7 +115,7 @@ The URLs live in `.xcconfig` files (`API_BASE_URL`) and reach Info.plist as `ICA
 - `AuthStore`: refresh single-flight, logout on refresh failure, Keychain round-trip.
 - `AssetCache`: a known hash is never re-requested, concurrent requests are de-duplicated, eviction after sync.
 - `Realtime`: reconnect backoff, heartbeat timeout.
-- Run everything with `ios/scripts/test.sh [simulator]`. Package tests run from each package (`xcodebuild` won't run a local package's tests from the app scheme); Keychain tests live in the app-hosted `IdleCrafterTests`.
+- Run everything with `ios/scripts/test.sh [simulator]` (one `xcodebuild -workspace` session). Package tests only join the plan through the workspace, and they use plain `import` (no `@testable`): Xcode builds packages without testability under our custom configuration names, so tests see `public`/`package` API only. Keychain tests live in the app-hosted `IdleCrafterTests`.
 - The live UI test (`testRegisterLogOutAndLogIn`) needs the backend on `localhost:8080` and `TEST_RUNNER_IDLECRAFTER_LIVE_BACKEND=1` in the environment; otherwise it's skipped.
 - UI tests: register, then the first three tutorial quests; craft and wait; cook, eat and fight.
 - CI runs `xcodebuild test` on the iOS 26 simulator on a macOS runner.

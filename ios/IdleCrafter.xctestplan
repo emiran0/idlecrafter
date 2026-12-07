@@ -27,6 +27,48 @@
         "identifier": "1C0DE0000000000000000012",
         "name": "IdleCrafterUITests"
       }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/Core",
+        "identifier": "CoreTests",
+        "name": "CoreTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/APIClient",
+        "identifier": "APIClientTests",
+        "name": "APIClientTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/AssetCache",
+        "identifier": "AssetCacheTests",
+        "name": "AssetCacheTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/GameContent",
+        "identifier": "GameContentTests",
+        "name": "GameContentTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/Realtime",
+        "identifier": "RealtimeTests",
+        "name": "RealtimeTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/Features/AuthFeature",
+        "identifier": "AuthFeatureTests",
+        "name": "AuthFeatureTests"
+      }
     }
   ],
   "version": 1

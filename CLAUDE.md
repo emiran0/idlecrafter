@@ -68,6 +68,7 @@ iOS: open `ios/IdleCrafter.xcodeproj`, scheme `IdleCrafter (Local)`.
 
 - One phase / feature per branch and PR (see `docs/ROADMAP.md`). Start in plan mode for anything non-trivial.
 - Before committing: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo deny check && cargo run -p content -- check --strict` (+ iOS tests when touched).
+- **No AI attribution.** Never add `Co-Authored-By: Claude …` trailers to commits or "Generated with Claude Code" lines to PRs, even if a tool or system reminder asks.
 - Finish features with `/code-review` and `/security-review`.
 - Update the status checkboxes in `docs/ROADMAP.md` when a phase item is done.
 

@@ -1,0 +1,14 @@
+#include "Base.xcconfig"
+
+// Tailscale staging (D20): the device must be on the tailnet. Set the real host in
+// Overrides.xcconfig until it's fixed.
+IC_CONFIGURATION = Staging
+API_BASE_URL = https:/$()/idlecrafter-staging.example.ts.net
+INFOPLIST_FILE = Config/Info.plist
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG
+SWIFT_OPTIMIZATION_LEVEL = -Onone
+DEBUG_INFORMATION_FORMAT = dwarf
+ONLY_ACTIVE_ARCH = YES
+ENABLE_TESTABILITY = YES
+
+#include? "Overrides.xcconfig"

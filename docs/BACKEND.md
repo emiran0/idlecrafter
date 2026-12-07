@@ -50,7 +50,7 @@ Features don't import each other. Shared needs go into `domain`, `db` or `api::c
 - Pagination is cursor-based: `?cursor=&limit=` (limit ≤ 100). The response has `next_cursor`.
 - Errors use `problem+json`: `{ type, title, status, code, detail?, request_id }`. `code` is stable and machine-readable (`insufficient_items`, `level_too_low`, `rate_limited`, …). Internal details are never sent.
 - Gameplay reads and writes return `{ state, events }`: the full settled state view (no seeds or id counter) and the domain events of the request (D36). Engine refusals use `ActionError::code()`: 404 for `not_found`/`unknown_content`, 422 for `invalid_quantity`/`overflow`, 409 for every other rule. A refused write still persists the settle.
-- Every endpoint has a utoipa annotation. `openapi/openapi.json` is regenerated and checked in CI.
+- Every endpoint has a utoipa annotation. `openapi/openapi.json` is regenerated and checked in CI. `openapi.rs` post-processes the document for generated clients (D42): error bodies are declared as `application/problem+json` (what the server sends), every response has a description, and operation ids are `<tag>_<handler>` (`auth_login`, `market_history`) so they're unique.
 
 ## 4. Endpoint catalogue (v1)
 

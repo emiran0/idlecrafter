@@ -15,7 +15,7 @@
           "content"
         ],
         "summary": "A content icon by hash. Dev only (`SERVE_ASSETS=true`); Caddy serves these in production.",
-        "operationId": "asset",
+        "operationId": "content_asset",
         "parameters": [
           {
             "name": "file",
@@ -35,8 +35,9 @@
             }
           },
           "404": {
+            "description": "Not Found",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -44,8 +45,9 @@
             }
           },
           "429": {
+            "description": "Too Many Requests",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -61,7 +63,7 @@
           "ops"
         ],
         "summary": "Liveness: the process is up.",
-        "operationId": "healthz",
+        "operationId": "ops_healthz",
         "responses": {
           "200": {
             "description": "ok"
@@ -75,7 +77,7 @@
           "ops"
         ],
         "summary": "Readiness: the database answers.",
-        "operationId": "readyz",
+        "operationId": "ops_readyz",
         "responses": {
           "200": {
             "description": "ready"
@@ -92,9 +94,10 @@
           "achievements"
         ],
         "summary": "Every achievement with the current stat value, tiers reached and the next threshold.",
-        "operationId": "list",
+        "operationId": "achievements_list",
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -104,8 +107,9 @@
             }
           },
           "401": {
+            "description": "Unauthorized",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -126,7 +130,7 @@
           "auth"
         ],
         "summary": "Log in with email or username.",
-        "operationId": "login",
+        "operationId": "auth_login",
         "requestBody": {
           "content": {
             "application/json": {
@@ -139,6 +143,7 @@
         },
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -150,7 +155,7 @@
           "401": {
             "description": "`invalid_credentials`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -160,7 +165,7 @@
           "429": {
             "description": "`rate_limited` (class `auth`, per identifier, backoff)",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -176,12 +181,15 @@
           "auth"
         ],
         "summary": "Revoke the current session.",
-        "operationId": "logout",
+        "operationId": "auth_logout",
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "401": {
+            "description": "Unauthorized",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -202,12 +210,15 @@
           "auth"
         ],
         "summary": "Revoke every session of the caller.",
-        "operationId": "logout_all",
+        "operationId": "auth_logout_all",
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "401": {
+            "description": "Unauthorized",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -228,7 +239,7 @@
           "auth"
         ],
         "summary": "Request a password reset code. The answer never says whether the email exists.",
-        "operationId": "forgot_password",
+        "operationId": "auth_forgot_password",
         "requestBody": {
           "content": {
             "application/json": {
@@ -246,7 +257,7 @@
           "422": {
             "description": "`invalid_email`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -254,8 +265,9 @@
             }
           },
           "429": {
+            "description": "Too Many Requests",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -271,7 +283,7 @@
           "auth"
         ],
         "summary": "Set a new password with the emailed code. Revokes every session.",
-        "operationId": "reset_password",
+        "operationId": "auth_reset_password",
         "requestBody": {
           "content": {
             "application/json": {
@@ -283,11 +295,13 @@
           "required": true
         },
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "description": "`invalid_code`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -297,7 +311,7 @@
           "422": {
             "description": "`weak_password`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -305,8 +319,9 @@
             }
           },
           "429": {
+            "description": "Too Many Requests",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -322,7 +337,7 @@
           "auth"
         ],
         "summary": "Swap a refresh token for a new pair. Reusing a rotated token revokes the whole family.",
-        "operationId": "refresh",
+        "operationId": "auth_refresh",
         "requestBody": {
           "content": {
             "application/json": {
@@ -335,6 +350,7 @@
         },
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -346,7 +362,7 @@
           "401": {
             "description": "`refresh_invalid` or `refresh_reused`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -356,7 +372,7 @@
           "429": {
             "description": "`rate_limited` (class `refresh`)",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -372,7 +388,7 @@
           "auth"
         ],
         "summary": "Create an account. Sends an email verification code.",
-        "operationId": "register",
+        "operationId": "auth_register",
         "requestBody": {
           "content": {
             "application/json": {
@@ -385,6 +401,7 @@
         },
         "responses": {
           "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -396,7 +413,7 @@
           "409": {
             "description": "`username_taken` or `email_taken`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -406,7 +423,7 @@
           "422": {
             "description": "`invalid_username`, `reserved_username`, `invalid_email`, `weak_password`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -416,7 +433,7 @@
           "429": {
             "description": "`rate_limited` (class `auth`)",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -432,7 +449,7 @@
           "auth"
         ],
         "summary": "Confirm the email address with the emailed code.",
-        "operationId": "verify_email",
+        "operationId": "auth_verify_email",
         "requestBody": {
           "content": {
             "application/json": {
@@ -450,7 +467,7 @@
           "400": {
             "description": "`invalid_code` (wrong, expired, used or too many attempts)",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -458,8 +475,9 @@
             }
           },
           "401": {
+            "description": "Unauthorized",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -480,7 +498,7 @@
           "auth"
         ],
         "summary": "Send a new verification code.",
-        "operationId": "resend_verification",
+        "operationId": "auth_resend_verification",
         "responses": {
           "202": {
             "description": "Code sent"
@@ -488,7 +506,7 @@
           "409": {
             "description": "`already_verified`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -498,7 +516,7 @@
           "429": {
             "description": "`rate_limited` (1 per minute, 5 per hour)",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -519,7 +537,7 @@
           "chat"
         ],
         "summary": "Recent global chat, newest first, without users you muted. Sending happens over the\nWebSocket (`chat.send`).",
-        "operationId": "history",
+        "operationId": "chat_history",
         "parameters": [
           {
             "name": "before",
@@ -551,6 +569,7 @@
         ],
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -562,7 +581,7 @@
           "422": {
             "description": "`invalid_query`, `invalid_limit`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -583,9 +602,10 @@
           "chat"
         ],
         "summary": "Users you muted.",
-        "operationId": "mutes",
+        "operationId": "chat_mutes",
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -595,8 +615,9 @@
             }
           },
           "401": {
+            "description": "Unauthorized",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -615,7 +636,7 @@
           "chat"
         ],
         "summary": "Mute a user: their messages disappear for you on every device. Idempotent.",
-        "operationId": "mute",
+        "operationId": "chat_mute",
         "requestBody": {
           "content": {
             "application/json": {
@@ -627,11 +648,13 @@
           "required": true
         },
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "404": {
             "description": "`user_not_found`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -641,7 +664,7 @@
           "409": {
             "description": "`mute_limit`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -651,7 +674,7 @@
           "422": {
             "description": "`cannot_mute_self`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -672,7 +695,7 @@
           "chat"
         ],
         "summary": "Unmute a user. Idempotent.",
-        "operationId": "unmute",
+        "operationId": "chat_unmute",
         "parameters": [
           {
             "name": "user_id",
@@ -686,10 +709,13 @@
           }
         ],
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "401": {
+            "description": "Unauthorized",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -710,7 +736,7 @@
           "chat"
         ],
         "summary": "Report a message to the moderators. Needs a verified email.",
-        "operationId": "report",
+        "operationId": "chat_report",
         "requestBody": {
           "content": {
             "application/json": {
@@ -723,6 +749,7 @@
         },
         "responses": {
           "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -734,7 +761,7 @@
           "403": {
             "description": "`email_not_verified`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -744,7 +771,7 @@
           "404": {
             "description": "`message_not_found`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -754,7 +781,7 @@
           "409": {
             "description": "`already_reported`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -764,7 +791,7 @@
           "422": {
             "description": "`cannot_report_own`, `note_too_long`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -785,9 +812,10 @@
           "combat"
         ],
         "summary": "Biomes and difficulties with their unlock state and current energy cost.",
-        "operationId": "biomes",
+        "operationId": "combat_biomes",
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -797,8 +825,9 @@
             }
           },
           "401": {
+            "description": "Unauthorized",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -819,7 +848,7 @@
           "combat"
         ],
         "summary": "Fight one monster: pay energy, simulate, collect loot and XP. Losing costs only the\nenergy (D16). The response carries the battle (seed and log) for the app to animate.",
-        "operationId": "fight",
+        "operationId": "combat_fight",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -858,7 +887,7 @@
           "404": {
             "description": "`unknown_content`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -868,7 +897,7 @@
           "409": {
             "description": "`locked`, `not_enough_energy`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -878,7 +907,7 @@
           "422": {
             "description": "`invalid_key`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -899,7 +928,7 @@
           "combat"
         ],
         "summary": "A stored battle of the caller (kept for 7 days).",
-        "operationId": "get_fight",
+        "operationId": "combat_get_fight",
         "parameters": [
           {
             "name": "id",
@@ -914,6 +943,7 @@
         ],
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -925,7 +955,7 @@
           "400": {
             "description": "`invalid_path`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -933,8 +963,9 @@
             }
           },
           "404": {
+            "description": "Not Found",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -955,7 +986,7 @@
           "content"
         ],
         "summary": "All game content: `{ version, config, entries: { <kind>: [...] }, icons: { <key>: url } }`.\nSend `If-None-Match` with the last `ETag` to get `304`.",
-        "operationId": "content",
+        "operationId": "content_content",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -973,6 +1004,14 @@
         "responses": {
           "200": {
             "description": "The bundle",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Send back as `If-None-Match`"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -985,8 +1024,9 @@
             "description": "Unchanged"
           },
           "401": {
+            "description": "Unauthorized",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1007,7 +1047,7 @@
           "crafting"
         ],
         "summary": "Craft equipment: tier 1 makes a new instance (up to `max_instances`), tier N upgrades an\nowned tier N − 1 instance. Paid at once; usable after the craft time.",
-        "operationId": "craft_equipment",
+        "operationId": "crafting_craft_equipment",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -1034,6 +1074,7 @@
         },
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1045,7 +1086,7 @@
           "404": {
             "description": "`unknown_content`, `not_found`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1055,7 +1096,7 @@
           "409": {
             "description": "`level_too_low`, `insufficient_items`, `insufficient_gold`, `max_instances`, `wrong_tier`, `not_craftable`, …",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1065,7 +1106,7 @@
           "422": {
             "description": "`invalid_key`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1086,7 +1127,7 @@
           "production"
         ],
         "summary": "Enable or disable a tool (producer).",
-        "operationId": "set_enabled",
+        "operationId": "production_set_enabled",
         "parameters": [
           {
             "name": "id",
@@ -1124,6 +1165,7 @@
         },
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1135,7 +1177,7 @@
           "404": {
             "description": "`not_found`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1145,7 +1187,7 @@
           "409": {
             "description": "`not_ready`, `wrong_kind`, …",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1166,7 +1208,7 @@
           "equipment"
         ],
         "summary": "Equip a weapon or armour piece in its slot (replacing what was there).",
-        "operationId": "equip",
+        "operationId": "equipment_equip",
         "parameters": [
           {
             "name": "id",
@@ -1194,6 +1236,7 @@
         ],
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1203,8 +1246,9 @@
             }
           },
           "404": {
+            "description": "Not Found",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1214,7 +1258,7 @@
           "409": {
             "description": "`wrong_kind`, `not_ready`, `level_too_low`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1235,7 +1279,7 @@
           "equipment"
         ],
         "summary": "Take an equipped instance off.",
-        "operationId": "unequip",
+        "operationId": "equipment_unequip",
         "parameters": [
           {
             "name": "id",
@@ -1263,6 +1307,7 @@
         ],
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1274,7 +1319,7 @@
           "409": {
             "description": "`not_equipped`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1295,7 +1340,7 @@
           "equipment"
         ],
         "summary": "Raise an instance's upgrade level (gold and items from its upgrade table).",
-        "operationId": "upgrade",
+        "operationId": "equipment_upgrade",
         "parameters": [
           {
             "name": "id",
@@ -1323,6 +1368,7 @@
         ],
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1332,8 +1378,9 @@
             }
           },
           "404": {
+            "description": "Not Found",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1343,7 +1390,7 @@
           "409": {
             "description": "`max_level`, `insufficient_gold`, `insufficient_items`, `not_ready`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1364,9 +1411,10 @@
           "friends"
         ],
         "summary": "Your friends.",
-        "operationId": "list",
+        "operationId": "friends_list",
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1376,8 +1424,9 @@
             }
           },
           "401": {
+            "description": "Unauthorized",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1398,9 +1447,10 @@
           "friends"
         ],
         "summary": "Pending requests you received and sent.",
-        "operationId": "requests",
+        "operationId": "friends_requests",
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1410,8 +1460,9 @@
             }
           },
           "401": {
+            "description": "Unauthorized",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1430,7 +1481,7 @@
           "friends"
         ],
         "summary": "Send a friend request by username. If they already asked you, you become friends at once.",
-        "operationId": "send",
+        "operationId": "friends_send",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1465,7 +1516,7 @@
           "404": {
             "description": "`user_not_found`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1475,7 +1526,7 @@
           "409": {
             "description": "`already_friends`, `request_exists`, `friend_limit`, `pending_limit`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1485,7 +1536,7 @@
           "422": {
             "description": "`cannot_friend_self`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1506,7 +1557,7 @@
           "friends"
         ],
         "summary": "Cancel a request you sent.",
-        "operationId": "cancel",
+        "operationId": "friends_cancel",
         "parameters": [
           {
             "name": "id",
@@ -1520,11 +1571,13 @@
           }
         ],
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "404": {
             "description": "`request_not_found`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1545,7 +1598,7 @@
           "friends"
         ],
         "summary": "Accept a request you received.",
-        "operationId": "accept",
+        "operationId": "friends_accept",
         "parameters": [
           {
             "name": "id",
@@ -1559,11 +1612,13 @@
           }
         ],
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "404": {
             "description": "`request_not_found`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1573,7 +1628,7 @@
           "409": {
             "description": "`friend_limit`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1594,7 +1649,7 @@
           "friends"
         ],
         "summary": "Decline a request you received.",
-        "operationId": "decline",
+        "operationId": "friends_decline",
         "parameters": [
           {
             "name": "id",
@@ -1608,11 +1663,13 @@
           }
         ],
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "404": {
             "description": "`request_not_found`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1633,7 +1690,7 @@
           "friends"
         ],
         "summary": "Remove a friend.",
-        "operationId": "remove",
+        "operationId": "friends_remove",
         "parameters": [
           {
             "name": "user_id",
@@ -1647,11 +1704,13 @@
           }
         ],
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "404": {
             "description": "`not_friends`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1672,7 +1731,7 @@
           "inventory"
         ],
         "summary": "Quick-sell items to the game. Quest materials are refused (`untradable`, D15).",
-        "operationId": "sell",
+        "operationId": "inventory_sell",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -1699,6 +1758,7 @@
         },
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1710,7 +1770,7 @@
           "404": {
             "description": "`unknown_content`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1720,7 +1780,7 @@
           "409": {
             "description": "`insufficient_items`, `untradable`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1730,7 +1790,7 @@
           "422": {
             "description": "`invalid_quantity`, `invalid_key`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1751,7 +1811,7 @@
           "inventory"
         ],
         "summary": "Use a consumable (meals restore energy, potions buff).",
-        "operationId": "use_item",
+        "operationId": "inventory_use_item",
         "parameters": [
           {
             "name": "key",
@@ -1787,6 +1847,7 @@
         },
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1796,8 +1857,9 @@
             }
           },
           "404": {
+            "description": "Not Found",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1807,7 +1869,7 @@
           "409": {
             "description": "`insufficient_items`, `not_consumable`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1817,7 +1879,7 @@
           "422": {
             "description": "`invalid_quantity`, `invalid_key`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1838,7 +1900,7 @@
           "leaderboard"
         ],
         "summary": "The all-time leaderboard: total level ↓, total XP ↓, earliest to reach it first. Pages\nchain with `next_cursor`; the first page is cached for about 30 s.",
-        "operationId": "page",
+        "operationId": "leaderboard_page",
         "parameters": [
           {
             "name": "cursor",
@@ -1869,6 +1931,7 @@
         ],
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1880,7 +1943,7 @@
           "400": {
             "description": "`invalid_cursor`, `invalid_query`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1890,7 +1953,7 @@
           "422": {
             "description": "`invalid_limit`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1911,9 +1974,10 @@
           "leaderboard"
         ],
         "summary": "The caller's rank (exact, not cached).",
-        "operationId": "me",
+        "operationId": "leaderboard_me",
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1923,8 +1987,9 @@
             }
           },
           "401": {
+            "description": "Unauthorized",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -1945,7 +2010,7 @@
           "market"
         ],
         "summary": "Daily price statistics of an item (default the last 30 days, at most 90).",
-        "operationId": "history",
+        "operationId": "market_history",
         "parameters": [
           {
             "name": "item",
@@ -1982,6 +2047,7 @@
         ],
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1993,7 +2059,7 @@
           "400": {
             "description": "`invalid_query`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2003,7 +2069,7 @@
           "422": {
             "description": "`invalid_key`, `invalid_time`, `invalid_range`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2024,7 +2090,7 @@
           "market"
         ],
         "summary": "Active listings, cheapest first (then oldest).",
-        "operationId": "browse",
+        "operationId": "market_browse",
         "parameters": [
           {
             "name": "item",
@@ -2066,6 +2132,7 @@
         ],
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -2077,7 +2144,7 @@
           "400": {
             "description": "`invalid_cursor`, `invalid_query`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2087,7 +2154,7 @@
           "422": {
             "description": "`invalid_limit`, `invalid_key`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2106,7 +2173,7 @@
           "market"
         ],
         "summary": "List items (escrowed until sold, cancelled or expired) or an idle instance.",
-        "operationId": "create",
+        "operationId": "market_create",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -2145,7 +2212,7 @@
           "403": {
             "description": "`email_not_verified`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2153,8 +2220,9 @@
             }
           },
           "404": {
+            "description": "Not Found",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2164,7 +2232,7 @@
           "409": {
             "description": "`untradable`, `insufficient_items`, `price_out_of_range`, `instance_in_use`, `not_ready`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2174,7 +2242,7 @@
           "422": {
             "description": "`invalid_listing`, `invalid_quantity`, `invalid_key`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2195,7 +2263,7 @@
           "market"
         ],
         "summary": "Cancel your active listing; the unsold remainder comes back at once.",
-        "operationId": "cancel",
+        "operationId": "market_cancel",
         "parameters": [
           {
             "name": "id",
@@ -2222,6 +2290,7 @@
         ],
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -2233,7 +2302,7 @@
           "404": {
             "description": "`listing_not_found`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2243,7 +2312,7 @@
           "409": {
             "description": "`listing_unavailable`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2264,7 +2333,7 @@
           "market"
         ],
         "summary": "Buy from a listing. The seller receives the proceeds (minus the fee) at their next request.",
-        "operationId": "buy",
+        "operationId": "market_buy",
         "parameters": [
           {
             "name": "id",
@@ -2313,7 +2382,7 @@
           "403": {
             "description": "`email_not_verified`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2323,7 +2392,7 @@
           "404": {
             "description": "`listing_not_found`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2333,7 +2402,7 @@
           "409": {
             "description": "`cannot_buy_own`, `listing_unavailable`, `insufficient_quantity`, `insufficient_gold`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2343,7 +2412,7 @@
           "422": {
             "description": "`invalid_quantity`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2364,9 +2433,10 @@
           "market"
         ],
         "summary": "Your active listings and recent trades (proceeds are collected first).",
-        "operationId": "me",
+        "operationId": "market_me",
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -2376,8 +2446,9 @@
             }
           },
           "401": {
+            "description": "Unauthorized",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2398,9 +2469,10 @@
           "account"
         ],
         "summary": "The caller's account.",
-        "operationId": "me",
+        "operationId": "account_me",
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -2410,8 +2482,9 @@
             }
           },
           "401": {
+            "description": "Unauthorized",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2430,7 +2503,7 @@
           "account"
         ],
         "summary": "Delete the account: sessions revoked, personal data removed.",
-        "operationId": "delete_account",
+        "operationId": "account_delete_account",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2442,11 +2515,13 @@
           "required": true
         },
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "403": {
             "description": "`wrong_password`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2454,8 +2529,9 @@
             }
           },
           "429": {
+            "description": "Too Many Requests",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2476,7 +2552,7 @@
           "account"
         ],
         "summary": "Change the password. Revokes every session and returns a fresh pair.",
-        "operationId": "change_password",
+        "operationId": "account_change_password",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2489,6 +2565,7 @@
         },
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -2500,7 +2577,7 @@
           "403": {
             "description": "`wrong_password`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2510,7 +2587,7 @@
           "422": {
             "description": "`weak_password`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2518,8 +2595,9 @@
             }
           },
           "429": {
+            "description": "Too Many Requests",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2540,9 +2618,10 @@
           "player"
         ],
         "summary": "The settled snapshot: gold, energy, inventory, equipment, queues, buffs, levels, quests.\nCreates the player from the starting kit on first call.",
-        "operationId": "state",
+        "operationId": "player_state",
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -2552,8 +2631,9 @@
             }
           },
           "401": {
+            "description": "Unauthorized",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2561,8 +2641,9 @@
             }
           },
           "429": {
+            "description": "Too Many Requests",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2583,9 +2664,10 @@
           "quests"
         ],
         "summary": "Open quests with per-goal progress, and the claimed ones. Names, rewards and the tree\nshape come from `/v1/content`.",
-        "operationId": "list",
+        "operationId": "quests_list",
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -2595,8 +2677,9 @@
             }
           },
           "401": {
+            "description": "Unauthorized",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2617,7 +2700,7 @@
           "quests"
         ],
         "summary": "Claim a ready quest's rewards (pays `deliver_items` / `pay_gold` goals). Opens the quests\nit unlocks.",
-        "operationId": "claim",
+        "operationId": "quests_claim",
         "parameters": [
           {
             "name": "key",
@@ -2643,6 +2726,7 @@
         ],
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -2654,7 +2738,7 @@
           "404": {
             "description": "`unknown_content`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2664,7 +2748,7 @@
           "409": {
             "description": "`quest_locked`, `quest_already_claimed`, `objective_incomplete`, `insufficient_items`, `insufficient_gold`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2674,7 +2758,7 @@
           "422": {
             "description": "`invalid_key`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2695,7 +2779,7 @@
           "crafting"
         ],
         "summary": "Queue a recipe on a station.",
-        "operationId": "queue_job",
+        "operationId": "crafting_queue_job",
         "parameters": [
           {
             "name": "id",
@@ -2733,6 +2817,7 @@
         },
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -2742,8 +2827,9 @@
             }
           },
           "404": {
+            "description": "Not Found",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2753,7 +2839,7 @@
           "409": {
             "description": "`queue_full`, `insufficient_items`, `level_too_low`, `station_tier_too_low`, `not_ready`, …",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2763,7 +2849,7 @@
           "422": {
             "description": "`invalid_quantity`, `invalid_key`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2784,7 +2870,7 @@
           "crafting"
         ],
         "summary": "Cancel a queued job; unstarted units are refunded.",
-        "operationId": "cancel_job",
+        "operationId": "crafting_cancel_job",
         "parameters": [
           {
             "name": "id",
@@ -2823,6 +2909,7 @@
         ],
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -2832,8 +2919,9 @@
             }
           },
           "404": {
+            "description": "Not Found",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2854,7 +2942,7 @@
           "realtime"
         ],
         "summary": "Opens the realtime socket. Frames are JSON `{ type, seq?, data }`. Server → client:\n`chat.message`, `chat.deleted`, `chat.mute`, `player.event`, `ping`, `error`. Client → server:\n`chat.send { text }` (optional `ref`, echoed on `error`), `pong`.",
-        "operationId": "connect",
+        "operationId": "realtime_connect",
         "parameters": [
           {
             "name": "ticket",
@@ -2876,7 +2964,7 @@
           "401": {
             "description": "`unauthorized`: missing, used, expired or revoked ticket",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2886,7 +2974,7 @@
           "409": {
             "description": "`too_many_connections` for this user",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2896,7 +2984,7 @@
           "429": {
             "description": "`rate_limited`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2906,7 +2994,7 @@
           "503": {
             "description": "`server_busy`",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2922,9 +3010,10 @@
           "realtime"
         ],
         "summary": "A single-use ticket for opening a WebSocket (valid 30 s).",
-        "operationId": "ticket",
+        "operationId": "realtime_ticket",
         "responses": {
           "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -2934,8 +3023,9 @@
             }
           },
           "401": {
+            "description": "Unauthorized",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }

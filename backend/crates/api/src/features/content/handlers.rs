@@ -13,7 +13,8 @@ use crate::core::state::AppState;
 #[utoipa::path(get, path = "/v1/content", tag = "content", security(("bearer" = [])),
     params(("If-None-Match" = Option<String>, Header, description = "ETag from a previous response")),
     responses(
-        (status = 200, description = "The bundle", content_type = "application/json", body = Object),
+        (status = 200, description = "The bundle", content_type = "application/json", body = Object,
+            headers(("ETag" = String, description = "Send back as `If-None-Match`"))),
         (status = 304, description = "Unchanged"),
         (status = 401, body = Problem),
     ))]

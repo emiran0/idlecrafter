@@ -1,0 +1,16 @@
+#include "Base.xcconfig"
+
+// Local backend (`cargo run -p api`). On your iPhone, set your Mac's LAN address in
+// Overrides.xcconfig, e.g. API_BASE_URL = http:/$()/192.168.1.20:8080
+IC_CONFIGURATION = Local
+API_BASE_URL = http:/$()/localhost:8080
+// The only configuration that allows plain HTTP, and only to local hosts (SECURITY §5).
+INFOPLIST_FILE = Config/Info-Local.plist
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG LOCAL
+SWIFT_OPTIMIZATION_LEVEL = -Onone
+DEBUG_INFORMATION_FORMAT = dwarf
+ONLY_ACTIVE_ARCH = YES
+ENABLE_TESTABILITY = YES
+GCC_OPTIMIZATION_LEVEL = 0
+
+#include? "Overrides.xcconfig"

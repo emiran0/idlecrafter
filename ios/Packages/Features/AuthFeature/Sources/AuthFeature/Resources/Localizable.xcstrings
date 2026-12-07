@@ -1,0 +1,78 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "3–20 characters: a–z, 0–9 and _" : {
+
+    },
+    "6-digit code" : {
+
+    },
+    "A new code is on its way." : {
+
+    },
+    "At least 10 characters" : {
+
+    },
+    "Create account" : {
+
+    },
+    "Email" : {
+
+    },
+    "Email or username" : {
+
+    },
+    "Enter the 6-digit code we emailed you. You can play without it; the market and chat need it." : {
+
+    },
+    "Forgot password?" : {
+
+    },
+    "IdleCrafter" : {
+
+    },
+    "If an account exists for that email, a code is on its way." : {
+
+    },
+    "Later" : {
+
+    },
+    "Log in" : {
+
+    },
+    "New password" : {
+
+    },
+    "Password" : {
+
+    },
+    "Password changed. Log in with your new password." : {
+
+    },
+    "Reset password" : {
+
+    },
+    "Send a new code" : {
+
+    },
+    "Send code" : {
+
+    },
+    "Set password" : {
+
+    },
+    "Username" : {
+
+    },
+    "Verify" : {
+
+    },
+    "Verify your email" : {
+
+    },
+    "We'll email you a 6-digit code." : {
+
+    }
+  },
+  "version" : "1.0"
+}

@@ -1,0 +1,7 @@
+# Generated from ../../../../openapi/openapi.json (symlink) at build time. Never hand-write API
+# types (ios/CLAUDE.md).
+generate:
+  - types
+  - client
+accessModifier: public
+namingStrategy: idiomatic

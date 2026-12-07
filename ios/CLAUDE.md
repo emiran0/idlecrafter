@@ -15,7 +15,11 @@ Read first: `../docs/IOS.md`, `../docs/DESIGN_UI.md`. For auth or token code, al
 
 ## Commands
 ```bash
+scripts/test.sh                       # every test: app plan + each package ("iPhone 17" by default)
 xcodebuild -project IdleCrafter.xcodeproj -scheme "IdleCrafter (Local)" \
-  -destination 'platform=iOS Simulator,name=iPhone 17' test
+  -destination 'platform=iOS Simulator,name=iPhone 17' -skipPackagePluginValidation build
+cargo run -p content -- seed-icons --out ios/IdleCrafter/Resources/IconSeed   # after icon changes (from the repo root)
 ```
+If `xcode-select` points at the Command Line Tools, prefix with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
+The project file is hand-written (D42): new files in `IdleCrafter/` are picked up automatically; new packages need a package reference in `project.pbxproj` and a line in `scripts/test.sh`.
 To run the app locally, start the backend first (`cargo run -p api`) and use the Local config.

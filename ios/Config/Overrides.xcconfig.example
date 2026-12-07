@@ -1,0 +1,10 @@
+// Copy to Overrides.xcconfig (git-ignored) for machine-specific settings.
+
+// Your personal team id (Xcode → Settings → Accounts) to run on your own iPhone (D14).
+// DEVELOPMENT_TEAM = ABCDE12345
+
+// Free teams need a globally unique bundle id.
+// IC_BUNDLE_ID_PREFIX = com.yourname
+
+// Local backend from a device: your Mac's LAN address (the simulator uses localhost).
+// API_BASE_URL = http:/$()/192.168.1.20:8080

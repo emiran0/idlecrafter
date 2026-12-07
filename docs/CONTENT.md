@@ -325,6 +325,10 @@ Warnings: `never-produced` (an item or equipment nothing gives), `unused-icon` (
 
 Every error code has a broken fixture in `backend/crates/content/tests/fixtures/broken/<case>/`: files overlaid on the valid fixture plus `expect.toml` (`code`, `contains`, optional `strict`, `delete`). A test fails if a code has no fixture.
 
+## 4b. iOS icon seed (`cargo run -p content -- seed-icons --out ios/IdleCrafter/Resources/IconSeed`)
+
+Writes every icon as `<hash>.png` (the names the API serves) and removes stale ones. The app ships this set so the first launch shows icons offline (IOS §6). Rerun it after adding or replacing icons; a stale seed only means a few extra downloads.
+
 ## 5. Balance simulator (`cargo run -p content -- simulate [--days 7] [--seed 1] [--step-secs 60] [--dir <path>]`)
 
 - Runs a scripted, greedy player bot (`backend/crates/content/src/sim.rs`) through the content for N simulated days using the real `domain` engine (`Content::rules()`, D25). Use `--release`: a week takes a few seconds.

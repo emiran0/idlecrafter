@@ -1,0 +1,6 @@
+Config/Overrides.xcconfig
+xcuserdata/
+*.xcuserstate
+DerivedData/
+.build/
+.swiftpm/

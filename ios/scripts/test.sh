@@ -5,7 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SIM="${1:-${IOS_SIMULATOR:-iPhone 17}}"
-DEST="platform=iOS Simulator,name=${SIM}"
+# CI passes IOS_DESTINATION (a simulator id); locally a name is enough.
+DEST="${IOS_DESTINATION:-platform=iOS Simulator,name=${SIM}}"
 DERIVED="${DERIVED_DATA:-$PWD/.build/DerivedData}"
 FLAGS=(-destination "$DEST" -derivedDataPath "$DERIVED" -skipPackagePluginValidation -quiet)
 

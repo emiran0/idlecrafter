@@ -36,19 +36,20 @@
 | Tab | Contents |
 |---|---|
 | **Home** | Energy bar, active producers summary, crafting queues finishing soon, current main quest card, recent events |
-| **Skills** | Category list (level, XP bar) → category screen: producers (toggle, rate, storage), stations (queue), recipes, equipment for that category |
+| **Skills** | Category list (level, XP bar) → category screen: level header (level, XP bar, XP to next level), producers (toggle, rate, storage, next-roll countdown), stations (queue), recipes (full-height sheet: recipe list → detail with inputs, outputs, time, count and a pinned Queue button), equipment for that category; toolbar **Items** opens that skill's items |
 | **Combat** | Biome map/list (locked/unlocked, difficulty picker, energy cost) → fight → animated battle log → loot summary. Equipment loadout and stats |
-| **Market** | Browse/search, item detail with price history chart, create listing, my listings |
-| **Social** | Chat, friends (requests + list), leaderboard (a segmented picker) |
+| **Market** | Browse/search, item detail with price history chart, create listing (toolbar **New listing** → pick a tradable stack or idle instance, or from an inventory item), my listings |
+| **Social** | Chat (long-press a message: Copy, Add as a friend, Mute, Report; drag or tap the messages to hide the keyboard), friends (requests + list), leaderboard (a segmented picker; refreshes on appear after 30 s) |
 | **Profile** (top-right avatar) | Account, change password, logout / logout all, delete account, privacy policy, settings, achievements, encyclopaedia, inventory |
 
 Inventory is reachable from the Home toolbar and from Profile. Quests have a persistent card on Home, plus a full list screen.
 
 ## 5. Key screens and components
 
-- `DesignSystem`: `PixelIcon`, `ItemTile` (icon, qty badge), `ProgressBar`, `TimedProgressBar` (server timestamps, `TimelineView`), `XPBar`, `EnergyBar`, `GoldLabel`, `StatRow`, `CostView` (inputs with have/need colouring), `QuestCard`, `EmptyState`, `LoadingRows` (skeleton), `ErrorBanner`, `NoticeBanner`, `ToastView`, `AdaptiveStack`, `Format` (locale-aware numbers and durations). Feature-owned: `BattleReplayView` (CombatFeature), `PriceChart` (MarketFeature, Swift Charts: average line, min–max band, volume bars).
+- `DesignSystem`: `PixelIcon`, `ItemTile` (icon, qty badge), `ProgressBar`, `TimedProgressBar` (server timestamps, `TimelineView`), `XPBar`, `EnergyBar`, `GoldLabel`, `StatRow`, `CostView` (inputs with have/need colouring), `QuantityField` (− / typed number / + / Max, clamped to a range; every quantity input), `QuestCard`, `EmptyState`, `LoadingRows` (skeleton), `ErrorBanner`, `NoticeBanner`, `ToastView`, `AdaptiveStack`, `Format` (locale-aware numbers and durations). Feature-owned: `BattleReplayView` (CombatFeature), `PriceChart` (MarketFeature, Swift Charts: average line, min–max band, volume bars).
 - **Battle animation**: replay the server log turn by turn (about 0.4 s per turn, tap to skip). Sprites shake or flash on hit, with floating damage numbers. Reduce Motion means an instant summary.
 - **Tutorial guidance**: early main quests highlight the relevant control with TipKit tips and a pulsing outline. Guidance ends once the player finishes the tutorial chain.
+- **Countdowns** ("Being crafted", "Next roll") are tinted capsules with a pulsing symbol and large monospaced digits, so a running timer stands out in its row.
 - Every list has empty, loading (skeleton) and error states.
 
 ## 6. Accessibility and copy

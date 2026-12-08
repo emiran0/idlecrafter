@@ -60,47 +60,11 @@ public struct CategoryDef: ContentDef {
     public let key: String
     public let name: String
     public let icon: String
-    /// XP needed to reach level `i + 1` (index 0 is level 1, always 0).
-    public let thresholds: [Int64]
 
     init(_ raw: JSONValue) {
         key = raw.string("key") ?? ""
         name = raw.name
         icon = raw.string("icon") ?? key
-        let curve = raw["level_curve"]
-        switch curve?.string("kind") {
-        case "table":
-            thresholds = (curve?["xp"]?.arrayValue ?? []).compactMap(\.int64Value)
-        case "geometric":
-            // Level 2 needs `first`, ×`ratio` per level after (domain::progression::level_for).
-            let first = curve?.double("first") ?? 0
-            let ratio = curve?.double("ratio", 1) ?? 1
-            let maxLevel = Int(curve?.int("max_level", 1) ?? 1)
-            var t: [Int64] = [0]
-            var need = first
-            for _ in 1..<Swift.max(maxLevel, 1) {
-                t.append(Int64(need))
-                need *= ratio
-            }
-            thresholds = t
-        default:
-            thresholds = [0]
-        }
-    }
-
-    public var maxLevel: Int { max(thresholds.count, 1) }
-
-    /// Progress within the current level, 0…1 (1 at the maximum level).
-    public func progress(level: Int, xp: Int64) -> Double {
-        guard level < maxLevel, level >= 1 else { return 1 }
-        let lo = thresholds[level - 1], hi = thresholds[level]
-        guard hi > lo else { return 1 }
-        return min(max(Double(xp - lo) / Double(hi - lo), 0), 1)
-    }
-
-    /// XP of the next level, or `nil` at the maximum.
-    public func nextThreshold(level: Int) -> Int64? {
-        level >= 1 && level < maxLevel ? thresholds[level] : nil
     }
 }
 
@@ -112,6 +76,10 @@ public struct ItemDef: ContentDef {
     public let goldValue: Int64
     public let tags: [String]
     public let untradable: Bool
+
+    /// The market accepts it: not untradable and not a quest material (the server checks
+    /// again; this only decides what the app offers).
+    public var isTradable: Bool { !untradable && !tags.contains("quest_material") }
 
     init(_ raw: JSONValue) {
         key = raw.string("key") ?? ""

@@ -73,7 +73,8 @@ Docs: IOS, DESIGN_UI
 ## Phase 10: iOS features
 - [x] Home, Skills (producers, stations), Inventory, Equipment, Combat (+ battle replay), Quests (+ TipKit tutorial), Achievements, Leaderboard, Friends, Market (+ Swift Charts), Chat (mute, report), Profile (password, delete, logout-all), Encyclopaedia
 - [x] Accessibility pass, String Catalog, dark mode, privacy manifest
-- [ ] Checked on a physical iPhone (free provisioning): the simulator and CI flows pass; the device run is the owner's
+- [x] Checked on a physical iPhone (free provisioning), 2026-12-08: iPhone 16 Pro against the local API over the LAN. Register and verify, gameplay screens, friends, market (partial buy, sold out, payout), chat, live updates over the socket, and the Phase 11 mute and ban (refusal, sign-out, `account_suspended`, unban) all behaved as specified
+- [x] Device-check follow-up (2026-12-08): live production on Home and Skills (D49), level progress from the server (D50), typed quantities, chat copy/add-friend and keyboard, recipe sheet, skill items, market shortcut, stale leaderboard and friends notice, repeating tutorial tip
 - **Done when:** every LEGACY parity item and every new system works on device, and the UI test flows in IOS §9 pass in CI.
 
 ## Phase 11: Hardening

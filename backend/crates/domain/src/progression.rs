@@ -31,6 +31,39 @@ pub fn level_for(curve: &LevelCurve, xp: u64) -> u32 {
     }
 }
 
+/// Where the level reached with `xp` starts, and the XP needed for the next one (`None` at the
+/// curve's max level). Consistent with [`level_for`]: `level_for(start) == level` and
+/// `level_for(next) == level + 1` (the app shows these, D50).
+pub fn level_bounds(curve: &LevelCurve, xp: u64) -> (u64, Option<u64>) {
+    let level = level_for(curve, xp);
+    match curve {
+        LevelCurve::Table(table) => {
+            let at = |l: u32| table.get(usize::try_from(l).ok()?).copied();
+            let start = if level >= 2 {
+                at(level - 1).unwrap_or(0)
+            } else {
+                0
+            };
+            (start, at(level))
+        }
+        LevelCurve::Geometric {
+            first,
+            ratio,
+            max_level,
+        } => {
+            // Level L + 1 is reached at `first · ratio^(L-1)` (same float walk as `level_for`).
+            let mut need = num::f(*first);
+            let mut start = 0;
+            for _ in 1..level {
+                start = num::ceil_u64(need);
+                need *= ratio;
+            }
+            let next = (level < *max_level).then(|| num::ceil_u64(need));
+            (start, next)
+        }
+    }
+}
+
 /// Level of `category` with `xp`; 1 for an unknown category.
 pub fn level(rules: &Rules, category: &ContentKey, xp: u64) -> u32 {
     rules
@@ -85,6 +118,44 @@ mod tests {
     use super::*;
     use crate::test_fixture::{k, rules};
     use crate::types::Timestamp;
+
+    #[test]
+    fn bounds_match_levels() {
+        let t = LevelCurve::Table(vec![0, 10, 30]);
+        assert_eq!(level_bounds(&t, 0), (0, Some(10)));
+        assert_eq!(level_bounds(&t, 15), (10, Some(30)));
+        assert_eq!(level_bounds(&t, 1_000), (30, None));
+        let g = LevelCurve::Geometric {
+            first: 100,
+            ratio: 1.5,
+            max_level: 4,
+        };
+        assert_eq!(level_bounds(&g, 0), (0, Some(100)));
+        assert_eq!(level_bounds(&g, 100), (100, Some(150)));
+        assert_eq!(level_bounds(&g, 150), (150, Some(225)));
+        assert_eq!(level_bounds(&g, 10_000), (225, None));
+    }
+
+    proptest::proptest! {
+        /// The bounds bracket `xp` and sit exactly on the level changes.
+        #[test]
+        fn bounds_bracket_xp(xp in 0u64..5_000_000, first in 1u64..1_000, ratio in 1.01f64..3.0, max in 2u32..60) {
+            for c in [
+                LevelCurve::Geometric { first, ratio, max_level: max },
+                LevelCurve::Table(vec![0, first, first * 3, first * 10]),
+            ] {
+                let level = level_for(&c, xp);
+                let (start, next) = level_bounds(&c, xp);
+                proptest::prop_assert!(start <= xp);
+                proptest::prop_assert_eq!(level_for(&c, start), level);
+                if let Some(n) = next {
+                    proptest::prop_assert!(n > xp);
+                    proptest::prop_assert_eq!(level_for(&c, n), level + 1);
+                    proptest::prop_assert_eq!(level_for(&c, n - 1), level);
+                }
+            }
+        }
+    }
 
     #[test]
     fn table_curve() {

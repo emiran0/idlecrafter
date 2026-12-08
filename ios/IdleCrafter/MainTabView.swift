@@ -202,7 +202,10 @@ struct SocialView: View {
                 .padding(.bottom, 8)
                 .accessibilityIdentifier("social.tabs")
                 switch section {
-                case 0: ChatView(model: app.chat, myUserID: app.userID, onVerifyEmail: onVerifyEmail)
+                case 0:
+                    ChatView(
+                        model: app.chat, myUserID: app.userID, onVerifyEmail: onVerifyEmail,
+                        onAddFriend: { [friends = app.friends] name in await friends.request(to: name) })
                 case 1: FriendsView(model: app.friends)
                 default: LeaderboardView(model: app.leaderboard, myUserID: app.userID)
                 }

@@ -17,26 +17,11 @@ public struct InventoryRoutes {
 /// Inventory grouping and sale/eat previews (display only; the server decides).
 @MainActor
 public enum InventoryLogic {
-    public struct Group: Identifiable, Equatable {
-        public let category: String
-        public let items: [(key: String, qty: Int64)]
-        public var id: String { category }
-        public static func == (a: Group, b: Group) -> Bool {
-            a.category == b.category && a.items.map(\.key) == b.items.map(\.key) && a.items.map(\.qty) == b.items.map(\.qty)
-        }
-    }
+    public typealias Group = ItemGroup
 
     /// Non-empty stacks by category (content order), then by name.
     public static func groups(_ snapshot: PlayerSnapshot, content: ContentStore) -> [Group] {
-        let held = snapshot.inventory.filter { $0.value > 0 }
-        let order = content.categories.map(\.key)
-        let byCat = Dictionary(grouping: held.keys) { content.categoryOf($0) }
-        return byCat.keys.sorted { (order.firstIndex(of: $0) ?? .max, $0) < (order.firstIndex(of: $1) ?? .max, $1) }
-            .map { cat in
-                Group(
-                    category: cat,
-                    items: (byCat[cat] ?? []).sorted { content.name($0) < content.name($1) }.map { ($0, held[$0] ?? 0) })
-            }
+        ItemGroups.groups(snapshot, content: content)
     }
 
     /// Roughly what a quick-sale pays (`gold_value × quick_sell_mult`, GAME_DESIGN §11).
@@ -196,7 +181,8 @@ struct ItemSheet: View {
 
                 if let c = content.consumable(key), have > 0, let snap = store.snapshot {
                     Section("Use") {
-                        Stepper(value: $useQty, in: 1...max(have, 1)) { Text("Quantity: \(useQty)") }
+                        QuantityField("Quantity", value: $useQty, in: 1...max(have, 1))
+                            .accessibilityIdentifier("item.useQty")
                         if c.energy > 0 {
                             let p = InventoryLogic.eatPreview(energyPer: c.energy, qty: useQty, energy: snap.energy, max: snap.energyMax)
                             Text("+\(p.gain) energy").foregroundStyle(Palette.energy)
@@ -222,9 +208,10 @@ struct ItemSheet: View {
                         .tutorialHighlight("use_items", subjects: [key])
                     }
                 }
-                if let item, !item.untradable, have > 0 {
+                if let item, item.isTradable, have > 0 {
                     Section("Sell to the game") {
-                        Stepper(value: $sellQty, in: 1...max(have, 1)) { Text("Quantity: \(sellQty)") }
+                        QuantityField("Quantity", value: $sellQty, in: 1...max(have, 1))
+                            .accessibilityIdentifier("item.sellQty")
                         Text("About \(InventoryLogic.saleEstimate(item, qty: sellQty, multiplier: content.quickSellMultiplier)) gold")
                             .foregroundStyle(Palette.textSecondary)
                         Button {

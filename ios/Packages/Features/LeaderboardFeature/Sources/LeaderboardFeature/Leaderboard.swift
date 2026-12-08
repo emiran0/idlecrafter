@@ -23,6 +23,17 @@ public final class LeaderboardModel {
     public private(set) var loaded = false
     @ObservationIgnored private var next: String?
     @ObservationIgnored private let service: any LeaderboardService
+    /// Local time of the last successful load.
+    @ObservationIgnored private(set) var loadedAt: Date?
+    /// The leaderboard is on screen.
+    @ObservationIgnored private(set) var isVisible = false
+    /// Local time "my rank" was last fetched.
+    @ObservationIgnored private var meLoadedAt: Date?
+    /// Entries in the first page (the server's default limit).
+    @ObservationIgnored private var pageSize = 50
+
+    /// The server caches the first page this long, so refreshing sooner shows nothing new.
+    public static let maxAge: TimeInterval = 30
 
     public init(service: any LeaderboardService) {
         self.service = service
@@ -42,9 +53,47 @@ public final class LeaderboardModel {
             me = m
             error = nil
             loaded = true
+            loadedAt = Date()
+            meLoadedAt = loadedAt
+            pageSize = max(p.entries.count, 1)
         } catch {
             self.error = AppError(error).message
         }
+    }
+
+    /// Refreshes when the last load is older than `maxAge` (or never happened).
+    public func refreshIfStale(now: Date = Date()) async {
+        if let at = loadedAt, now.timeIntervalSince(at) < Self.maxAge { return }
+        await refresh()
+    }
+
+    public func setVisible(_ on: Bool) {
+        isVisible = on
+    }
+
+    /// The player's rank changed (XP, level): while the board is on screen, update "my rank"
+    /// (exact on the server) at most every `maxAge`, and the list only when just its first page
+    /// is loaded, so a scrolled board never jumps back to the top.
+    public func rankChanged(now: Date = Date()) async {
+        guard isVisible else { return }
+        if let at = meLoadedAt, now.timeIntervalSince(at) < Self.maxAge { return }
+        if entries.count > pageSize {
+            meLoadedAt = now
+            if let m = try? await service.me() { me = m }
+        } else {
+            await refresh()
+        }
+    }
+
+    /// Sign-out.
+    public func reset() {
+        entries = []
+        me = nil
+        error = nil
+        loaded = false
+        loadedAt = nil
+        meLoadedAt = nil
+        next = nil
     }
 
     public func loadMore() async {
@@ -113,7 +162,10 @@ public struct LeaderboardView: View {
                 }
             }
         }
-        .task { if !model.loaded { await model.refresh() } }
+        // Every time it appears: stale after `maxAge` (the server's cache window).
+        .task { await model.refreshIfStale() }
+        .onAppear { model.setVisible(true) }
+        .onDisappear { model.setVisible(false) }
         .refreshable { await model.refresh() }
     }
 }

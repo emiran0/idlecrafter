@@ -96,6 +96,7 @@ public struct HomeView: View {
                 ToolbarItem(placement: .topBarTrailing) { toolbar }
             }
             .refreshable { await store.sync() }
+            .watchesProduction()
         }
     }
 
@@ -185,9 +186,13 @@ public struct HomeView: View {
                     let out = j.job.outputs.additionalProperties.keys.sorted().first ?? j.job.recipe
                     HStack(spacing: 8) {
                         PixelIcon(key: out, size: 28)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("\(content.name(out)) \(j.job.done)/\(j.job.count)").font(.callout)
-                            TimedProgressBar(start: j.job.unitStartedAt, end: j.job.endsAt, skew: snap.clockSkew)
+                        // The unit in progress, rolling over locally between syncs (D49).
+                        TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
+                            let p = j.job.projected(at: ctx.date.addingTimeInterval(snap.clockSkew))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(content.name(out)) \(p.done)/\(j.job.count)").font(.callout)
+                                TimedProgressBar(start: p.unitStart, end: p.unitEnd, skew: snap.clockSkew)
+                            }
                         }
                     }
                 }

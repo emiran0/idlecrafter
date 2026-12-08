@@ -58,9 +58,25 @@ public final class ChatModel {
     public private(set) var loaded = false
     public private(set) var hasOlder = false
     public private(set) var isSending = false
-    public var draft = ""
+    public var draft = "" {
+        // A new message replaces the last notice ("Message copied.", "… is muted.").
+        didSet { if !draft.isEmpty { notice = nil } }
+    }
     public var error: String?
-    public var notice: String?
+    /// A short success line; it goes away after `noticeSeconds`.
+    public var notice: String? {
+        didSet {
+            noticeTask?.cancel()
+            guard notice != nil else { return }
+            noticeTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(Self.noticeSeconds))
+                guard !Task.isCancelled else { return }
+                self?.notice = nil
+            }
+        }
+    }
+    @ObservationIgnored private var noticeTask: Task<Void, Never>?
+    public static let noticeSeconds: Double = 5
     public private(set) var needsVerifiedEmail = false
     public let maxLength: Int
 

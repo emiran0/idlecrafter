@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "" : {
+
+    },
     "%@ gold" : {
 
     },
@@ -10,10 +13,19 @@
     "Claim reward" : {
 
     },
+    "Decrease" : {
+
+    },
     "Energy" : {
 
     },
+    "Increase" : {
+
+    },
     "Level %lld" : {
+
+    },
+    "Max" : {
 
     },
     "Max level" : {

@@ -58,7 +58,7 @@ Features don't import each other. Shared needs go into `domain`, `db` or `api::c
 |---|---|
 | Auth | `POST /auth/register`, `/auth/login` (`identifier`: email or username; a banned account with the right password gets `403 account_suspended`, D47), `/auth/refresh`, `/auth/logout`, `/auth/logout-all`, `/auth/verify-email`, `/auth/verify-email/resend`, `/auth/password/forgot`, `/auth/password/reset` |
 | Account | `GET /me`, `POST /me/password`, `DELETE /me` |
-| State | `GET /me/state` (settled snapshot: gold, energy, inventory, instances (with `next_upgrade` cost), equipped, producers, queues, active buffs, quests summary, `combat_stats`; D44) |
+| State | `GET /me/state` (settled snapshot: gold, energy, inventory, categories (`xp`, `level`, `level_xp`, `next_level_xp`; D50), instances (with `next_upgrade` cost), equipped, producers, queues, active buffs, quests summary, `combat_stats`; D44) |
 | Content | `GET /content` (authenticated; ETag = hash of the bundle, weak or strong `If-None-Match` → 304). Body `{ version, config, entries: { <kind>: [...] }, icons: { <icon key>: url } }` (every `[[section]]` of the content files; producers are keyed `<equipment>@<tier>`, consumables by their `item`). Icons at `/assets/<hash>.png` (Caddy in prod; the API serves them when `SERVE_ASSETS=true`) |
 | Production | `PATCH /equipment/{id}` `{ enabled }` |
 | Crafting | `POST /stations/{id}/jobs` `{ recipe, count }`, `DELETE /stations/{id}/jobs/{job_id}`, `POST /equipment/craft` `{ key, tier, instance? }` (`instance` for tier > 1) |

@@ -36,6 +36,7 @@ struct IdleCrafterApp: App {
                 .environment(\.gameActions, app.gameService)
         }
         .onChange(of: scenePhase) { _, phase in
+            app.store.setActive(phase == .active)
             if phase == .active { Task { await app.becameActive() } }
         }
     }

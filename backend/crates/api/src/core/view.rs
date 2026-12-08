@@ -49,6 +49,10 @@ pub struct StateView {
 pub struct CategoryView {
     pub xp: u64,
     pub level: u32,
+    /// XP where the current level starts (D50: progress bars use these, never a curve).
+    pub level_xp: u64,
+    /// XP that reaches the next level; `null` at the category's max level.
+    pub next_level_xp: Option<u64>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -155,13 +159,18 @@ impl StateView {
     pub fn new(s: &PlayerState, rules: &Rules, now: OffsetDateTime) -> Self {
         let categories = rules
             .categories
-            .keys()
-            .map(|c| {
+            .iter()
+            .map(|(c, def)| {
+                let xp = s.xp.get(c).copied().unwrap_or(0);
+                let (level_xp, next_level_xp) =
+                    domain::progression::level_bounds(&def.level_curve, xp);
                 (
                     c.as_str().to_owned(),
                     CategoryView {
-                        xp: s.xp.get(c).copied().unwrap_or(0),
+                        xp,
                         level: s.level(rules, c),
+                        level_xp,
+                        next_level_xp,
                     },
                 )
             })

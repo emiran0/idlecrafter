@@ -70,12 +70,14 @@ The URLs live in `.xcconfig` files (`API_BASE_URL`) and reach Info.plist as `ICA
 - **No polling.** Sync happens:
   - at launch and when returning to the foreground (`scenePhase`), and on pull to refresh,
   - after every mutation (the response carries the updated state and its events),
-  - on WebSocket `player.event` frames (the frame triggers a sync; only friend and market notes are shown as news, gameplay events already came with the response),
+  - on WebSocket `player.event` frames (the frame triggers a sync; only friend and market notes are shown as news, gameplay events already came with the response). A frame carrying exactly an event batch this device applied in the last 10 s (the server echoes our own requests) needs no sync and is skipped (D49),
   - after every (re)connect of the socket: delivery is live-only, so refetch `/me/state` and chat history (BACKEND §4). Drop frames whose `seq` was already seen,
-  - once when the next visible timer ends: an instance being crafted, a station's whole head job, a buff running out. Producer ticks don't count (a local countdown shows them; production appears at the next sync).
-- Progress bars and timers are computed locally from server timestamps (`next_tick_at`, `unit_started_at`, `ready_at`) using `TimelineView`, corrected by the server/device clock skew of the last state.
+  - once when the next visible timer ends: an instance being crafted, a station's whole head job, a buff running out,
+  - while a screen that shows production is on screen (Home and the Skills screens mark themselves with `.watchesProduction()`) and the app is in the foreground: when production can next have moved (an enabled producer's `next_tick_at`, the end of a station's current unit), at most every 10 s (`GameStore.productionFloor`, D49). Producers whose outputs are all at their storage cap are left out (they can't change anything). A failed sync on those screens is retried after 15 s. Nothing runs in the background.
+- Progress bars and timers are computed locally from server timestamps (`next_tick_at`, `unit_started_at`, `ready_at`) using `TimelineView`, corrected by the server/device clock skew of the last state. A station's head job rolls its `done/count` and bar over to the next unit locally (`JobView.projected(at:)`, display only); the next sync brings the server's counts.
+- Level progress uses the server's `level_xp`/`next_level_xp` (D50); the app has no level curve.
 - Event lines (Home's "recent", toasts for level-ups, ready quests and achievements) are summaries of the domain events (`GameEvent.lines`); production is totalled per item.
-- **Tutorial guidance**: `TutorialGuide` finds the first open quest of the lowest-ordered quest group and its first unmet goal's objective *kind*; controls mark themselves with `.tutorialHighlight("craft_items", subjects: [...])`, which adds a pulsing outline and a TipKit popover while that step is active and the control is on screen. No quest keys in code.
+- **Tutorial guidance**: `TutorialGuide` finds the first open quest of the lowest-ordered quest group and its first unmet goal's objective *kind*; controls mark themselves with `.tutorialHighlight("craft_items", subjects: [...])`, which adds a pulsing outline and a TipKit popover while that step is active and the control is on screen. A control that already does what the step asks passes `satisfied:` (an enabled producer): no outline, and the step's tip is invalidated so it doesn't come back. No quest keys in code.
 - Content: `GameContent` loads the cached bundle from disk first, then refreshes `/content` with `If-None-Match`.
 
 ## 6. Asset cache (icons)
@@ -94,7 +96,7 @@ The URLs live in `.xcconfig` files (`API_BASE_URL`) and reach Info.plist as `ICA
 
 - Tokens are stored in Keychain (`kSecClassGenericPassword`, `AfterFirstUnlockThisDeviceOnly`). Never in `UserDefaults`, files or logs.
 - `Logger` (os) with privacy annotations. No `print`.
-- Chat and usernames are rendered as plain `Text(verbatim:)`.
+- Chat and usernames are rendered as plain `Text(verbatim:)`, without `.textSelection` (it adds the system edit menu: Ask Siri, Translate, …). The message's long-press menu offers Copy, which puts only the message text on the clipboard when the player picks it.
 - Password fields use `SecureField` with `.textContentType(.password / .newPassword)` and support password managers.
 - A logout or account-deletion flow wipes the Keychain, caches of user data (not icons), and in-memory stores.
 
@@ -119,7 +121,9 @@ The URLs live in `.xcconfig` files (`API_BASE_URL`) and reach Info.plist as `ICA
 - `AuthStore`: refresh single-flight, logout on refresh failure, Keychain round-trip.
 - `AssetCache`: a known hash is never re-requested, concurrent requests are de-duplicated, eviction after sync.
 - `Realtime`: reconnect backoff, heartbeat timeout.
+- `GameStore` sync timing (D49): production syncs only while watched, the 10 s floor, nothing in the background, full producers skipped, echo batches skipped only within their window; `JobView.projected(at:)`; level progress from the server fields (D50).
+- `DesignSystem`: `QuantityInput` parsing and clamping (the `QuantityField` logic).
 - Run everything with `ios/scripts/test.sh [simulator]` (one `xcodebuild -workspace` session). Package tests only join the plan through the workspace, and they use plain `import` (no `@testable`): Xcode builds packages without testability under our custom configuration names, so tests see `public`/`package` API only. Keychain tests live in the app-hosted `IdleCrafterTests`.
 - The live UI tests need the backend on `localhost:8080` started with `ios/scripts/ui-backend.sh` (real rules, faster clock, a starting kit with a stove and trout; D45) and `TEST_RUNNER_IDLECRAFTER_LIVE_BACKEND=1` in the environment; otherwise they're skipped. They launch the app with `-uitest-signed-out` and `-uitest-no-tips`.
-- UI tests: register, log out and log in; the first three tutorial quests (craft, produce, sell); cook, eat and fight.
+- UI tests: register, log out and log in; the first three tutorial quests (craft, produce, sell, typing the quantity into `QuantityField`); cook, eat and fight (through the recipe list and detail page).
 - CI runs `xcodebuild test` on the iOS 26 simulator on a macOS runner, with Postgres and the API on the runner so the live flows run too (D45), then `sync-strings.py --check`.

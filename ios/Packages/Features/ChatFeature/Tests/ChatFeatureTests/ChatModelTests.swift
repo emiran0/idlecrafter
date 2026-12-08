@@ -54,6 +54,13 @@ struct ChatModelTests {
         #expect(model.lines.isEmpty)
     }
 
+    @Test func noticesClearWhenTyping() {
+        let model = ChatModel(service: Stub())
+        model.notice = "Message copied."
+        model.draft = "h"
+        #expect(model.notice == nil)
+    }
+
     @Test func moderatorRemovalDropsOneLine() async {
         let model = ChatModel(service: Stub())
         await model.reload()

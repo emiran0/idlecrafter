@@ -1,0 +1,81 @@
+# Load-test stack sized like the prod VPS (2 vCPU, 4 GB, INFRA §1): API + Postgres 17 sharing
+# one Colima VM made just for this, so they compete for the same CPU and memory as on the VPS.
+#
+#   colima start -p vps --cpu 2 --memory 4 --disk 40
+#   docker --context colima-vps build -f backend/Dockerfile -t idlecrafter-api:local .
+#   docker --context colima-vps compose -f deploy/compose.vps.yml up -d
+#
+# Dev and staging only: the secrets below are throwaway, and both ports are published on the
+# Mac's loopback for tools/api-load and tools/ws-load (which seed users in the database).
+name: idlecrafter-vps
+
+x-hardening: &hardening
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp"]
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: idlecrafter
+      POSTGRES_PASSWORD: load-test-only
+      POSTGRES_DB: idlecrafter
+    # Tuned for a 4 GB box shared with the API (INFRA §3 `postgres/postgresql.conf`).
+    command:
+      - postgres
+      - -c
+      - shared_buffers=768MB
+      - -c
+      - effective_cache_size=2GB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - max_connections=60
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - wal_compression=on
+    shm_size: 1g
+    mem_limit: 2g
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U idlecrafter -d idlecrafter"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    <<: *hardening
+    image: ${API_IMAGE:-idlecrafter-api:local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://idlecrafter:load-test-only@postgres:5432/idlecrafter
+      DATABASE_MAX_CONNECTIONS: "40"
+      PUBLIC_BASE_URL: http://localhost:18080
+      ASSET_BASE_URL: http://localhost:18080/assets
+      IP_HASH_SECRET: load-test-only-secret
+      MAILER: log
+      RUST_LOG: warn
+      # One client address opens every socket in ws-load.
+      WS_UPGRADES_PER_IP_PER_MIN: "100000"
+    user: nonroot
+    mem_limit: 512m
+    # Docker's default of 1024 open files runs out near 1k sockets (one fd each, plus the
+    # pool): `accept` then fails with EMFILE. Staging and prod set the same (INFRA §2).
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    ports:
+      - "127.0.0.1:18080:8080"
+
+volumes:
+  pgdata:

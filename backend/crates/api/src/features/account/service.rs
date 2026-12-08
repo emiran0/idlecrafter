@@ -99,6 +99,10 @@ pub async fn delete_account(
     // `~` can't appear in a registered username, so this never collides (D34).
     let anon = format!("~deleted_{}", user.user_id.simple());
     db::users::anonymise(&mut tx, user.user_id, &anon, now).await?;
+    // Wait for any in-flight gameplay write of this user (they hold the player row until they
+    // commit, rank included), so no rank row comes back after this one is deleted: rank counts
+    // rely on deleted accounts having none.
+    db::players::lock(&mut tx, user.user_id).await?;
     db::players::delete_rank(&mut tx, user.user_id).await?;
     db::social::forget_user(&mut tx, user.user_id).await?;
     // Active listings are cancelled and their escrow destroyed (SECURITY §2).

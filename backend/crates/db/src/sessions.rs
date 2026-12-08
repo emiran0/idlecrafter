@@ -57,8 +57,8 @@ pub async fn insert(conn: &mut PgConnection, s: NewSession<'_>) -> Result<(), sq
     Ok(())
 }
 
-/// Resolves an access token hash. Only live sessions of active accounts match: not revoked,
-/// not rotated, not expired.
+/// Resolves an access token hash. Only live sessions of active, unbanned accounts match: not
+/// revoked, not rotated, not expired (D47).
 pub async fn authenticate(
     conn: &mut PgConnection,
     access_hash: &[u8],
@@ -69,7 +69,10 @@ pub async fn authenticate(
         "SELECT s.id AS session_id, s.user_id
          FROM sessions s JOIN users u ON u.id = s.user_id
          WHERE s.access_hash = $1 AND s.revoked_at IS NULL AND s.rotated_at IS NULL
-           AND s.access_expires_at > $2 AND u.deleted_at IS NULL",
+           AND s.access_expires_at > $2 AND u.deleted_at IS NULL
+           AND NOT EXISTS (SELECT 1 FROM user_sanctions b
+                           WHERE b.user_id = u.id AND b.kind = 'ban' AND b.lifted_at IS NULL
+                             AND (b.until IS NULL OR b.until > $2))",
         access_hash,
         now
     )
@@ -78,19 +81,25 @@ pub async fn authenticate(
 }
 
 /// Finds and locks the session holding `refresh_hash`, whatever its state, so the caller can
-/// tell reuse (rotated) from an unknown token.
+/// tell reuse (rotated) from an unknown token. `user_active` is false for deleted or banned
+/// accounts.
 pub async fn lock_by_refresh(
     conn: &mut PgConnection,
     refresh_hash: &[u8],
+    now: OffsetDateTime,
 ) -> Result<Option<RefreshRow>, sqlx::Error> {
     sqlx::query_as!(
         RefreshRow,
         r#"SELECT s.id, s.user_id, s.family_id, s.refresh_expires_at, s.rotated_at, s.revoked_at,
-                  (u.deleted_at IS NULL) AS "user_active!"
+                  (u.deleted_at IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM user_sanctions b
+                           WHERE b.user_id = u.id AND b.kind = 'ban' AND b.lifted_at IS NULL
+                             AND (b.until IS NULL OR b.until > $2))) AS "user_active!"
            FROM sessions s JOIN users u ON u.id = s.user_id
            WHERE s.refresh_hash = $1
            FOR UPDATE OF s"#,
-        refresh_hash
+        refresh_hash,
+        now
     )
     .fetch_optional(conn)
     .await
@@ -153,7 +162,7 @@ pub async fn revoke_all(
 }
 
 /// Whether a session family still has a live head: not revoked, not rotated, refresh unexpired,
-/// account active. Open sockets re-check this at every heartbeat, so logout, logout-all,
+/// account active and not banned. Open sockets re-check this at every heartbeat, so logout, logout-all,
 /// password changes and account deletion close them; a refresh (rotation) does not.
 pub async fn family_active(
     conn: &mut PgConnection,
@@ -164,8 +173,28 @@ pub async fn family_active(
         r#"SELECT EXISTS (
                SELECT 1 FROM sessions s JOIN users u ON u.id = s.user_id
                WHERE s.family_id = $1 AND s.revoked_at IS NULL AND s.rotated_at IS NULL
-                 AND s.refresh_expires_at > $2 AND u.deleted_at IS NULL) AS "live!""#,
+                 AND s.refresh_expires_at > $2 AND u.deleted_at IS NULL
+                 AND NOT EXISTS (SELECT 1 FROM user_sanctions b
+                           WHERE b.user_id = u.id AND b.kind = 'ban' AND b.lifted_at IS NULL
+                             AND (b.until IS NULL OR b.until > $2))) AS "live!""#,
         family_id,
+        now
+    )
+    .fetch_one(conn)
+    .await
+}
+
+/// How many sessions of `user_id` can still refresh (operator summaries).
+pub async fn live_count(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    now: OffsetDateTime,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM sessions
+           WHERE user_id = $1 AND revoked_at IS NULL AND rotated_at IS NULL
+             AND refresh_expires_at > $2"#,
+        user_id,
         now
     )
     .fetch_one(conn)

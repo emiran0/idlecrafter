@@ -1,0 +1,181 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.message_id, r.reporter_id, ru.username::text AS \"reporter!\", r.reason,\n                  r.note, r.status, r.created_at, m.user_id AS author_id,\n                  au.username::text AS \"author!\", m.body,\n                  m.deleted_at IS NOT NULL AS \"message_deleted!\", r.resolution, r.closed_by,\n                  r.closed_at\n           FROM chat_reports r\n           JOIN chat_messages m ON m.id = r.message_id\n           JOIN users ru ON ru.id = r.reporter_id\n           JOIN users au ON au.id = m.user_id\n           WHERE r.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "chat_reports",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "message_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "chat_reports",
+            "name": "message_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "reporter_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "chat_reports",
+            "name": "reporter_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "reporter!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "reason",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "chat_reports",
+            "name": "reason"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "note",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "chat_reports",
+            "name": "note"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "chat_reports",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "chat_reports",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "author_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "chat_messages",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "author!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "body",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "chat_messages",
+            "name": "body"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "message_deleted!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "resolution",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "chat_reports",
+            "name": "resolution"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "closed_by",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "chat_reports",
+            "name": "closed_by"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "closed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "chat_reports",
+            "name": "closed_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      false,
+      true,
+      false,
+      false,
+      false,
+      null,
+      false,
+      null,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "55f5010152587aa126bd5762ad98d78c55ae68d9303ce1a428145078a395ae00"
+}

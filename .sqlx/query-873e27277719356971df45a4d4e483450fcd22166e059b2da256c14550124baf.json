@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE user_sanctions SET lifted_at = $3, lifted_by = $4, lift_reason = $5\n         WHERE user_id = $1 AND kind = $2 AND lifted_at IS NULL\n           AND (until IS NULL OR until > $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Text",
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "873e27277719356971df45a4d4e483450fcd22166e059b2da256c14550124baf"
+}

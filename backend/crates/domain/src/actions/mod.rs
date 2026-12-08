@@ -1,6 +1,7 @@
 //! Player actions (ROADMAP Phase 2). Each one checks everything before it changes state;
 //! [`crate::apply`] additionally runs it on a copy, so a refused action never leaves a trace.
 
+pub mod admin;
 pub mod equipment;
 pub mod fight;
 pub mod items;
@@ -95,6 +96,12 @@ pub enum Action {
         items: QtyMap,
         instances: Vec<market::InstanceSnapshot>,
     },
+    /// An operator grant, revocation or trade reversal (`admin-cli`, D47). Never reachable
+    /// from the HTTP API.
+    Adjust {
+        #[serde(flatten)]
+        adjustment: admin::Adjustment,
+    },
 }
 
 /// Runs one action on an already settled state.
@@ -154,6 +161,7 @@ pub(crate) fn run(
             items,
             instances,
         } => market::collect(s, rules, now, *proceeds, items, instances)?,
+        Action::Adjust { adjustment } => admin::adjust(s, rules, now, adjustment)?,
     };
     Ok((ev, None))
 }

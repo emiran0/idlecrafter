@@ -6,13 +6,14 @@ Read this before touching auth, anything economic (gold, items, market), chat, o
 
 | Asset | Threats | Main mitigations |
 |---|---|---|
-| Accounts | Credential stuffing, brute force, session theft, enumeration | Argon2id, rate limits per IP + identifier, generic errors, opaque revocable sessions, refresh rotation with reuse detection, Keychain on device |
-| Economy (gold, items, instances) | Negative or overflowing values, race conditions, replay, market abuse | Newtypes, checked math, DB `CHECK`s, row locks + conditional updates, idempotency keys, audit log, admin reversal |
+| Accounts | Credential stuffing, brute force, session theft, enumeration, abusive players | Argon2id, rate limits per IP + identifier, generic errors, opaque revocable sessions, refresh rotation with reuse detection, Keychain on device, bans enforced wherever a session is resolved (D47) |
+| Economy (gold, items, instances) | Negative or overflowing values, race conditions, replay, market abuse (laundering, scams) | Newtypes, checked math, DB `CHECK`s, row locks + conditional updates, idempotency keys, audit log, market freeze and trade reversal via `admin-cli` (all-or-nothing, D47) |
 | Game fairness | Client-side cheating, scripted clients | Server-authoritative engine, deterministic seeds held on the server. App Attest is v2 |
-| Chat / social | Spam, abuse, harassment, injection | 300-char limit, control characters stripped, rate limits, verified email to send or report, personal mute (server-side, all devices), reports, global sanctions via CLI (Phase 11), plain-text rendering only |
+| Chat / social | Spam, abuse, harassment, injection | 300-char limit, control characters stripped, rate limits, verified email to send or report, personal mute (server-side, all devices), reports, global mute/ban via `admin-cli` (D47), moderator message removal, plain-text rendering only |
 | Realtime | Token leaks in URLs, socket floods, slow-reader stalls | Single-use 30 s tickets (the access token never goes in a URL), sessions re-checked every heartbeat, per-user and per-instance socket caps, 4 KiB / 30-per-10 s inbound limits, bounded per-socket queues that kick slow readers |
 | Infrastructure | Exposed DB, leaked secrets, vulnerable dependencies | DB only on internal networks, secrets in env or files outside git, distroless non-root images, cargo-deny + audit, gitleaks |
 | Personal data | Email leaks, log leaks | Emails never in logs, hashed IPs, account deletion, data minimisation |
+| Operator tooling | A compromised or careless operator, mistaken bulk changes | No HTTP surface: `admin-cli` needs shell access on the host and the DB credentials (the trust boundary). Every write needs a reason, is audited with operator and request id, and is a dry run unless `--yes`. Grants, revocations and reversals go through the engine (checked, all or nothing). Load tools only delete rows they made (placeholder password hash) |
 
 ## 2. Authentication and sessions
 
@@ -24,6 +25,7 @@ Read this before touching auth, anything economic (gold, items, market), chat, o
 - **Logout** revokes the session. **Logout-all**, **password change** and **password reset** revoke every session (password change then returns a fresh pair, D34).
 - **Email codes** (verification, reset): 6 digits, hashed with their row id, expire after 15 min, at most 5 attempts, single use, and only the newest code of a purpose works. Sends: 1 per minute and 5 per hour per purpose. Every failure is the same `invalid_code`. Reset responses never say whether the email exists (a throttled forgot-password is silently dropped). A successful reset also marks the email verified.
 - **Account deletion**: needs the password. Revokes sessions, anonymises the username, deletes email and password hash, purges or anonymises chat, cancels listings (escrow is destroyed), and keeps trades with the user anonymised.
+- **Sanctions** (D47, `admin-cli`): a *ban* makes every session invalid at once (access tokens, refresh, WS tickets, socket heartbeats) and the CLI revokes them too; a correct password then gets `403 account_suspended` with the end date, a wrong one stays `invalid_credentials`, so a ban never reveals that an account exists. A *mute* refuses chat sends (`chat_muted`); a *market freeze* refuses listing, buying and cancelling (`market_frozen`). Sanctions are permanent or timed, lifted rather than deleted, and kept with who set them and why.
 - Unverified accounts can play but can't use the market or chat until verified. While `MAILER=log`, codes appear in server logs (dev and staging only).
 
 ## 3. Input and economy integrity
@@ -69,5 +71,12 @@ Read this before touching auth, anything economic (gold, items, market), chat, o
 
 ## 6. Incident basics
 
-- `admin-cli` can: revoke a user's sessions, ban or mute globally, freeze market activity for a user, reverse a trade (from the audit log), grant or revoke items and gold (audited).
+- `admin-cli` (INFRA §8) can: show a user, revoke their sessions, ban, mute or freeze their market access (timed or permanent) and lift it, work the chat report queue (dismiss, remove the message), grant or revoke gold, items and instances, reverse a market trade, and send a test mail. Every write is audited (`audit_log.action = 'admin.<action>'`) and is a dry run unless `--yes`.
+- First response to a compromised account: `sanction add <user> ban --for 1d --reason …` (revokes everything at once), then investigate `audit_log` by `user_id` and `request_id`.
 - Logs keep a `request_id` on every line so actions can be traced end to end.
+
+## 7. Review log
+
+| Date | Scope | Findings | Status |
+|---|---|---|---|
+| 2026-12-08 | Phase 11: whole backend against §5 (auth and sessions, client IP and `X-Forwarded-For`, email codes, account deletion, market, gameplay pipeline, chat and realtime, assets, middleware), then `/security-review` of the Phase 11 changes (sanctions, `admin-cli`, `Action::Adjust`, trade reversal, Dockerfile, load tools) | No high or critical findings. Low: WS ticket redemption didn't check bans (a ban also revokes sessions, so narrow); load-tool cleanup deleted by username prefix, which a real player could share. Accepted: forgot-password takes longer for an existing email (registration already reveals taken emails); `audit_log` has no retention yet | Both lows fixed with tests (ban check in `ws_tickets::consume`; cleanup also needs the tools' placeholder password hash) |

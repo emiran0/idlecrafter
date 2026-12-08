@@ -11,6 +11,7 @@ pub mod gameplay;
 pub mod mailer;
 pub mod rate_limit;
 pub mod realtime;
+pub mod sanction;
 pub mod session;
 pub mod state;
 pub mod view;

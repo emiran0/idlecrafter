@@ -369,3 +369,83 @@ pub async fn destroy_listings_of(
     .await?;
     Ok(r.rows_affected())
 }
+
+/// One trade with everything an operator needs to reverse it (D47).
+#[derive(Debug, Clone)]
+pub struct Trade {
+    pub id: Uuid,
+    pub listing_id: Uuid,
+    pub buyer_id: Uuid,
+    pub seller_id: Uuid,
+    pub item_key: String,
+    pub instance: Option<serde_json::Value>,
+    pub qty: i64,
+    pub unit_price: i64,
+    pub fee: i64,
+    pub proceeds: i64,
+    pub created_at: OffsetDateTime,
+    pub paid_out_at: Option<OffsetDateTime>,
+    pub reversed_at: Option<OffsetDateTime>,
+    pub reversed_by: Option<String>,
+}
+
+pub async fn trade(conn: &mut PgConnection, id: Uuid) -> Result<Option<Trade>, sqlx::Error> {
+    sqlx::query_as!(
+        Trade,
+        "SELECT id, listing_id, buyer_id, seller_id, item_key, instance, qty, unit_price, fee,
+                proceeds, created_at, paid_out_at, reversed_at, reversed_by
+         FROM market_trades WHERE id = $1",
+        id
+    )
+    .fetch_optional(conn)
+    .await
+}
+
+/// Locks the trade row. The caller already holds the player locks (lock order: players by
+/// id, then market rows).
+pub async fn lock_trade(conn: &mut PgConnection, id: Uuid) -> Result<Option<Trade>, sqlx::Error> {
+    sqlx::query_as!(
+        Trade,
+        "SELECT id, listing_id, buyer_id, seller_id, item_key, instance, qty, unit_price, fee,
+                proceeds, created_at, paid_out_at, reversed_at, reversed_by
+         FROM market_trades WHERE id = $1 FOR UPDATE",
+        id
+    )
+    .fetch_optional(conn)
+    .await
+}
+
+/// Marks a trade reversed. `false` if it already was.
+pub async fn mark_reversed(
+    conn: &mut PgConnection,
+    id: Uuid,
+    by: &str,
+    at: OffsetDateTime,
+) -> Result<bool, sqlx::Error> {
+    let r = sqlx::query!(
+        "UPDATE market_trades SET reversed_at = $2, reversed_by = $3
+         WHERE id = $1 AND reversed_at IS NULL",
+        id,
+        at,
+        by
+    )
+    .execute(conn)
+    .await?;
+    Ok(r.rows_affected() == 1)
+}
+
+/// Marks an unpaid trade as settled without paying the seller (a reversal before payout).
+pub async fn void_payout(
+    conn: &mut PgConnection,
+    id: Uuid,
+    at: OffsetDateTime,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE market_trades SET paid_out_at = $2 WHERE id = $1 AND paid_out_at IS NULL",
+        id,
+        at
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}

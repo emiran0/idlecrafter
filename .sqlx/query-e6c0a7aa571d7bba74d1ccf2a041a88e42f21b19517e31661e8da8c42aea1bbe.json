@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\"\n           FROM player_rank r\n           WHERE r.total_level > $1\n              OR (r.total_level = $1 AND r.total_xp > $2)\n              OR (r.total_level = $1 AND r.total_xp = $2 AND r.reached_at < $3)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "e6c0a7aa571d7bba74d1ccf2a041a88e42f21b19517e31661e8da8c42aea1bbe"
+}

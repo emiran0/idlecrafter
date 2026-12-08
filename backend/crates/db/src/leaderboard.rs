@@ -84,7 +84,7 @@ pub async fn page(
 pub async fn ahead_of(conn: &mut PgConnection, k: &Key) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar!(
         r#"SELECT count(*) AS "n!"
-           FROM player_rank r JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL
+           FROM player_rank r
            WHERE r.total_level > $1
               OR (r.total_level = $1 AND r.total_xp > $2)
               OR (r.total_level = $1 AND r.total_xp = $2 AND r.reached_at < $3)"#,
@@ -100,7 +100,7 @@ pub async fn ahead_of(conn: &mut PgConnection, k: &Key) -> Result<i64, sqlx::Err
 pub async fn ties_before(conn: &mut PgConnection, k: &Key) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar!(
         r#"SELECT count(*) AS "n!"
-           FROM player_rank r JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL
+           FROM player_rank r
            WHERE r.total_level = $1 AND r.total_xp = $2 AND r.reached_at = $3 AND r.user_id < $4"#,
         k.total_level,
         k.total_xp,
@@ -124,10 +124,7 @@ pub async fn of_user(conn: &mut PgConnection, user: Uuid) -> Result<Option<Row>,
 }
 
 pub async fn players(conn: &mut PgConnection) -> Result<i64, sqlx::Error> {
-    sqlx::query_scalar!(
-        r#"SELECT count(*) AS "n!" FROM player_rank r
-           JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL"#
-    )
-    .fetch_one(conn)
-    .await
+    sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM player_rank"#)
+        .fetch_one(conn)
+        .await
 }

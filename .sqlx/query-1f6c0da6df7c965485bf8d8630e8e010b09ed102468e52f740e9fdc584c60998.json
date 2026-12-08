@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE chat_reports SET status = 'closed', resolution = $2, closed_by = $3, closed_at = $4\n         WHERE message_id = $1 AND status = 'open'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1f6c0da6df7c965485bf8d8630e8e010b09ed102468e52f740e9fdc584c60998"
+}

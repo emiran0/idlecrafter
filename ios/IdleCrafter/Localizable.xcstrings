@@ -922,6 +922,9 @@
     "The quest isn't finished yet." : {
 
     },
+    "This account is suspended." : {
+
+    },
     "This can't be undone." : {
 
     },
@@ -1078,6 +1081,9 @@
     "You can't report your own message." : {
 
     },
+    "You can't send chat messages right now." : {
+
+    },
     "You don't have enough gold." : {
 
     },
@@ -1112,6 +1118,9 @@
 
     },
     "Your level is too low for that." : {
+
+    },
+    "Your market access is frozen." : {
 
     },
     "Your mute list is full." : {

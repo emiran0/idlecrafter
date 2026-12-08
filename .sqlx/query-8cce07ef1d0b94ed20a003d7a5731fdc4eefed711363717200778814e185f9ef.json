@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "WITH t AS (DELETE FROM ws_tickets WHERE hash = $1 RETURNING user_id, session_id, expires_at)\n         SELECT t.user_id, s.family_id\n         FROM t JOIN sessions s ON s.id = t.session_id JOIN users u ON u.id = t.user_id\n         WHERE t.expires_at > $2 AND s.revoked_at IS NULL AND s.refresh_expires_at > $2\n           AND u.deleted_at IS NULL",
+  "query": "WITH t AS (DELETE FROM ws_tickets WHERE hash = $1 RETURNING user_id, session_id, expires_at)\n         SELECT t.user_id, s.family_id\n         FROM t JOIN sessions s ON s.id = t.session_id JOIN users u ON u.id = t.user_id\n         WHERE t.expires_at > $2 AND s.revoked_at IS NULL AND s.refresh_expires_at > $2\n           AND u.deleted_at IS NULL\n           AND NOT EXISTS (SELECT 1 FROM user_sanctions b\n                           WHERE b.user_id = u.id AND b.kind = 'ban' AND b.lifted_at IS NULL\n                             AND (b.until IS NULL OR b.until > $2))",
   "describe": {
     "columns": [
       {
@@ -37,5 +37,5 @@
       false
     ]
   },
-  "hash": "48c6467c203be88d4dfc0d87ba4902c4e00c12fc4579a3e6f43654a42704bc1f"
+  "hash": "8cce07ef1d0b94ed20a003d7a5731fdc4eefed711363717200778814e185f9ef"
 }

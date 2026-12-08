@@ -14,8 +14,10 @@ use super::dto::{LoginRequest, RefreshRequest, RegisterRequest, ResetPasswordReq
 use crate::core::error::ApiError;
 use crate::core::extract::{AuthUser, Ctx};
 use crate::core::mailer::CodeMail;
+use crate::core::sanction;
 use crate::core::session::{self, TokenPair, audit, new_id};
 use crate::core::state::AppState;
+use db::sanctions::Kind;
 
 fn identity_error(e: IdentityError) -> ApiError {
     let code = match e {
@@ -136,6 +138,8 @@ pub async fn login(state: &AppState, ctx: &Ctx, req: LoginRequest) -> Result<Tok
     state.limiters.failures.reset(&failure_key);
 
     let mut tx = state.pool.begin().await?;
+    // Only after the password matched, so a ban never reveals that an account exists.
+    sanction::ensure_clear(&mut tx, user.id, Kind::Ban, state.clock.now()).await?;
     let pair = session::issue(&mut tx, state, ctx, user.id, None).await?;
     tx.commit().await?;
     Ok(pair)
@@ -153,7 +157,7 @@ pub async fn refresh(
     let hash = auth::token::hash_token(token);
     let now = state.clock.now();
     let mut tx = state.pool.begin().await?;
-    let Some(row) = db::sessions::lock_by_refresh(&mut tx, &hash).await? else {
+    let Some(row) = db::sessions::lock_by_refresh(&mut tx, &hash, now).await? else {
         return Err(refresh_invalid());
     };
     if row.revoked_at.is_some() {

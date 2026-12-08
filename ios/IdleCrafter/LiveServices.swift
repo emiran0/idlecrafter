@@ -15,6 +15,8 @@ struct LiveAuthService: AuthService {
         switch out {
         case .ok(let r): return Credentials(try r.body.json)
         case .unauthorized(let r): throw AppError(try r.body.applicationProblemJson)
+        // `account_suspended`: a ban (D47).
+        case .forbidden(let r): throw AppError(try r.body.applicationProblemJson)
         case .tooManyRequests(let r): throw AppError(try r.body.applicationProblemJson)
         case .undocumented(let status, _): throw AppError.undocumented(status)
         }

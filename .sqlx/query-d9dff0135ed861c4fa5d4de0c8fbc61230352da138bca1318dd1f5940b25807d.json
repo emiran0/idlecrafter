@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE market_trades SET paid_out_at = $2 WHERE id = $1 AND paid_out_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d9dff0135ed861c4fa5d4de0c8fbc61230352da138bca1318dd1f5940b25807d"
+}

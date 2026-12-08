@@ -3,6 +3,7 @@
 //!
 //! Must not contain game rules; handlers call `domain` through feature services.
 
+pub mod admin;
 mod app;
 pub mod core;
 pub mod features;

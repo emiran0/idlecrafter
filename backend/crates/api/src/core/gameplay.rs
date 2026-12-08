@@ -139,8 +139,24 @@ fn columns(s: &PlayerState) -> db::players::Columns {
     }
 }
 
+/// Locks (or creates) one player in the caller's transaction, settles it to `now` and collects
+/// what the market owes it. [`Session`] wraps this; operator tooling (`crate::admin`) calls it
+/// for several players in one transaction, locking them in user-id order.
+pub async fn open_player(
+    conn: &mut PgConnection,
+    state: &AppState,
+    user_id: Uuid,
+    now: OffsetDateTime,
+    ctx: Option<&Ctx>,
+) -> Result<(PlayerState, Vec<Event>), ApiError> {
+    let mut player = load(conn, state, user_id).await?;
+    let mut events = domain::catch_up(&mut player, &state.rules, to_timestamp(now));
+    collect_market(conn, state, user_id, &mut player, &mut events, now, ctx).await?;
+    Ok((player, events))
+}
+
 /// Writes the state, the rank projection and the outbox row (events) in the caller's tx.
-async fn persist(
+pub async fn persist(
     conn: &mut PgConnection,
     state: &AppState,
     user_id: Uuid,
@@ -189,9 +205,7 @@ impl Session {
     ) -> Result<Self, ApiError> {
         let now = state.clock.now();
         let mut tx = state.pool.begin().await?;
-        let mut player = load(&mut tx, state, user_id).await?;
-        let mut events = domain::catch_up(&mut player, &state.rules, to_timestamp(now));
-        collect_market(&mut tx, state, user_id, &mut player, &mut events, now, ctx).await?;
+        let (player, events) = open_player(&mut tx, state, user_id, now, ctx).await?;
         Ok(Self {
             tx,
             user_id,

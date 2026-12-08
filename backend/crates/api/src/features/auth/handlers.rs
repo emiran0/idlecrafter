@@ -37,6 +37,7 @@ pub async fn register(
     responses(
         (status = 200, body = TokenPair),
         (status = 401, description = "`invalid_credentials`", body = Problem),
+        (status = 403, description = "`account_suspended` (right password, banned account; `detail` says until when)", body = Problem),
         (status = 429, description = "`rate_limited` (class `auth`, per identifier, backoff)", body = Problem),
     ))]
 pub async fn login(

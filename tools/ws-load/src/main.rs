@@ -81,7 +81,9 @@ async fn run() -> Result<(), String> {
         .map_err(|e| format!("seeding: {e}"))?;
     let result = drive(&args, tickets).await;
     // Exact prefix (not LIKE, where `_` is a wildcard).
-    sqlx::query("DELETE FROM users WHERE starts_with(username::text, $1)")
+    // Only rows this tool made: a real account could have the same prefix, but never the
+    // placeholder password hash `x` (real ones are Argon2 PHC strings).
+    sqlx::query("DELETE FROM users WHERE starts_with(username::text, $1) AND password_hash = 'x'")
         .bind(&prefix)
         .execute(&pool)
         .await

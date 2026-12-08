@@ -1,0 +1,16 @@
+# Build context for backend/Dockerfile: the Cargo workspace and content only.
+target/
+.git/
+.github/
+.claude/
+.config/
+.sqlx/*.tmp
+ios/
+docs/
+openapi/
+deploy/
+**/.DS_Store
+.env
+.env.*
+!.env.example
+content/**/_preview.png

@@ -553,3 +553,46 @@ proptest! {
         run_market(&rules(), &steps);
     }
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 200, ..ProptestConfig::default() })]
+
+    /// An operator grant followed by the matching revocation leaves the player as it was, and
+    /// the ledger of each matches what it moved (D47). Revocations never go below zero.
+    #[test]
+    fn adjust_round_trips(
+        gold in 0i64..1_000_000,
+        qtys in prop::collection::vec(1u64..1_000, ITEMS.len()),
+        extra in 1u64..1_000,
+    ) {
+        use crate::actions::admin::Adjustment;
+        let r = rules();
+        let now = Timestamp::from_unix(0);
+        let mut s = PlayerState::new(&r, 7, now).unwrap();
+        let before = s.clone();
+        let items: BTreeMap<ContentKey, u64> =
+            ITEMS.iter().zip(&qtys).map(|(i, q)| (k(i), *q)).collect();
+        let g = Gold::new(gold).unwrap();
+        let grant = Action::Adjust { adjustment: Adjustment {
+            gold_in: g, give: items.clone(), ..Adjustment::default() } };
+        let out = apply(&mut s, &r, now, &grant).unwrap();
+        let l = Ledger::of(&out.events);
+        prop_assert_eq!(l.gold, i128::from(gold));
+        prop_assert_eq!(l.items.values().sum::<i128>(), qtys.iter().map(|q| i128::from(*q)).sum());
+
+        let mut too_much = items.clone();
+        if let Some(q) = too_much.get_mut(&k(ITEMS[0])) {
+            *q += before.qty(&k(ITEMS[0])) + extra;
+        }
+        let snapshot = s.clone();
+        let over = Action::Adjust { adjustment: Adjustment {
+            take: too_much, ..Adjustment::default() } };
+        prop_assert_eq!(apply(&mut s, &r, now, &over).err(), Some(ActionError::InsufficientItems));
+        prop_assert_eq!(&s, &snapshot);
+
+        let revoke = Action::Adjust { adjustment: Adjustment {
+            gold_out: g, take: items, ..Adjustment::default() } };
+        apply(&mut s, &r, now, &revoke).unwrap();
+        prop_assert_eq!(s, before);
+    }
+}

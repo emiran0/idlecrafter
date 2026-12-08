@@ -47,7 +47,7 @@ idlecrafter/                      # Cargo workspace root: members backend/crates
 │   ├── IdleCrafter.xcodeproj
 │   └── Packages/{APIClient, Core, AssetCache, DesignSystem, Features/*}
 ├── openapi/openapi.json
-├── tools/{gen-icons, csv2toml}
+├── tools/{gen-icons, csv2toml, ws-load, api-load}
 └── deploy/
 ```
 
@@ -57,7 +57,7 @@ api ─▶ auth, db, content, domain
 db  ─▶ domain (types only)
 content ─▶ domain (types only)
 domain ─▶ (std, serde, rand_core, thiserror only)
-admin-cli ─▶ db, content, domain
+admin-cli ─▶ api (library only: `api::admin`), db, domain   (D46)
 ```
 `domain` must never depend on another workspace crate.
 

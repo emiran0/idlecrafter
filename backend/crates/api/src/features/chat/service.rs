@@ -10,8 +10,10 @@ use super::dto::{
 };
 use crate::core::error::ApiError;
 use crate::core::extract::AuthUser;
+use crate::core::sanction;
 use crate::core::session::new_id;
 use crate::core::state::AppState;
+use db::sanctions::Kind;
 
 const DEFAULT_PAGE: u32 = 50;
 
@@ -62,6 +64,7 @@ pub async fn send(state: &AppState, user: Uuid, text: &str) -> Result<i64, ApiEr
     if !sender.verified {
         return Err(not_verified());
     }
+    sanction::ensure_clear(&mut tx, user, Kind::Mute, now).await?;
     state
         .limiters
         .chat

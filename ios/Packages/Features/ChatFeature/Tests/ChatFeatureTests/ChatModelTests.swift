@@ -54,6 +54,16 @@ struct ChatModelTests {
         #expect(model.lines.isEmpty)
     }
 
+    @Test func moderatorRemovalDropsOneLine() async {
+        let model = ChatModel(service: Stub())
+        await model.reload()
+        let before = model.lines.map(\.id)
+        model.removed(id: before[0])
+        #expect(model.lines.map(\.id) == Array(before.dropFirst()))
+        model.removed(id: 999)
+        #expect(model.lines.map(\.id) == Array(before.dropFirst()))
+    }
+
     @Test func sendTrimsAndOnlyOurErrorsShow() async {
         let stub = Stub()
         let model = ChatModel(service: stub, maxLength: 10)

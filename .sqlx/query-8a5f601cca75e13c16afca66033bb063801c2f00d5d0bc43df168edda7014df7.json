@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT until FROM user_sanctions\n         WHERE user_id = $1 AND kind = $2 AND lifted_at IS NULL\n           AND (until IS NULL OR until > $3)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "until",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "user_sanctions",
+            "name": "until"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "8a5f601cca75e13c16afca66033bb063801c2f00d5d0bc43df168edda7014df7"
+}

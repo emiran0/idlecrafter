@@ -30,7 +30,8 @@ pub struct Ticket {
     pub family_id: Uuid,
 }
 
-/// Deletes the ticket and returns its owner if it was unexpired and its session is still live.
+/// Deletes the ticket and returns its owner if it was unexpired, its session is still live and
+/// the account isn't banned (D47).
 /// A ticket works once, whatever the outcome.
 pub async fn consume(
     conn: &mut PgConnection,
@@ -43,7 +44,10 @@ pub async fn consume(
          SELECT t.user_id, s.family_id
          FROM t JOIN sessions s ON s.id = t.session_id JOIN users u ON u.id = t.user_id
          WHERE t.expires_at > $2 AND s.revoked_at IS NULL AND s.refresh_expires_at > $2
-           AND u.deleted_at IS NULL",
+           AND u.deleted_at IS NULL
+           AND NOT EXISTS (SELECT 1 FROM user_sanctions b
+                           WHERE b.user_id = u.id AND b.kind = 'ban' AND b.lifted_at IS NULL
+                             AND (b.until IS NULL OR b.until > $2))",
         hash,
         now
     )

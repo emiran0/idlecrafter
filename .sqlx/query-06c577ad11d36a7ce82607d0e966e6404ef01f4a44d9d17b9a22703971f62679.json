@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT count(*) AS \"n!\"\n           FROM player_rank r JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL\n           WHERE r.total_level = $1 AND r.total_xp = $2 AND r.reached_at = $3 AND r.user_id < $4",
+  "query": "SELECT count(*) AS \"n!\"\n           FROM player_rank r\n           WHERE r.total_level = $1 AND r.total_xp = $2 AND r.reached_at = $3 AND r.user_id < $4",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       null
     ]
   },
-  "hash": "ed8fa9e1b9926cafeb26a96f68b32cf7ad9312851eaeed4374437a3f56dde13c"
+  "hash": "06c577ad11d36a7ce82607d0e966e6404ef01f4a44d9d17b9a22703971f62679"
 }

@@ -15,6 +15,7 @@ pub mod leaderboard;
 pub mod market;
 pub mod outbox;
 pub mod players;
+pub mod sanctions;
 pub mod sessions;
 pub mod social;
 pub mod users;

@@ -107,6 +107,12 @@ public enum AppError: Error, Equatable, Sendable {
             String(localized: "That price is out of range.", bundle: .module)
         case "email_not_verified":
             String(localized: "Verify your email first.", bundle: .module)
+        case "account_suspended":
+            String(localized: "This account is suspended.", bundle: .module)
+        case "chat_muted":
+            String(localized: "You can't send chat messages right now.", bundle: .module)
+        case "market_frozen":
+            String(localized: "Your market access is frozen.", bundle: .module)
         case "listing_not_found":
             String(localized: "That listing is gone.", bundle: .module)
         case "listing_unavailable":

@@ -28,6 +28,7 @@ public struct QuantityField: View {
     let range: ClosedRange<Int64>
     let showsMax: Bool
     @State private var text = ""
+    @State private var selection: TextSelection?
     @FocusState private var focused: Bool
 
     public init(_ title: LocalizedStringKey, value: Binding<Int64>, in range: ClosedRange<Int64>, showsMax: Bool = true) {
@@ -44,7 +45,7 @@ public struct QuantityField: View {
             stepButton("minus", by: -1)
                 .disabled(value <= range.lowerBound)
                 .accessibilityLabel(Text("Decrease", bundle: .module))
-            TextField("", text: $text)
+            TextField("", text: $text, selection: $selection)
                 .keyboardType(.numberPad)
                 .multilineTextAlignment(.center)
                 .font(.body.monospacedDigit())
@@ -75,8 +76,25 @@ public struct QuantityField: View {
         }
         .onChange(of: range) { _, _ in set(value) }
         .onChange(of: focused) { _, isFocused in
-            // Leaving the field shows what will actually be used.
-            if !isFocused { text = String(value) }
+            if isFocused {
+                // Typing replaces the number instead of adding to it (wherever the tap put the
+                // cursor: "1" + "10" must not become "101").
+                selection = TextSelection(range: text.startIndex..<text.endIndex)
+            } else {
+                // Leaving the field shows what will actually be used.
+                text = String(value)
+            }
+        }
+        .toolbar {
+            // The number pad has no return key: without this the keyboard can't be put away
+            // and covers the button below (Sell, Buy, Queue). Only the field being edited adds it.
+            if focused {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button { focused = false } label: { Text("Done", bundle: .module) }
+                        .accessibilityIdentifier("quantity.done")
+                }
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityAdjustableAction { direction in

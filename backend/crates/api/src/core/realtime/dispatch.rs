@@ -7,6 +7,7 @@
 //! | `player.<uuid>` | `player.event` | that user's sockets |
 //! | `chat` (`kind: message`) | `chat.message` | everyone except users who muted the sender |
 //! | `chat` (`kind: deleted`) | `chat.deleted` | everyone |
+//! | `chat` (`kind: removed`) | `chat.removed` | everyone |
 //! | `mutes.<uuid>` | `chat.mute` | that user's sockets (and updates their live mute sets) |
 
 use std::time::Duration;
@@ -138,6 +139,7 @@ pub fn route(hub: &Hub, row: &db::outbox::Row) {
                 hub.broadcast_from(Some(sender), &frame("chat.message", seq, &data));
             }
             Some("deleted") => hub.broadcast_from(None, &frame("chat.deleted", seq, &data)),
+            Some("removed") => hub.broadcast_from(None, &frame("chat.removed", seq, &data)),
             _ => {}
         }
     } else if let Some(user) = row.topic.strip_prefix("player.") {

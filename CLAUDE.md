@@ -29,7 +29,7 @@ backend/   Rust workspace (domain, content, db, auth, api, admin-cli)
 ios/       Xcode project + local Swift packages
 content/   Game data (TOML) + icons — the single source of truth for game rules
 openapi/   Generated API spec (never hand-edit)
-tools/     gen-icons, csv2toml
+tools/     gen-icons, csv2toml, ws-load, api-load
 deploy/    Compose files, Caddy snippet, backup scripts
 docs/      Everything above
 ```
@@ -46,6 +46,7 @@ cargo nextest run --workspace              # backend tests
 cargo llvm-cov nextest -p domain --fail-under-lines 90   # domain coverage gate
 cargo run -p api                           # run API on :8080
 cargo run -p api -- openapi > openapi/openapi.json
+cargo run -p admin-cli -- help             # operator CLI (docs/INFRA.md §8)
 ```
 iOS: open `ios/IdleCrafter.xcodeproj`, scheme `IdleCrafter (Local)`.
 

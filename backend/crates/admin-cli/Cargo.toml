@@ -1,13 +1,22 @@
 [package]
 name = "admin-cli"
-description = "Operator CLI: reports, sanctions, trade reversal, grants, content reload"
+description = "Operator CLI: users, sessions, sanctions, chat reports, grants, trade reversal, mail test"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-# May depend on db, content, domain (ARCHITECTURE §3). Never reachable over HTTP.
+# Links the `api` library for its config, pipeline and audit (D46). Serves nothing: it is a
+# one-shot process run on the host, never reachable over HTTP.
 [dependencies]
+api = { path = "../api" }
+db.workspace = true
+domain.workspace = true
+dotenvy.workspace = true
+serde_json.workspace = true
+time.workspace = true
+tokio.workspace = true
+uuid.workspace = true
 
 [lints]
 workspace = true

@@ -57,8 +57,9 @@ pub fn init_tracing() {
         .init();
 }
 
-/// Runs the server until Ctrl-C / SIGTERM.
-pub async fn run(config: Config) -> Result<(), String> {
+/// Loads content, connects to the database and builds the shared state. The server also
+/// migrates and mirrors content; `admin-cli` (`migrate: false`) uses the schema as it is.
+pub async fn build_state(config: Config, migrate: bool) -> Result<AppState, String> {
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let (content, sources, version) = load_content(&config.content_dir)?;
     let pool = db::connect(
@@ -67,15 +68,18 @@ pub async fn run(config: Config) -> Result<(), String> {
     )
     .await
     .map_err(|e| format!("database: {e}"))?;
-    db::migrate(&pool)
-        .await
-        .map_err(|e| format!("migrations: {e}"))?;
-    let new = mirror_content(&pool, &sources, &version, clock.as_ref()).await?;
-    tracing::info!(content_version = %version, newly_mirrored = new, "content loaded");
-
+    if migrate {
+        db::migrate(&pool)
+            .await
+            .map_err(|e| format!("migrations: {e}"))?;
+        let new = mirror_content(&pool, &sources, &version, clock.as_ref()).await?;
+        tracing::info!(content_version = %version, newly_mirrored = new, "content loaded");
+    }
     let mailer: Arc<dyn Mailer> = match config.mailer {
         MailerKind::Log => {
-            tracing::warn!("MAILER=log: email codes are written to the log (dev/staging only)");
+            if migrate {
+                tracing::warn!("MAILER=log: email codes are written to the log (dev/staging only)");
+            }
             Arc::new(LogMailer)
         }
     };
@@ -85,9 +89,7 @@ pub async fn run(config: Config) -> Result<(), String> {
         ContentBundle::build(&content, &sources, &version, &config.asset_base_url)
             .map_err(|e| format!("content bundle: {e}"))?,
     );
-    spawn_housekeeping(pool.clone(), Arc::clone(&clock));
-    let bind = config.bind_addr;
-    let state = AppState::new(Parts {
+    Ok(AppState::new(Parts {
         pool,
         config,
         content: Arc::new(content),
@@ -97,7 +99,24 @@ pub async fn run(config: Config) -> Result<(), String> {
         clock,
         mailer,
         hasher,
-    });
+    }))
+}
+
+/// Human-readable warnings and errors on stderr, for `admin-cli` (stdout stays its output).
+pub fn init_cli_tracing() {
+    use tracing_subscriber::EnvFilter;
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("warn"));
+    tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_writer(std::io::stderr)
+        .init();
+}
+
+/// Runs the server until Ctrl-C / SIGTERM.
+pub async fn run(config: Config) -> Result<(), String> {
+    let bind = config.bind_addr;
+    let state = build_state(config, true).await?;
+    spawn_housekeeping(state.pool.clone(), Arc::clone(&state.clock));
     tokio::spawn(crate::core::realtime::dispatch::run(state.clone()));
     let hub = Arc::clone(&state.hub);
     let app = crate::router(state).into_make_service_with_connect_info::<SocketAddr>();

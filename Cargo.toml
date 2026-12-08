@@ -54,6 +54,11 @@ dotenvy = "0.15.7"
 tokio-tungstenite = "0.29.0"
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 
+# Phase 11 (approved): HTTP client for tools/api-load. Already in the tree through axum.
+hyper = { version = "1.13.0", features = ["client", "http1"] }
+hyper-util = { version = "0.1.21", features = ["client-legacy", "http1", "tokio"] }
+http-body-util = "0.1.5"
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 

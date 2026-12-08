@@ -17,6 +17,9 @@ pub trait Mailer: Send + Sync + 'static {
     /// Delivers (or queues) the mail. Failures are logged by the caller; the user can ask
     /// for a new code.
     fn send_code(&self, mail: &CodeMail<'_>) -> Result<(), String>;
+
+    /// A delivery check (`admin-cli mail test`, INFRA §5).
+    fn send_test(&self, to: &Email) -> Result<(), String>;
 }
 
 /// Writes codes to the log. Never logs the address (SECURITY §1).
@@ -33,11 +36,20 @@ impl Mailer for LogMailer {
         );
         Ok(())
     }
+
+    fn send_test(&self, _to: &Email) -> Result<(), String> {
+        tracing::info!("test mail (MAILER=log): nothing is sent");
+        Ok(())
+    }
 }
 
-/// Keeps every mail in memory (tests).
+/// Keeps every mail in memory (tests): codes, and test mails apart so they never look like a
+/// code.
 #[derive(Debug, Default)]
-pub struct CaptureMailer(std::sync::Mutex<Vec<Captured>>);
+pub struct CaptureMailer {
+    codes: std::sync::Mutex<Vec<Captured>>,
+    tests: std::sync::Mutex<Vec<String>>,
+}
 
 #[derive(Debug, Clone)]
 pub struct Captured {
@@ -48,8 +60,16 @@ pub struct Captured {
 }
 
 impl CaptureMailer {
+    /// Addresses that got a test mail (`admin-cli mail test`).
+    pub fn tests(&self) -> Vec<String> {
+        self.tests
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
     pub fn sent(&self) -> Vec<Captured> {
-        self.0
+        self.codes
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
@@ -67,7 +87,7 @@ impl CaptureMailer {
 
 impl Mailer for CaptureMailer {
     fn send_code(&self, mail: &CodeMail<'_>) -> Result<(), String> {
-        self.0
+        self.codes
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(Captured {
@@ -76,6 +96,14 @@ impl Mailer for CaptureMailer {
                 purpose: mail.purpose,
                 code: mail.code.to_owned(),
             });
+        Ok(())
+    }
+
+    fn send_test(&self, to: &Email) -> Result<(), String> {
+        self.tests
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(to.as_str().to_owned());
         Ok(())
     }
 }

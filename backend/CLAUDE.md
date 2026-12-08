@@ -22,7 +22,11 @@ cargo sqlx prepare --workspace          # after changing queries or migrations (
 cargo run -p api -- openapi > ../openapi/openapi.json
 cargo deny check
 cargo llvm-cov nextest -p domain --fail-under-lines 90   # coverage gate (CI)
+cargo run -p admin-cli -- help          # operator CLI (INFRA §8): writes are dry runs unless --yes
+docker build -f backend/Dockerfile .    # API image (from the repo root)
 ```
+- Operator actions live in `api/src/admin/` (library only, no routes; D46). Never add an HTTP route to them, and never let a client-built `Action::Adjust` reach the engine.
+- Load tests: `tools/api-load`, `tools/ws-load` against `deploy/compose.vps.yml` (INFRA §9).
 
 ## Engine
 - `domain::apply(state, rules, now, action)` is the write path; `domain::catch_up` is the read path. Persist the state and the returned events.

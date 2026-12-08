@@ -41,7 +41,7 @@ pub async fn browse(
     params(("Idempotency-Key" = Option<String>, Header, description = "UUID; retries return the stored response")),
     request_body = CreateListing,
     responses((status = 200, description = "`listing` is present", body = GameResponse),
-              (status = 403, description = "`email_not_verified`", body = Problem),
+              (status = 403, description = "`email_not_verified` or `market_frozen`", body = Problem),
               (status = 404, body = Problem),
               (status = 409, description = "`untradable`, `insufficient_items`, `price_out_of_range`, `instance_in_use`, `not_ready`", body = Problem),
               (status = 422, description = "`invalid_listing`, `invalid_quantity`, `invalid_key`", body = Problem)))]
@@ -65,6 +65,7 @@ pub async fn create(
     params(("id" = Uuid, Path, description = "Listing id"),
            ("Idempotency-Key" = Option<String>, Header, description = "UUID")),
     responses((status = 200, body = GameResponse),
+              (status = 403, description = "`market_frozen`", body = Problem),
               (status = 404, description = "`listing_not_found`", body = Problem),
               (status = 409, description = "`listing_unavailable`", body = Problem)))]
 pub async fn cancel(
@@ -88,7 +89,7 @@ pub async fn cancel(
            ("Idempotency-Key" = Option<String>, Header, description = "UUID; retries return the stored response")),
     request_body = BuyRequest,
     responses((status = 200, description = "`trade` is present", body = GameResponse),
-              (status = 403, description = "`email_not_verified`", body = Problem),
+              (status = 403, description = "`email_not_verified` or `market_frozen`", body = Problem),
               (status = 404, description = "`listing_not_found`", body = Problem),
               (status = 409, description = "`cannot_buy_own`, `listing_unavailable`, `insufficient_quantity`, `insufficient_gold`", body = Problem),
               (status = 422, description = "`invalid_quantity`", body = Problem)))]

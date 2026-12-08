@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT s.id, s.user_id, s.family_id, s.refresh_expires_at, s.rotated_at, s.revoked_at,\n                  (u.deleted_at IS NULL) AS \"user_active!\"\n           FROM sessions s JOIN users u ON u.id = s.user_id\n           WHERE s.refresh_hash = $1\n           FOR UPDATE OF s",
+  "query": "SELECT s.id, s.user_id, s.family_id, s.refresh_expires_at, s.rotated_at, s.revoked_at,\n                  (u.deleted_at IS NULL\n                   AND NOT EXISTS (SELECT 1 FROM user_sanctions b\n                           WHERE b.user_id = u.id AND b.kind = 'ban' AND b.lifted_at IS NULL\n                             AND (b.until IS NULL OR b.until > $2))) AS \"user_active!\"\n           FROM sessions s JOIN users u ON u.id = s.user_id\n           WHERE s.refresh_hash = $1\n           FOR UPDATE OF s",
   "describe": {
     "columns": [
       {
@@ -78,7 +78,8 @@
     ],
     "parameters": {
       "Left": [
-        "Bytea"
+        "Bytea",
+        "Timestamptz"
       ]
     },
     "nullable": [
@@ -91,5 +92,5 @@
       null
     ]
   },
-  "hash": "22dc38d6a8048ba1bbacf2b17fb286f98a759f51a7dde5092c40bcfddf6e0f72"
+  "hash": "45af3c4e7218313a2c77ad5910b3ac45b88b0a35e67e6885b13fbcb67a778e36"
 }

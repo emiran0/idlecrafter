@@ -2,7 +2,7 @@
 
 pub mod dto;
 pub mod handlers;
-mod service;
+pub(crate) mod service;
 mod socket;
 #[cfg(test)]
 mod tests;

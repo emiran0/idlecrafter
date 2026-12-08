@@ -18,8 +18,10 @@ use super::dto::{
 use crate::core::error::ApiError;
 use crate::core::extract::{AuthUser, content_key};
 use crate::core::gameplay::{self, Caller, Session};
+use crate::core::sanction;
 use crate::core::session::new_id;
 use crate::core::state::AppState;
+use db::sanctions::Kind;
 
 pub const DEFAULT_LIMIT: u32 = 50;
 pub const MAX_LIMIT: u32 = 100;
@@ -44,8 +46,13 @@ fn listing_view(l: &Listing) -> ListingView {
     }
 }
 
-/// D22: the market needs a verified email.
-async fn require_verified(conn: &mut PgConnection, user: Uuid) -> Result<(), ApiError> {
+/// D22: listing and buying need a verified email, and no market freeze (D47).
+async fn require_access(
+    conn: &mut PgConnection,
+    user: Uuid,
+    now: OffsetDateTime,
+) -> Result<(), ApiError> {
+    sanction::ensure_clear(conn, user, Kind::MarketFreeze, now).await?;
     let u = db::users::get(conn, user)
         .await?
         .ok_or_else(ApiError::unauthorized)?;
@@ -117,7 +124,7 @@ pub async fn create(
     or_refuse!(
         session,
         state,
-        require_verified(&mut session.tx, session.user_id).await
+        require_access(&mut session.tx, session.user_id, session.now).await
     );
     let out = or_refuse!(session, state, session.apply(state, &action));
     let listing = new_listing(state, &session, &out.events, item_key, qty, unit_price)?;
@@ -203,6 +210,17 @@ pub async fn cancel(state: &AppState, caller: Caller<'_>, id: Uuid) -> Result<Re
     if let Some(stored) = session.replay(caller.idempotency, &hash).await? {
         return Ok(stored);
     }
+    or_refuse!(
+        session,
+        state,
+        sanction::ensure_clear(
+            &mut session.tx,
+            session.user_id,
+            Kind::MarketFreeze,
+            session.now
+        )
+        .await
+    );
     let found = db::market::lock_listing(&mut session.tx, id).await?;
     let listing = or_refuse!(
         session,
@@ -379,7 +397,7 @@ pub async fn buy(
     or_refuse!(
         session,
         state,
-        require_verified(&mut session.tx, session.user_id).await
+        require_access(&mut session.tx, session.user_id, session.now).await
     );
     // Lock order: the buyer's player row (above), then the listing.
     let found = db::market::lock_listing(&mut session.tx, id).await?;

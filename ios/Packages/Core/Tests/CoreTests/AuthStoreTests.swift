@@ -154,5 +154,9 @@ struct EnvironmentTests {
         #expect(e.code == "invalid_credentials")
         #expect(!e.message.isEmpty)
         #expect(AppError.server(code: "zzz", status: 400, detail: "raw").message == "raw")
+        for code in ["account_suspended", "chat_muted", "market_frozen"] {
+            let m = AppError.server(code: code, status: 403, detail: "until 2027-01-01T00:00:00Z").message
+            #expect(!m.contains("until"), "sanction codes have their own message (\(code))")
+        }
     }
 }

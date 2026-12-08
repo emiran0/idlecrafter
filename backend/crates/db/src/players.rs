@@ -74,6 +74,8 @@ pub struct Rank {
     pub reached_at: OffsetDateTime,
 }
 
+/// Writes the leaderboard projection. Deleted accounts never get a row back (an operator can
+/// still change their player, D47), so rank counts need no join with `users`.
 pub async fn upsert_rank(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -81,7 +83,8 @@ pub async fn upsert_rank(
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
         "INSERT INTO player_rank (user_id, total_level, total_xp, reached_at)
-         VALUES ($1, $2, $3, $4)
+         SELECT $1, $2, $3, $4
+         FROM users WHERE id = $1 AND deleted_at IS NULL
          ON CONFLICT (user_id) DO UPDATE
          SET total_level = EXCLUDED.total_level, total_xp = EXCLUDED.total_xp,
              reached_at = EXCLUDED.reached_at
@@ -103,4 +106,25 @@ pub async fn delete_rank(conn: &mut PgConnection, user_id: Uuid) -> Result<(), s
         .execute(conn)
         .await?;
     Ok(())
+}
+
+/// Gold and energy as last persisted (operator summaries; not settled).
+#[derive(Debug, Clone)]
+pub struct Summary {
+    pub gold: i64,
+    pub energy: i64,
+    pub updated_at: OffsetDateTime,
+}
+
+pub async fn summary(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+) -> Result<Option<Summary>, sqlx::Error> {
+    sqlx::query_as!(
+        Summary,
+        "SELECT gold, energy, updated_at FROM players WHERE user_id = $1",
+        user_id
+    )
+    .fetch_optional(conn)
+    .await
 }

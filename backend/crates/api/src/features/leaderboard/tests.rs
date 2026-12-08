@@ -169,7 +169,13 @@ async fn my_rank_and_deleted_accounts(pool: db::PgPool) {
     assert_eq!(me.body["rank"], mine["rank"]);
     assert_eq!(me.body["players"], 6);
 
+    // What account deletion does: anonymise and drop the rank row (deleted accounts never
+    // have one, so rank counts skip the `users` join).
     sqlx::query("UPDATE users SET deleted_at = now(), email = NULL, password_hash = NULL WHERE username = 'top_level'")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM player_rank WHERE user_id = (SELECT id FROM users WHERE username = 'top_level')")
         .execute(&app.pool)
         .await
         .unwrap();

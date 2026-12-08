@@ -232,3 +232,119 @@ pub async fn insert_report(conn: &mut PgConnection, r: &NewReport<'_>) -> Result
     .await?;
     Ok(())
 }
+
+/// One report in the operator queue, with the reported message.
+#[derive(Debug, Clone)]
+pub struct ReportRow {
+    pub id: Uuid,
+    pub message_id: i64,
+    pub reporter_id: Uuid,
+    pub reporter: String,
+    pub reason: String,
+    pub note: Option<String>,
+    pub status: String,
+    pub created_at: OffsetDateTime,
+    pub author_id: Uuid,
+    pub author: String,
+    pub body: String,
+    pub message_deleted: bool,
+    pub resolution: Option<String>,
+    pub closed_by: Option<String>,
+    pub closed_at: Option<OffsetDateTime>,
+}
+
+/// Reports with `status`, oldest first (the queue order), after the report `after`
+/// (exclusive; `(created_at, id)` order, so reports at the same instant are never skipped).
+pub async fn reports(
+    conn: &mut PgConnection,
+    status: &str,
+    after: Option<Uuid>,
+    limit: i64,
+) -> Result<Vec<ReportRow>, sqlx::Error> {
+    sqlx::query_as!(
+        ReportRow,
+        r#"SELECT r.id, r.message_id, r.reporter_id, ru.username::text AS "reporter!", r.reason,
+                  r.note, r.status, r.created_at, m.user_id AS author_id,
+                  au.username::text AS "author!", m.body,
+                  m.deleted_at IS NOT NULL AS "message_deleted!", r.resolution, r.closed_by,
+                  r.closed_at
+           FROM chat_reports r
+           JOIN chat_messages m ON m.id = r.message_id
+           JOIN users ru ON ru.id = r.reporter_id
+           JOIN users au ON au.id = m.user_id
+           WHERE r.status = $1
+             AND ($2::uuid IS NULL
+                  OR (r.created_at, r.id) > (SELECT c.created_at, c.id FROM chat_reports c WHERE c.id = $2))
+           ORDER BY r.created_at, r.id
+           LIMIT $3"#,
+        status,
+        after,
+        limit
+    )
+    .fetch_all(conn)
+    .await
+}
+
+/// One report by id.
+pub async fn report(conn: &mut PgConnection, id: Uuid) -> Result<Option<ReportRow>, sqlx::Error> {
+    sqlx::query_as!(
+        ReportRow,
+        r#"SELECT r.id, r.message_id, r.reporter_id, ru.username::text AS "reporter!", r.reason,
+                  r.note, r.status, r.created_at, m.user_id AS author_id,
+                  au.username::text AS "author!", m.body,
+                  m.deleted_at IS NOT NULL AS "message_deleted!", r.resolution, r.closed_by,
+                  r.closed_at
+           FROM chat_reports r
+           JOIN chat_messages m ON m.id = r.message_id
+           JOIN users ru ON ru.id = r.reporter_id
+           JOIN users au ON au.id = m.user_id
+           WHERE r.id = $1"#,
+        id
+    )
+    .fetch_optional(conn)
+    .await
+}
+
+/// Closes every open report on `message_id`. Returns how many.
+pub async fn close_reports(
+    conn: &mut PgConnection,
+    message_id: i64,
+    resolution: &str,
+    by: &str,
+    at: OffsetDateTime,
+) -> Result<u64, sqlx::Error> {
+    let r = sqlx::query!(
+        "UPDATE chat_reports SET status = 'closed', resolution = $2, closed_by = $3, closed_at = $4
+         WHERE message_id = $1 AND status = 'open'",
+        message_id,
+        resolution,
+        by,
+        at
+    )
+    .execute(conn)
+    .await?;
+    Ok(r.rows_affected())
+}
+
+/// Blanks and hides one message (operator removal). `false` if it was already gone.
+pub async fn delete_message(
+    conn: &mut PgConnection,
+    id: i64,
+    at: OffsetDateTime,
+) -> Result<bool, sqlx::Error> {
+    let r = sqlx::query!(
+        "UPDATE chat_messages SET body = '', deleted_at = $2 WHERE id = $1 AND deleted_at IS NULL",
+        id,
+        at
+    )
+    .execute(conn)
+    .await?;
+    Ok(r.rows_affected() == 1)
+}
+
+/// A message's author, deleted or not (operator tooling).
+pub async fn message_author(conn: &mut PgConnection, id: i64) -> Result<Option<Uuid>, sqlx::Error> {
+    sqlx::query_scalar!("SELECT user_id FROM chat_messages WHERE id = $1", id)
+        .fetch_optional(conn)
+        .await
+}

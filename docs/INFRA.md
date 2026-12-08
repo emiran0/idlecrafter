@@ -12,8 +12,8 @@ Until the domain and email are decided, **prod isn't opened publicly**. Everythi
 
 ## 2. Containers
 
-- `backend/Dockerfile`: multi-stage. A `rust` builder image with cargo-chef for cached dependency layers builds a release binary, which goes into `gcr.io/distroless/cc-debian12:nonroot`. Content and icons are copied to `/app/content`. The healthcheck is the binary's own `api healthcheck` subcommand (distroless has no curl).
-- Runtime flags: `read_only: true`, `tmpfs: /tmp`, `security_opt: no-new-privileges`, `user: nonroot`, `mem_limit` (API 512 MB).
+- `backend/Dockerfile` (in since Phase 11, D48; build from the repo root: `docker build -f backend/Dockerfile .`): multi-stage. A `rust` builder image with cargo-chef for cached dependency layers builds a release binary, which goes into `gcr.io/distroless/cc-debian12:nonroot`. Content and icons are copied to `/app/content`. The healthcheck is the binary's own `api healthcheck` subcommand (distroless has no curl). The image also carries `/app/admin-cli` (§8).
+- Runtime flags: `read_only: true`, `tmpfs: /tmp`, `security_opt: no-new-privileges`, `user: nonroot`, `mem_limit` (API 512 MB), `ulimits: nofile: 65536` (Docker's default 1024 runs out near 1k sockets and the API stops accepting; found by the Phase 11 load test).
 - Images are published to GHCR, tagged with the git SHA and the release tag.
 
 ## 3. Compose layout (`deploy/`)
@@ -21,6 +21,7 @@ Until the domain and email are decided, **prod isn't opened publicly**. Everythi
 ```
 deploy/
 ├── compose.local.yml      # postgres only (used by root docker-compose.yml)
+├── compose.vps.yml        # load-test stack for the VPS-sized Colima VM (§9)
 ├── compose.staging.yml    # api + postgres (+ caddy-less: Tailscale serve in front)
 ├── compose.prod.yml       # api + postgres, joins the existing caddy network
 ├── caddy/idlecrafter.caddy   # snippet to import into your existing Caddyfile
@@ -82,3 +83,41 @@ Secrets live in GitHub environments (Tailscale OAuth client, Portainer webhook U
 Built so that connecting them is configuration only:
 1. **Domain**: point DNS to the VPS, set `IDLECRAFTER_DOMAIN`, `PUBLIC_BASE_URL` and `ASSET_BASE_URL`, import the Caddy snippet, set `Prod.xcconfig`.
 2. **Email**: set `MAILER=smtp` and the `SMTP_*` variables plus `MAIL_FROM`. Add SPF, DKIM and DMARC records for the sending domain. Send a test with `admin-cli mail test <address>`.
+
+## 8. Operator CLI (`admin-cli`)
+
+Run on the host, inside the API container, with the API's environment (D46): `docker compose exec api /app/admin-cli <command>`. Locally: `cargo run -p admin-cli -- <command>` (debug builds read `.env`). `admin-cli help` lists everything. Shell access plus the database credentials are the trust boundary: there is no HTTP surface.
+
+- Every write needs `--reason`, writes an `audit_log` row `admin.<action>` (operator, reason, details; request id `admin-<uuid>`) and is a **dry run** (executed, then rolled back, so refusals show) unless `--yes`. The operator name is `--operator`, else `$ADMIN_OPERATOR`, else `$USER`.
+- `<user>` is a username or a user id.
+
+| Command | Does |
+|---|---|
+| `user show <user>` | id, created, verified, gold/energy as saved, live sessions, active sanctions |
+| `sessions revoke <user>` | revoke every session; open sockets close at their next heartbeat (≤ `WS_PING_SECS`) |
+| `sanction add <user> ban\|mute\|market-freeze [--for 7d \| --until <RFC 3339>]` | permanent unless timed; a ban also revokes every session (D47) |
+| `sanction lift <user> <kind>`, `sanction list <user>` | lift the active ones (kept, marked lifted) / full history |
+| `reports list [--status open\|closed] [--limit N] [--after <report id>]`, `reports show <id>` | the chat report queue with the reported message |
+| `reports close <message id> --resolution dismissed\|message-deleted\|sanctioned` | closes every report on the message; `message-deleted` blanks it and removes it from open chats |
+| `grant <user> [--gold N] [--item key=qty]… [--instance key:tier:level]…` | adds, through the gameplay pipeline (the player's devices get the events) |
+| `revoke <user> …` (same flags) | removes; refused if the player can't cover it (idle instances only) |
+| `trade show <id>`, `trade reverse <id>` | undoes a market trade both ways; refused on any shortfall (D47) |
+| `mail test <address>` | sends through the configured mailer (`MAILER=log` logs without the address) |
+
+## 9. Load testing
+
+On a Mac, with Colima (D48). The VM is sized like the VPS so API and Postgres compete for the same 2 vCPU / 4 GB:
+
+```bash
+colima start -p vps --cpu 2 --memory 4 --disk 40      # switches the docker context; `docker context use colima` to switch back
+docker --context colima-vps build -f backend/Dockerfile -t idlecrafter-api:local .
+docker --context colima-vps compose -f deploy/compose.vps.yml up -d
+export DATABASE_URL=postgres://idlecrafter:load-test-only@127.0.0.1:55432/idlecrafter
+cargo run --release -p api-load -- seed-dataset --players 10000
+cargo run --release -p api-load -- run --url http://127.0.0.1:18080 --users 500 --rps 200 --seconds 60
+ulimit -n 8192 && cargo run --release -p ws-load -- --clients 1000 --seconds 60 --url ws://127.0.0.1:18080
+docker --context colima-vps stats --no-stream                # memory and CPU while it runs
+cargo run --release -p api-load -- cleanup
+docker --context colima-vps compose -f deploy/compose.vps.yml down -v && colima stop -p vps
+```
+Dev and staging only: both tools write straight to the database. Their users carry a placeholder password hash, so cleanup never touches a real account. Results go in BACKEND §9.

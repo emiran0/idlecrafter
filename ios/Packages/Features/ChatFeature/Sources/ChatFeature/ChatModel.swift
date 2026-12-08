@@ -139,6 +139,11 @@ public final class ChatModel {
         lines.removeAll { $0.userID == userID }
     }
 
+    /// `chat.removed { id }`: a moderator removed one message.
+    public func removed(id: Int64) {
+        lines.removeAll { $0.id == id }
+    }
+
     /// `chat.mute { user_id, muted }` from another device, or our own change.
     public func muteChanged(userID: String, muted isMuted: Bool) async {
         if isMuted { lines.removeAll { $0.userID == userID } }

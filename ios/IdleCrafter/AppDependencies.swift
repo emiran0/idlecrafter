@@ -211,6 +211,8 @@ final class AppDependencies {
                 chat.received(m.data)
             case "chat.deleted":
                 if let user = m.data["user_id"]?.stringValue { chat.deleted(userID: user) }
+            case "chat.removed":
+                if let id = m.data["id"]?.int64Value { chat.removed(id: id) }
             case "chat.mute":
                 if let user = m.data["user_id"]?.stringValue {
                     await chat.muteChanged(userID: user, muted: m.data["muted"]?.boolValue ?? true)

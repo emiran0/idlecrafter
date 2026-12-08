@@ -77,8 +77,9 @@ Docs: IOS, DESIGN_UI
 - **Done when:** every LEGACY parity item and every new system works on device, and the UI test flows in IOS §9 pass in CI.
 
 ## Phase 11: Hardening
-- [ ] Full `/security-review`, threat model update, load test on VPS-sized limits, index tuning
-- [ ] `admin-cli`: reports, sanctions, trade reversal, grants, session revoke, `mail test`
+- [x] Full `/security-review`, threat model update, load test on VPS-sized limits, index tuning (SECURITY §7, BACKEND §9)
+- [x] `admin-cli`: reports, sanctions, trade reversal, grants, session revoke, `mail test` (INFRA §8, D46, D47)
+- [x] `backend/Dockerfile` brought forward from Phase 12 for the load test (D48)
 - **Done when:** no high or critical findings are open and the performance targets in BACKEND §8 are met.
 
 ## Phase 12: Self-hosted deploy

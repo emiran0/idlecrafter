@@ -30,7 +30,7 @@ Pin versions with `Cargo.lock`. Toolchain pinned in `rust-toolchain.toml`. Addin
 | `db` | Migrations, repositories (one per aggregate), transaction helpers, outbox | Contain game rules |
 | `auth` | Hashing, sessions, email codes, login throttling | Know about game features |
 | `api` | Router, middleware, features, OpenAPI, WS gateway, background housekeeping | Contain game rules (call `domain`) |
-| `admin-cli` | Reports, global mute/ban, trade reversal, grants, content reload | Be reachable over HTTP |
+| `admin-cli` | Operator CLI over `api::admin` (D46): users, sessions, sanctions (ban, mute, market freeze), chat reports, grants and revocations, trade reversal, `mail test` | Be reachable over HTTP |
 
 ### Feature module shape (`api/src/features/<name>/`)
 ```
@@ -56,7 +56,7 @@ Features don't import each other. Shared needs go into `domain`, `db` or `api::c
 
 | Group | Endpoints |
 |---|---|
-| Auth | `POST /auth/register`, `/auth/login` (`identifier`: email or username), `/auth/refresh`, `/auth/logout`, `/auth/logout-all`, `/auth/verify-email`, `/auth/verify-email/resend`, `/auth/password/forgot`, `/auth/password/reset` |
+| Auth | `POST /auth/register`, `/auth/login` (`identifier`: email or username; a banned account with the right password gets `403 account_suspended`, D47), `/auth/refresh`, `/auth/logout`, `/auth/logout-all`, `/auth/verify-email`, `/auth/verify-email/resend`, `/auth/password/forgot`, `/auth/password/reset` |
 | Account | `GET /me`, `POST /me/password`, `DELETE /me` |
 | State | `GET /me/state` (settled snapshot: gold, energy, inventory, instances (with `next_upgrade` cost), equipped, producers, queues, active buffs, quests summary, `combat_stats`; D44) |
 | Content | `GET /content` (authenticated; ETag = hash of the bundle, weak or strong `If-None-Match` → 304). Body `{ version, config, entries: { <kind>: [...] }, icons: { <icon key>: url } }` (every `[[section]]` of the content files; producers are keyed `<equipment>@<tier>`, consumables by their `item`). Icons at `/assets/<hash>.png` (Caddy in prod; the API serves them when `SERVE_ASSETS=true`) |
@@ -69,21 +69,21 @@ Features don't import each other. Shared needs go into `domain`, `db` or `api::c
 | Achievements | `GET /achievements` (settled; per achievement: stat `value`, `tiers_reached`, `tiers`, `next_at`) |
 | Leaderboard | `GET /leaderboard?cursor=&limit=` (≤ 100, default 50; `{ entries: [{ rank, user_id, username, total_level, total_xp }], next_cursor }`; first page cached 30 s), `GET /leaderboard/me` (`{ rank, total_level, total_xp, players }`, exact) |
 | Friends | `GET /friends`, `DELETE /friends/{user_id}`, `GET /friends/requests` (`incoming`, `outgoing`), `POST /friends/requests` `{ username }` (201 pending, or 200 accepted when they had asked you), `POST /friends/requests/{id}/accept`, `/decline`, `DELETE /friends/requests/{id}`. Codes: `user_not_found`, `cannot_friend_self`, `already_friends`, `request_exists`, `friend_limit`, `pending_limit`, `request_not_found`, `not_friends` (D39) |
-| Market | `GET /market/listings?item=&cursor=&limit=` (active, cheapest first), `POST /market/listings` `{ item, qty, unit_price }` or `{ instance, unit_price }` → `{ state, events, listing }`, `DELETE /market/listings/{id}` (own, escrow back at once), `POST /market/listings/{id}/buy` `{ qty }` → `{ state, events, trade }`, `GET /market/me` (active listings, recent trades; collects first), `GET /market/history?item=&from=&to=` (daily min/max/avg/volume, ≤ 90 days). Listing and buying need a verified email (D22). Codes: `email_not_verified`, `untradable`, `price_out_of_range`, `instance_in_use`, `invalid_listing`, `listing_not_found`, `listing_unavailable`, `cannot_buy_own`, `insufficient_quantity`, `insufficient_gold` (D40) |
-| Chat | `GET /chat/history?before=&limit=` (≤ 100, default 50; newest first, `next_before`; hides deleted messages and users you muted; each message has the author's `total_level`, also on live `chat.message` frames), `GET /chat/mutes`, `POST /chat/mutes` `{ user_id }` (204, idempotent), `DELETE /chat/mutes/{user_id}` (204, idempotent), `POST /chat/reports` `{ message_id, reason: spam\|abuse\|other, note? }` (201). Sending is over the socket (`chat.send`). Sending and reporting need a verified email (D22); reading doesn't. Codes: `email_not_verified`, `empty_message`, `message_too_long`, `rate_limited`, `cannot_mute_self`, `user_not_found`, `mute_limit`, `message_not_found`, `cannot_report_own`, `already_reported`, `note_too_long`, `invalid_limit` (D41) |
+| Market | `GET /market/listings?item=&cursor=&limit=` (active, cheapest first), `POST /market/listings` `{ item, qty, unit_price }` or `{ instance, unit_price }` → `{ state, events, listing }`, `DELETE /market/listings/{id}` (own, escrow back at once), `POST /market/listings/{id}/buy` `{ qty }` → `{ state, events, trade }`, `GET /market/me` (active listings, recent trades; collects first), `GET /market/history?item=&from=&to=` (daily min/max/avg/volume, ≤ 90 days). Listing and buying need a verified email (D22); listing, buying and cancelling are refused under a market freeze (D47). Codes: `email_not_verified`, `market_frozen`, `untradable`, `price_out_of_range`, `instance_in_use`, `invalid_listing`, `listing_not_found`, `listing_unavailable`, `cannot_buy_own`, `insufficient_quantity`, `insufficient_gold` (D40) |
+| Chat | `GET /chat/history?before=&limit=` (≤ 100, default 50; newest first, `next_before`; hides deleted messages and users you muted; each message has the author's `total_level`, also on live `chat.message` frames), `GET /chat/mutes`, `POST /chat/mutes` `{ user_id }` (204, idempotent), `DELETE /chat/mutes/{user_id}` (204, idempotent), `POST /chat/reports` `{ message_id, reason: spam\|abuse\|other, note? }` (201). Sending is over the socket (`chat.send`). Sending and reporting need a verified email (D22); reading doesn't. A global mute refuses sending (D47). Codes: `email_not_verified`, `chat_muted`, `empty_message`, `message_too_long`, `rate_limited`, `cannot_mute_self`, `user_not_found`, `mute_limit`, `message_not_found`, `cannot_report_own`, `already_reported`, `note_too_long`, `invalid_limit` (D41) |
 | Realtime | `POST /ws/ticket` → `{ ticket, expires_in }`, then `GET /ws?ticket=` (rate class `ws`: 60 upgrades/min per IP). Refusals: 401 `unauthorized` (missing, used, expired or revoked ticket), 409 `too_many_connections` (5 per user), 503 `server_busy` (`WS_MAX_CONNECTIONS`) |
 | Ops | `GET /healthz`, `GET /readyz`. `/metrics` only on the internal listener |
 
 ### WebSocket protocol
 - Getting a ticket needs a normal access token. The ticket is single-use (even if the upgrade then fails), lasts 30 s and is stored hashed (`ws_tickets`), so any instance can accept it.
-- Frames are JSON `{ "type": "...", "seq"?: <outbox id>, "data": {...} }`. Server → client: `chat.message { id, user_id, username, body, created_at }`, `chat.deleted { user_id }`, `chat.mute { user_id, muted }` (your mute list changed on another device), `player.event` (the outbox payload: `{ events }` from gameplay, or a `friend_event` / `market_event` note), `ping`, `error { code, detail, retry_after? }`. Client → server: `chat.send { text }`, `pong`. A client frame may carry `"ref"` (≤ 64 chars), echoed on its `error`.
+- Frames are JSON `{ "type": "...", "seq"?: <outbox id>, "data": {...} }`. Server → client: `chat.message { id, user_id, username, body, created_at }`, `chat.deleted { user_id }` (account deleted: drop all their messages), `chat.removed { id }` (one message removed by a moderator, D47), `chat.mute { user_id, muted }` (your mute list changed on another device), `player.event` (the outbox payload: `{ events }` from gameplay, or a `friend_event` / `market_event` note), `ping`, `error { code, detail, retry_after? }`. Client → server: `chat.send { text }`, `pong`. A client frame may carry `"ref"` (≤ 64 chars), echoed on its `error`.
 - Delivery is at least once and only to open sockets: drop a repeated `seq`, and resync with `GET /me/state` and `GET /chat/history` after (re)connecting.
 - The server pings every `WS_PING_SECS` (25 s). Two unanswered pings close the socket (4000); each ping also re-checks the session, so logout, logout-all, a password change or account deletion close it (4001). Each socket has a bounded queue (`WS_BUFFER`, 256 frames); a full queue kicks that client (close 1008, or a plain disconnect if a write was in flight) and never blocks others. A client frame's handler gets 5 s (`timeout`). Every write has a 10 s timeout. Inbound: text only, ≤ 4 KiB, ≤ 30 frames per 10 s; 10 malformed or unknown frames within 10 s close the socket (1008). Rate-limited sends get `error { code: rate_limited, retry_after }`. Shutdown closes sockets with 1001.
 - Fan-out (D41): every realtime message is an `outbox` row written in its writer's transaction, announced with `NOTIFY outbox <id>` (delivered on commit). Each instance has one `LISTEN outbox` task (`api::core::realtime::dispatch`) that fetches the rows and routes them: `player.<uuid>` to that user's sockets, `chat` to everyone except users who muted the sender, `mutes.<uuid>` to that user's sockets (updating their live mute sets). After a lost listener connection it catches up on rows it missed. Client frame types are answered by the feature that registered them (`app.rs`).
 
 ## 5. Database schema (core)
 
-Migrations live in `backend/crates/db/migrations/` and run at API startup; each phase adds the tables it uses (Phase 3: `users`, `sessions`, `email_codes`, `content_*`, `audit_log`; Phase 4: `players`, `player_rank`, `idempotency_keys`, `outbox`; Phase 5: `battles`; Phase 6: `friend_requests`, `friendships`; Phase 7: `market_listings`, `market_trades`; Phase 8: `chat_messages`, `chat_mutes`, `chat_reports`, `ws_tickets`). Player data is one jsonb document per player plus projections for anything other features query in SQL (D35); the market adds its own listing/escrow tables in Phase 7. All tables use `snake_case` and `timestamptz`. Primary keys are `uuid` (v7) for users and records, `bigint` identity for high-volume rows.
+Migrations live in `backend/crates/db/migrations/` and run at API startup; each phase adds the tables it uses (Phase 3: `users`, `sessions`, `email_codes`, `content_*`, `audit_log`; Phase 4: `players`, `player_rank`, `idempotency_keys`, `outbox`; Phase 5: `battles`; Phase 6: `friend_requests`, `friendships`; Phase 7: `market_listings`, `market_trades`; Phase 8: `chat_messages`, `chat_mutes`, `chat_reports`, `ws_tickets`; Phase 11: `user_sanctions`, trade reversal and report resolution columns, a covering `market_trades_item_idx`). Player data is one jsonb document per player plus projections for anything other features query in SQL (D35); the market adds its own listing/escrow tables in Phase 7. All tables use `snake_case` and `timestamptz`. Primary keys are `uuid` (v7) for users and records, `bigint` identity for high-volume rows.
 
 ```
 users(id, username citext UNIQUE, email citext UNIQUE NULL, email_verified_at, password_hash NULL,
@@ -109,7 +109,8 @@ market_listings(id, seller_id FK, item_key, instance jsonb NULL, qty_total, qty_
                 unit_price CHECK > 0, status active|sold_out|cancelled|expired, created_at, expires_at,
                 closed_at, escrow_returned)       -- the listing holds the escrow (D40)
 market_trades(id, listing_id FK, buyer_id, seller_id, item_key, instance jsonb NULL, qty, unit_price,
-              fee, proceeds, created_at, paid_out_at NULL)   -- seller is paid at their next request
+              fee, proceeds, created_at, paid_out_at NULL,   -- seller is paid at their next request
+              reversed_at NULL, reversed_by NULL)            -- operator reversal, once (D47)
 
 friend_requests(id, from_id, to_id, created_at, UNIQUE(from_id, to_id), CHECK(from_id <> to_id))   -- pending only (D39); INDEX(to_id)
 friendships(user_low, user_high, since, PK(user_low, user_high))   -- user_low < user_high; INDEX(user_high)
@@ -117,9 +118,11 @@ chat_messages(id bigint identity, user_id FK, body varchar(300), created_at, del
                                                           -- INDEX(id DESC) WHERE live; kept 30 d unless under an open report
 chat_mutes(user_id, muted_user_id, created_at, PK(user_id, muted_user_id), CHECK <>)   -- INDEX(muted_user_id)
 chat_reports(id, message_id FK, reporter_id FK, reason spam|abuse|other, note varchar(300), status open|closed,
-             created_at, UNIQUE(message_id, reporter_id))
+             created_at, closed_at, closed_by, resolution dismissed|message_deleted|sanctioned,
+             UNIQUE(message_id, reporter_id))
 ws_tickets(hash PK, user_id FK, session_id FK, expires_at)   -- single use, 30 s
-user_sanctions(id, user_id, kind, reason, until, created_by, created_at)   -- global mute/ban (Phase 11)
+user_sanctions(id, user_id FK, kind ban|mute|market_freeze, reason, until NULL = permanent, created_by,
+               created_at, lifted_at, lifted_by, lift_reason)   -- D47; INDEX(user_id, kind) WHERE not lifted
 
 audit_log(id, user_id, action, request_id, payload jsonb, created_at)   -- INDEX(user_id, created_at)
 idempotency_keys(user_id, key uuid, request_hash, status, response jsonb, created_at, PK(user_id, key))
@@ -161,4 +164,20 @@ Commands: `cargo run -p api` (serve), `cargo run -p api -- openapi` (print the s
 - **db and api**: `#[sqlx::test]` gives each test a fresh database. Integration tests per feature go through the HTTP router.
 - **Concurrency tests**: parallel crafts on the same station, 20 buyers racing for 10 units, parallel energy spends. Assert no double-spend.
 - **Realtime**: `TestApp::serve()` runs the router on a loopback port with the dispatcher; tests drive real sockets (`tokio-tungstenite`).
-- **Load**: `tools/ws-load` (sockets: opens N clients, chats at the rate limit, reports delivery latency; dev/staging only, it seeds and deletes its own users in the database). Gameplay load script still to come (Phase 11). Targets: p95 under 100 ms for gameplay endpoints at 200 req/s on a 2 vCPU / 4 GB box, and 1k WebSocket clients.
+- **Load**: `tools/ws-load` (sockets: opens N clients, chats at the rate limit, reports delivery latency) and `tools/api-load` (HTTP: open-loop at a fixed rate over a weighted mix of gameplay writes and reads, per-endpoint percentiles measured from each request's scheduled start, exits 1 when the gameplay p95 misses the target; `seed-dataset` adds a 10k-player background for index work). Dev/staging only: both seed and delete their own users in the database. Run them against the image in the VPS-sized VM (`deploy/compose.vps.yml`, D48; INFRA §9). Targets: p95 under 100 ms for gameplay endpoints at 200 req/s on a 2 vCPU / 4 GB box, and 1k WebSocket clients. Results: §9.
+
+## 9. Performance results
+
+Phase 11, 2026-12-08: the release image (`backend/Dockerfile`) and Postgres 17 sharing one Colima VM with 2 vCPU and 4 GB on an Apple-silicon Mac (INFRA §9), over a background of 10 000 ranked players, 50 000 listings, 120 000 trades, 100 000 chat messages, 50 000 sessions and 500 000 audit rows (`api-load seed-dataset`).
+
+| Run | Result |
+|---|---|
+| `api-load run --users 500 --rps 200 --seconds 60` (target) | 12 000 requests at 200.0 req/s, 0 errors. **Gameplay p95 4.3 ms** (p50 3.0, p99 5.5); slowest endpoint `GET /leaderboard/me` p95 6.5 ms. API ~8 % CPU, Postgres ~16 % |
+| `api-load run --users 1000 --rps 800 --seconds 30` (headroom) | 24 000 requests at 799.9 req/s, 0 errors. Gameplay p95 3.9 ms, p99 21 ms. VM memory in use 0.8 GB of 4 GB |
+| `ws-load --clients 1000 --seconds 60` | all 1 000 connected in 0.4 s, 27 972 / 27 972 chat deliveries, latency p50 25 ms, p95 40 ms, none dropped. API RSS 153 MB (limit 512 MB) |
+
+What the runs changed:
+- **Open files**: Docker's default `nofile` of 1024 made the API's `accept` fail (`EMFILE`) before 1 000 sockets; the API container now runs with 65 536 (INFRA §2).
+- **Index tuning** (`0010_indexes.sql`): `market_trades_item_idx` carries `qty` and `unit_price`, so `GET /market/history` is an index-only scan (1 886 → 75 buffers). Every other hot query (authenticate, player lock, leaderboard page, chat history, market browse and `trades_of`, payouts, sanctions) already ran on index scans under 1 ms.
+- **Rank counts**: `/leaderboard/me` counted ranks through a join with `users`, which forced a sequential scan (p50 10.3 → 4.6 ms after the fix). Deleted accounts never have a `player_rank` row (deletion removes it and `upsert_rank` skips deleted accounts), so the counts read `player_rank` alone. They are still linear in the rank (≈ 1 ms per 10 000 players ahead); cache or approximate them if the player count grows past ~100 000.
+- Left as is: the housekeeping purge of expired sessions scans `sessions` (7 ms at 50 000 rows, every 10 minutes), cheaper than another index on the login path. `audit_log` has no retention yet (≈ 150 bytes a row).

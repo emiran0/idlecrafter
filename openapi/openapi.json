@@ -1935,6 +1935,16 @@
             },
             "description": "`invalid_credentials`"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "`account_suspended` (right password, banned account; `detail` says until when)"
+          },
           "429": {
             "content": {
               "application/problem+json": {
@@ -3963,7 +3973,7 @@
                 }
               }
             },
-            "description": "`email_not_verified`"
+            "description": "`email_not_verified` or `market_frozen`"
           },
           "404": {
             "content": {
@@ -4044,6 +4054,16 @@
               }
             },
             "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "`market_frozen`"
           },
           "404": {
             "content": {
@@ -4133,7 +4153,7 @@
                 }
               }
             },
-            "description": "`email_not_verified`"
+            "description": "`email_not_verified` or `market_frozen`"
           },
           "404": {
             "content": {

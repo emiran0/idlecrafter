@@ -38,6 +38,8 @@ pub enum Source {
     MarketSale,
     /// A cancelled or expired listing's escrow, back to the seller.
     EscrowReturn,
+    /// An operator grant or trade reversal (D47).
+    Admin,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -181,7 +183,22 @@ pub enum Event {
         tier: u32,
         upgrade_level: u32,
     },
-    /// An instance arrived from the market (bought, or a listing returned).
+    /// An operator changed the player's gold or items (`admin-cli`, D47). Kept apart from
+    /// `GoldGained`/`ItemsGained` so stats, quests and achievements don't count it.
+    Adjusted {
+        gold_in: Gold,
+        gold_out: Gold,
+        gained: QtyMap,
+        removed: QtyMap,
+    },
+    /// An operator removed an equipment instance (trade reversal or revocation, D47).
+    InstanceRemoved {
+        instance: InstanceId,
+        equipment: ContentKey,
+        tier: u32,
+        upgrade_level: u32,
+    },
+    /// An instance arrived from the market (bought, or a listing returned) or an operator.
     InstanceReceived {
         instance: InstanceId,
         equipment: ContentKey,
@@ -227,6 +244,20 @@ impl Ledger {
             }
             Event::GoldSpent { amount, .. } => self.gold -= i128::from(amount.get()),
             Event::GoldGained { amount, .. } => self.gold += i128::from(amount.get()),
+            Event::Adjusted {
+                gold_in,
+                gold_out,
+                gained,
+                removed,
+            } => {
+                self.gold += i128::from(gold_in.get()) - i128::from(gold_out.get());
+                for (k, q) in gained {
+                    self.item(k, i128::from(*q));
+                }
+                for (k, q) in removed {
+                    self.item(k, -i128::from(*q));
+                }
+            }
             Event::ItemSold { item, qty, gold } => {
                 self.item(item, -i128::from(*qty));
                 self.gold += i128::from(gold.get());

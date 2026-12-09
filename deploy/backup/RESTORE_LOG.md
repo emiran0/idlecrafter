@@ -5,3 +5,4 @@ snapshot into a scratch database, checks it and drops it. Copy its output line h
 
 | Date | Snapshot | Taken | Migration | Users | Players | Audit rows | Result |
 |---|---|---|---|---|---|---|---|
+| 2026-12-09 | 5939066e | 2026-12-09T08:35:44 | 10 | 0 | 0 | 0 | OK |

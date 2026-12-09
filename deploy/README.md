@@ -133,7 +133,12 @@ one of them needs to start connections (not just answer them), add a rule for it
 2. Click **Credential** → **OpenID Connect**.
 3. **Issuer**: choose **GitHub** from the dropdown (if it isn't listed, choose **Custom issuer** and enter
    `https://token.actions.githubusercontent.com`).
-4. **Subject**: `repo:emiran0/idlecrafter:environment:*`
+4. **Subject**: what GitHub puts in the token's `sub` claim, ending in `:environment:*`. This repository uses
+   GitHub's *immutable* subject format (owner and repository IDs included), so it is:
+   `repo:emiran0@142797826/idlecrafter@1483607680:environment:*`
+   To check the format for a repository: `gh api repos/emiran0/idlecrafter/actions/oidc/customization/sub`
+   prints `sub_claim_prefix`; the subject is that prefix + `:environment:*`. (With the older format it would be
+   `repo:emiran0/idlecrafter:environment:*`; a mismatch fails the deploy with a 403 at the Tailscale step.)
    (only jobs of this repository that run in a GitHub *environment*, i.e. the deploy jobs, can use it).
 5. **Custom claims**: leave empty.
 6. **Scopes**: under **Keys**, tick **Auth Keys** → **Write**. Nothing else.
@@ -296,7 +301,7 @@ On the **Docker LXC**, move them into place:
 cd /tmp
 sudo install -o deploy -g deploy -m 640 compose.staging.yml /opt/idlecrafter/compose.yml
 sudo install -o deploy -g deploy -m 750 deploy.sh /opt/idlecrafter/deploy.sh
-sudo install -o deploy -g deploy -m 640 postgresql.staging.conf /opt/idlecrafter/postgres/postgresql.conf
+sudo install -o deploy -g deploy -m 644 postgresql.staging.conf /opt/idlecrafter/postgres/postgresql.conf
 sudo install -o deploy -g deploy -m 640 serve.json /opt/idlecrafter/tailscale/serve.json
 ```
 Then the `.env` (the one with your sidecar key from step 1.7):
@@ -348,7 +353,7 @@ On the **VPS**:
 cd /tmp
 sudo install -o deploy -g deploy -m 640 compose.prod.yml /opt/idlecrafter/compose.yml
 sudo install -o deploy -g deploy -m 750 deploy.sh /opt/idlecrafter/deploy.sh
-sudo install -o deploy -g deploy -m 640 postgresql.conf /opt/idlecrafter/postgres/postgresql.conf
+sudo install -o deploy -g deploy -m 644 postgresql.conf /opt/idlecrafter/postgres/postgresql.conf
 docker network inspect caddy_default -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}'   # e.g. 172.18.0.0/16: note it
 sudo -u deploy nano /opt/idlecrafter/.env
 ```
@@ -680,7 +685,7 @@ be rebuilt, this section plus your password manager is what you need.
 | `/opt/idlecrafter/compose.yml` | deploy, 640 | copy of `deploy/compose.prod.yml` (project `idlecrafter-prod`) |
 | `/opt/idlecrafter/.env` | deploy, **600** | prod settings and secrets (7.4) |
 | `/opt/idlecrafter/deploy.sh` | deploy, 750 | copy of `deploy/deploy.sh`; the CI key's forced command |
-| `/opt/idlecrafter/postgres/postgresql.conf` | deploy, 640 | copy of `deploy/postgres/postgresql.conf` |
+| `/opt/idlecrafter/postgres/postgresql.conf` | deploy, **644** | copy of `deploy/postgres/postgresql.conf` (Postgres in the container must read it) |
 | `/opt/idlecrafter/deploy.log` | deploy | every deploy, rollback and refusal, with timestamps |
 | `/opt/idlecrafter/.previous-tag` | deploy | the release `rollback` returns to |
 | `/opt/idlecrafter/backup/backup.sh` | deploy, 750 | nightly backup (copy of `deploy/backup/backup.sh`) |
@@ -707,7 +712,7 @@ Docker on the VPS: containers `idlecrafter-prod-api-1`, `idlecrafter-prod-postgr
 | `/opt/idlecrafter/compose.yml` | deploy, 640 | copy of `deploy/compose.staging.yml` (project `idlecrafter-staging`) |
 | `/opt/idlecrafter/.env` | deploy, **600** | staging settings and secrets (7.4) |
 | `/opt/idlecrafter/deploy.sh`, `deploy.log`, `.previous-tag` | deploy | as on the VPS |
-| `/opt/idlecrafter/postgres/postgresql.conf` | deploy, 640 | copy of `deploy/postgres/postgresql.staging.conf` |
+| `/opt/idlecrafter/postgres/postgresql.conf` | deploy, **644** | copy of `deploy/postgres/postgresql.staging.conf` (Postgres must read it) |
 | `/opt/idlecrafter/tailscale/serve.json` | deploy, 640 | copy of `deploy/tailscale/serve.json` |
 | `/opt/idlecrafter/backup/restore-drill.sh` | deploy, 750 | monthly drill |
 | `/opt/idlecrafter/backup/restic.env` | deploy, **600** | same content as the VPS's |
@@ -829,13 +834,17 @@ these files: only the image changes on a deploy.
 |---|---|---|
 | Check the tag | `tag must be vMAJOR.MINOR.PATCH` | delete the tag (`git push --delete origin <tag>`), tag again like `v0.12.1` |
 | Scan the image | Trivy lists CVEs | a HIGH/CRITICAL fix exists: update the dependency (`cargo update -p …`) or the base images in `backend/Dockerfile`, merge, tag a new patch release |
-| Tailscale step | `failed to exchange token` / `audience` | `TS_OIDC_CLIENT_ID`/`TS_OIDC_AUDIENCE` wrong, or the credential's subject doesn't match (must allow `environment:staging`/`production`); Tailscale → Trust credentials → **View** shows the last errors |
+| Tailscale step | `failed to exchange JWT … status 403 … Unauthorized` | the credential's **Subject** doesn't match the token: this repo uses the immutable format (1.6, `repo:emiran0@…/idlecrafter@…:environment:*`); or `TS_OIDC_CLIENT_ID`/`TS_OIDC_AUDIENCE` are wrong. Tailscale → Trust credentials → **View** shows the last errors |
 | Tailscale step | `requested tags … are invalid or not permitted` | the credential lacks tag `ci`, or the tag doesn't exist (1.4) |
 | Deploy | `ssh: connect … timed out` | the grant for `tag:ci` → host IP `tcp:22` is missing, or the host's 100.x IP changed (update the grant) |
 | Deploy | `Host key verification failed` | `DEPLOY_KNOWN_HOSTS` doesn't match: redo 2.2 (the name at the start must equal `DEPLOY_HOST`); happens after a host reinstall |
 | Deploy | `Permission denied (publickey)` | wrong private key in the environment, or `authorized_keys` not 600/owned by deploy, or `AllowUsers` excludes deploy |
 | Deploy | `refused: …` | the command reached `deploy.sh` but wasn't valid (should never happen from CI) |
 | Deploy | `denied` / `manifest unknown` on pull | the package is private (2.7) or the image push failed |
+| Deploy | `postgres … is unhealthy` right after `Started` | Postgres can't read its config: `postgres/postgresql.conf` must be mode 644 (`chmod 644`); `docker compose logs postgres` says `Permission denied` |
+| Deploy | `no pg_hba.conf entry for host "172.31.250.3"…` (API restarts) | Postgres's very first start crashed (e.g. the config wasn't readable) after creating its files but before allowing network logins, and later starts skip that setup. If the database is still empty: `docker compose down && docker volume rm <project>_pgdata`, re-run. Never on a database with data |
+| Deploy | `failed to set up container networking: Address already in use` | staging only: an older `compose.yml` without `ip_range`; copy the current one and recreate the network (`docker compose down`, no `-v`) |
+| Deploy | `ROLLBACK FAILED: v0.12.0 …` on the very first deploys | the `.env`'s starting `IMAGE_TAG` was never published; harmless when nothing ran before; set `IMAGE_TAG` to a published release |
 | Deploy | `api restarted N times; last logs: …` | the new release can't start; the log lines say why (usually a missing/invalid `.env` value: `config: <VAR>: …`). It already rolled back. Fix the `.env`, re-run the job |
 | Deploy | `ROLLBACK FAILED` | the previous release didn't come back either: on the host, `deploy.sh status`, `docker compose logs api`; usually Postgres or the `.env` |
 | Smoke test | `curl: (28)` / `(7)` | grant `tag:ci` → `tag:staging` `tcp:443` missing; the sidecar isn't on the tailnet (8.2); HTTPS certificates off (1.3) |

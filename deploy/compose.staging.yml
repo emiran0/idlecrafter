@@ -5,7 +5,8 @@
 #
 # HTTPS comes from a Tailscale sidecar: `https://idlecrafter-staging.<tailnet>.ts.net`, valid
 # certificate, reachable only on the tailnet. Nothing is published on the LXC's own ports.
-# The network has a fixed subnet so TRUSTED_PROXIES can name the sidecar.
+# The network has a fixed subnet so TRUSTED_PROXIES can name the sidecar (.2); automatic
+# addresses are kept to .128 and up so they never take a fixed one.
 name: idlecrafter-staging
 
 x-hardening: &hardening
@@ -101,6 +102,9 @@ networks:
     ipam:
       config:
         - subnet: 172.31.250.0/24
+          # Automatic addresses (postgres) come from the upper half only, so the fixed ones
+          # below .128 (sidecar .2, api .3) are always free.
+          ip_range: 172.31.250.128/25
 
 volumes:
   pgdata:

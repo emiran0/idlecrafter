@@ -12,7 +12,7 @@ Until the domain is set, **prod runs but isn't routed publicly**. Everything els
 
 ## 2. Containers
 
-- `backend/Dockerfile` (in since Phase 11, D48; build from the repo root: `docker build -f backend/Dockerfile .`): multi-stage. A `rust` builder image with cargo-chef for cached dependency layers builds a release binary, which goes into `gcr.io/distroless/cc-debian12:nonroot`. Content and icons are copied to `/app/content`. The healthcheck is the binary's own `api healthcheck` subcommand (distroless has no curl). The image also carries `/app/admin-cli` (§8).
+- `backend/Dockerfile` (in since Phase 11, D48; build from the repo root: `docker build -f backend/Dockerfile .`): multi-stage, on Debian 13 (D53). A `rust:<version>-slim-trixie` builder with cargo-chef for cached dependency layers builds a release binary, which goes into `gcr.io/distroless/cc-debian13:nonroot`. Builder and runtime move between Debian releases together, so the binary always matches the runtime's glibc. Content and icons are copied to `/app/content`. The healthcheck is the binary's own `api healthcheck` subcommand (distroless has no curl). The image also carries `/app/admin-cli` (§8).
 - Runtime flags: `read_only: true`, `tmpfs: /tmp`, `security_opt: no-new-privileges`, `user: nonroot`, `mem_limit` (API 512 MB), `ulimits: nofile: 65536` (Docker's default 1024 runs out near 1k sockets and the API stops accepting; found by the Phase 11 load test).
 - Images are published to GHCR as `ghcr.io/emiran0/idlecrafter-api` (public; linux/amd64), tagged with the release tag, `sha-<12 hex>` and `latest` (the weekly scan's target; hosts never deploy `latest`). Hosts pull without credentials (D52).
 

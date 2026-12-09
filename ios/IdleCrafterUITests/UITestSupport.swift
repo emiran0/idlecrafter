@@ -13,7 +13,9 @@ enum UITest {
     @MainActor
     static func launch() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += ["-uitest-no-tips", "-uitest-signed-out"]
+        app.launchArguments += [
+            "-uitest-no-tips", "-uitest-signed-out", "-uitest-no-verify-offer", "-uitest-no-password-autofill",
+        ]
         app.launch()
         return app
     }
@@ -30,54 +32,14 @@ enum UITest {
         username.typeText(name)
         app.textFields["register.email"].tap()
         app.textFields["register.email"].typeText("\(name)@example.com")
-        typeNewPassword(password, into: app.secureTextFields["register.password"], app: app)
+        // A plain field under `-uitest-no-password-autofill` (no strong-password panel).
+        let password = app.textFields["register.password"]
+        password.tap()
+        password.typeText(Self.password)
         app.buttons["register.submit"].tap()
-        // New accounts are unverified: the verify sheet opens; "Later" skips it (D22).
-        skipVerification(app)
+        // New accounts are unverified, but `-uitest-no-verify-offer` keeps the verify sheet away.
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 15))
         return name
-    }
-
-    /// Unverified players are offered the verify sheet once, when the signed-in app has loaded
-    /// their account (a network round trip, slow on CI). Wait for it generously, then skip it.
-    /// The app never shows it over a sheet the player opened, so a late offer can't get in the
-    /// way afterwards either.
-    @MainActor
-    static func skipVerification(_ app: XCUIApplication) {
-        let later = app.buttons["verify.later"]
-        if later.waitForExistence(timeout: 20) {
-            later.tap()
-            let gone = NSPredicate(format: "exists == false")
-            _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: later)], timeout: 10)
-        }
-    }
-
-    /// `.newPassword` fields offer "Use Strong Password?"; a test types its own.
-    @MainActor
-    static func typeNewPassword(_ text: String, into field: XCUIElement, app: XCUIApplication) {
-        field.tap()
-        let close = app.buttons["xmark"]
-        if close.waitForExistence(timeout: 2) {
-            close.tap()
-            field.tap()
-        }
-        field.typeText(text)
-    }
-
-    @MainActor
-    static func openProfile(_ app: XCUIApplication) {
-        app.tabBars.buttons["Home"].tap()
-        let profile = app.buttons["profile"]
-        XCTAssertTrue(profile.waitForExistence(timeout: 10))
-        profile.tap()
-    }
-
-    @MainActor
-    static func logOut(_ app: XCUIApplication) {
-        let logout = app.buttons["logout"]
-        scrollTo(logout, in: app)
-        logout.tap()
-        XCTAssertTrue(app.textFields["login.identifier"].waitForExistence(timeout: 10))
     }
 
     /// Swipes up until `element` is on screen (lists load lazily).

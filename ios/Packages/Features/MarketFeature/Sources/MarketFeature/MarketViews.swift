@@ -14,6 +14,8 @@ public struct MarketView: View {
     @Environment(ContentStore.self) private var content
     @State private var tab = 0
     @State private var buying: BrowseEntry?
+    @State private var picking = false
+    @State private var picked: ListingDraft?
 
     public init(model: MarketModel, onVerifyEmail: @escaping () -> Void) {
         self.model = model
@@ -66,8 +68,23 @@ public struct MarketView: View {
                 if !model.loaded { await model.load() }
                 await model.loadMine()
             }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { picking = true } label: { Label("New listing", systemImage: "plus") }
+                        .accessibilityIdentifier("market.newListing")
+                }
+            }
             .sheet(item: $buying) { entry in BuySheet(entry: entry, model: model) }
             .sheet(item: $model.draft) { d in CreateListingSheet(draft: d, model: model) }
+            // One sheet at a time: the picker closes, then the listing form opens.
+            .sheet(isPresented: $picking, onDismiss: {
+                if let d = picked {
+                    picked = nil
+                    model.draft = d
+                }
+            }) {
+                NewListingPicker { picked = $0 }
+            }
         }
     }
 
@@ -274,7 +291,8 @@ struct BuySheet: View {
                 }
                 Section {
                     if entry.instance == nil {
-                        Stepper(value: $qty, in: 1...max(entry.qtyRemaining, 1)) { Text("Quantity: \(qty)") }
+                        QuantityField("Quantity", value: $qty, in: 1...max(entry.qtyRemaining, 1))
+                            .accessibilityIdentifier("market.buyQty")
                     }
                     let (total, overflow) = entry.unitPrice.multipliedReportingOverflow(by: qty)
                     HStack {
@@ -325,7 +343,8 @@ struct CreateListingSheet: View {
                 }
                 Section {
                     if draft.instance == nil {
-                        Stepper(value: $qty, in: 1...max(have, 1)) { Text("Quantity: \(qty)") }
+                        QuantityField("Quantity", value: $qty, in: 1...max(have, 1))
+                            .accessibilityIdentifier("market.listQty")
                     }
                     TextField("Price per unit", value: $price, format: .number)
                         .keyboardType(.numberPad)
@@ -363,5 +382,83 @@ struct CreateListingSheet: View {
 
     private func key(of d: ListingDraft) -> String {
         d.item ?? d.instance.flatMap { store.snapshot?.instance($0)?.key } ?? ""
+    }
+}
+
+/// What can go on the market right now: tradable stacks and idle, tradable equipment.
+@MainActor
+package enum Listable {
+    package static func items(_ snapshot: PlayerSnapshot, content: ContentStore) -> [ItemGroup.Stack] {
+        ItemGroups.groups(snapshot, content: content)
+            .flatMap(\.items)
+            .filter { content.item($0.key)?.isTradable == true }
+    }
+
+    package static func instances(_ snapshot: PlayerSnapshot, content: ContentStore, now: Date) -> [InstanceView] {
+        snapshot.instances
+            .filter { snapshot.isIdle($0, now: now) && content.equipment($0.key)?.untradable == false }
+            .sorted { (content.name($0.key), $0.id) < (content.name($1.key), $1.id) }
+    }
+}
+
+/// "New listing" from the Market tab: pick a stack or an idle instance, then the usual form.
+struct NewListingPicker: View {
+    let onPick: (ListingDraft) -> Void
+    @Environment(GameStore.self) private var store
+    @Environment(ContentStore.self) private var content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let snap = store.snapshot {
+                    let items = Listable.items(snap, content: content)
+                    let gear = Listable.instances(snap, content: content, now: snap.serverNow())
+                    if items.isEmpty && gear.isEmpty {
+                        EmptyState("Nothing to sell", systemImage: "tag", message: "Tradable items and idle equipment show up here.")
+                    }
+                    if !items.isEmpty {
+                        Section("Items") {
+                            ForEach(items, id: \.key) { item in
+                                pickRow(key: item.key, detail: Format.number(item.qty)) {
+                                    ListingDraft(item: item.key, instance: nil)
+                                }
+                                .accessibilityIdentifier("market.pick.\(item.key)")
+                            }
+                        }
+                    }
+                    if !gear.isEmpty {
+                        Section("Equipment") {
+                            ForEach(gear, id: \.id) { inst in
+                                pickRow(key: inst.key, detail: String(localized: "Tier \(inst.tier)")) {
+                                    ListingDraft(item: nil, instance: inst.id)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(Text("New listing"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func pickRow(key: String, detail: String, draft: @escaping () -> ListingDraft) -> some View {
+        Button {
+            onPick(draft())
+            dismiss()
+        } label: {
+            HStack(spacing: 12) {
+                ItemTile(key: key, size: 32)
+                Text(verbatim: content.name(key)).foregroundStyle(Palette.textPrimary)
+                Spacer()
+                Text(verbatim: detail).monospacedDigit().foregroundStyle(Palette.textSecondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }

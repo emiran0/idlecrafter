@@ -6,21 +6,6 @@ import GameContent
 struct TypedTests {
     let store = ContentStore(preview: .fixture)
 
-    @Test func levelCurves() throws {
-        let table = try #require(store.category("mining"))
-        #expect(table.maxLevel == 3)
-        #expect(table.nextThreshold(level: 1) == 100)
-        #expect(table.progress(level: 1, xp: 50) == 0.5)
-        #expect(table.progress(level: 2, xp: 200) == 0.5)
-        #expect(table.progress(level: 3, xp: 999) == 1)
-        #expect(table.nextThreshold(level: 3) == nil)
-
-        // Geometric: level 2 needs 50, then ×2 (domain::progression::level_for).
-        let geo = try #require(store.category("cooking"))
-        #expect(geo.thresholds == [0, 50, 100, 200])
-        #expect(geo.maxLevel == 4)
-    }
-
     @Test func entriesDecode() throws {
         #expect(store.items.count == 5)
         #expect(store.item("quest.gem")?.untradable == true)

@@ -175,7 +175,10 @@ struct MainTabView: View {
 
     /// New accounts get the verification sheet once per session; it can wait (D22). Unasked,
     /// it never replaces a sheet the player already opened (Profile right after login).
+    /// UI tests turn it off (`-uitest-no-verify-offer`): it arrives after a network round
+    /// trip, so on a slow machine it can land on top of whatever the test tapped (D45).
     private func offerVerificationOnce() async {
+        guard !ProcessInfo.processInfo.arguments.contains("-uitest-no-verify-offer") else { return }
         await app.profile.load()
         guard let me = app.profile.me, !me.emailVerified, !offeredVerify, sheet == nil else { return }
         offeredVerify = true
@@ -202,7 +205,10 @@ struct SocialView: View {
                 .padding(.bottom, 8)
                 .accessibilityIdentifier("social.tabs")
                 switch section {
-                case 0: ChatView(model: app.chat, myUserID: app.userID, onVerifyEmail: onVerifyEmail)
+                case 0:
+                    ChatView(
+                        model: app.chat, myUserID: app.userID, onVerifyEmail: onVerifyEmail,
+                        onAddFriend: { [friends = app.friends] name in await friends.request(to: name) })
                 case 1: FriendsView(model: app.friends)
                 default: LeaderboardView(model: app.leaderboard, myUserID: app.userID)
                 }

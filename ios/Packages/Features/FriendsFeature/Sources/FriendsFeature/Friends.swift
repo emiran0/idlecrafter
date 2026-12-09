@@ -28,9 +28,16 @@ public final class FriendsModel {
     public private(set) var loaded = false
     public private(set) var busy: Set<String> = []
     public var error: String?
-    public var notice: String?
-    public var username = ""
+    /// A short success line ("Request sent to …"); cleared after `noticeSeconds`, when a new
+    /// name is typed and when the screen goes away.
+    public private(set) var notice: String?
+    public var username = "" {
+        didSet { if !username.isEmpty { notice = nil } }
+    }
     @ObservationIgnored private let service: any FriendsService
+    @ObservationIgnored private var noticeTask: Task<Void, Never>?
+
+    public static let noticeSeconds: Double = 5
 
     public init(service: any FriendsService) {
         self.service = service
@@ -61,10 +68,42 @@ public final class FriendsModel {
         guard canSend else { return }
         await run("send") {
             let accepted = try await self.service.send(username: name)
-            self.notice = accepted
-                ? String(localized: "You're now friends with \(name).")
-                : String(localized: "Request sent to \(name).")
             self.username = ""
+            self.show(Self.sentLine(name, accepted: accepted))
+        }
+    }
+
+    /// A request from elsewhere in the app (chat's "Add friend"). Returns the line to show:
+    /// success or the reason it failed.
+    public func request(to username: String) async -> String {
+        let name = username.lowercased()
+        do {
+            let accepted = try await service.send(username: name)
+            if loaded { await load() }
+            return Self.sentLine(name, accepted: accepted)
+        } catch {
+            return AppError(error).message
+        }
+    }
+
+    static func sentLine(_ name: String, accepted: Bool) -> String {
+        accepted
+            ? String(localized: "You're now friends with \(name).")
+            : String(localized: "Request sent to \(name).")
+    }
+
+    public func clearNotice() {
+        noticeTask?.cancel()
+        notice = nil
+    }
+
+    private func show(_ text: String) {
+        notice = text
+        noticeTask?.cancel()
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.noticeSeconds))
+            guard !Task.isCancelled else { return }
+            self?.notice = nil
         }
     }
 
@@ -84,7 +123,7 @@ public final class FriendsModel {
             try await body()
         } catch {
             failure = AppError(error).message
-            notice = nil
+            clearNotice()
         }
         await load()
         // The reload must not hide why the action failed.
@@ -98,7 +137,7 @@ public final class FriendsModel {
         loaded = false
         username = ""
         error = nil
-        notice = nil
+        clearNotice()
     }
 }
 
@@ -184,7 +223,11 @@ public struct FriendsView: View {
             }
         }
         .task { if !model.loaded { await model.load() } }
-        .refreshable { await model.load() }
+        .refreshable {
+            model.clearNotice()
+            await model.load()
+        }
+        .onDisappear { model.clearNotice() }
         .confirmationDialog(
             Text("Remove friend?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
             presenting: removing

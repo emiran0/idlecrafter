@@ -143,3 +143,22 @@ async fn parallel_reads_settle_once(pool: db::PgPool) {
         );
     }
 }
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn categories_carry_level_progress(pool: db::PgPool) {
+    let app = TestApp::new(pool);
+    let (token, user) = app.player("climber").await;
+    let fresh = app.state(&token).await;
+    let mining = &fresh.body["state"]["categories"]["mining"];
+    assert_eq!(mining["level"], 1);
+    assert_eq!(mining["level_xp"], 0);
+    assert!(mining["next_level_xp"].as_u64().unwrap() > 0);
+
+    app.set_level(user, "mining", 3).await;
+    let r = app.state(&token).await;
+    let m = &r.body["state"]["categories"]["mining"];
+    let (xp, start) = (m["xp"].as_u64().unwrap(), m["level_xp"].as_u64().unwrap());
+    assert_eq!(m["level"], 3);
+    assert!(start <= xp, "{m}");
+    assert!(m["next_level_xp"].as_u64().is_none_or(|n| n > xp), "{m}");
+}

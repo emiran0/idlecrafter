@@ -98,6 +98,14 @@ final class AppDependencies {
 
         content.loadCached()
         store.setNamer { [content] key in content.name(key) }
+        // A producer whose every output is at its storage cap can't change anything (display
+        // only; the server decides).
+        store.setProducerIsFull { [content] inst, snap in
+            guard let def = content.producer(equipment: inst.key, tier: Int(inst.tier)),
+                  let cap = def.storageCap, !def.outputs.isEmpty
+            else { return false }
+            return def.outputs.allSatisfy { snap.qty($0.item) >= cap }
+        }
         store.onEvents { [weak self] events in self?.gameEvents(events) }
         authModel = makeAuthModel()
         auth.onSignOut { [weak self] in self?.signedOut() }
@@ -190,6 +198,7 @@ final class AppDependencies {
         friends.reset()
         market.reset()
         chat.reset()
+        leaderboard.reset()
         profile.reset()
         toast = nil
     }
@@ -232,6 +241,9 @@ final class AppDependencies {
         }
         if events.contains(where: \.isMarketNote) {
             Task { await market.loadMine() }
+        }
+        if events.contains(where: { $0.type == "rank_changed" || $0.type == "level_up" }) {
+            Task { await leaderboard.rankChanged() }
         }
         let big = GameEvent.lines(
             events.filter { ["level_up", "quest_ready", "achievement_unlocked"].contains($0.type) },

@@ -37,6 +37,13 @@
     },
     {
       "target": {
+        "containerPath": "container:Packages/DesignSystem",
+        "identifier": "DesignSystemTests",
+        "name": "DesignSystemTests"
+      }
+    },
+    {
+      "target": {
         "containerPath": "container:Packages/APIClient",
         "identifier": "APIClientTests",
         "name": "APIClientTests"

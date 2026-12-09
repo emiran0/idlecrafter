@@ -6,7 +6,7 @@ public enum StateFixture {
     public static let json = #"""
     {"server_time":"2027-01-01T12:00:00Z","settled_at":"2027-01-01T12:00:00Z","gold":120,"energy":40,"energy_max":100,
      "inventory":{"mining.stone":42,"mining.ore":7,"cooking.stew":3,"quest.gem":1},
-     "categories":{"mining":{"xp":150,"level":2},"cooking":{"xp":0,"level":1},"combat":{"xp":20,"level":1}},
+     "categories":{"mining":{"xp":150,"level":2,"level_xp":100,"next_level_xp":300},"cooking":{"xp":0,"level":1,"level_xp":0,"next_level_xp":50},"combat":{"xp":20,"level":1,"level_xp":0,"next_level_xp":null}},
      "instances":[
        {"id":1,"key":"mining.pick","tier":1,"upgrade_level":0,"ready_at":"2027-01-01T11:00:00Z","enabled":true,
         "next_tick_at":"2027-01-01T12:00:03Z","queue":[]},

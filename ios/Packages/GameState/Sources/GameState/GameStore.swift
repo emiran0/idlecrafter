@@ -2,6 +2,7 @@ import APIClient
 import Core
 import Foundation
 import Observation
+import SwiftUI
 
 /// `GET /v1/me/state`. The app implements it over the generated client.
 public protocol StateService: Sendable {
@@ -10,7 +11,9 @@ public protocol StateService: Sendable {
 
 /// The latest settled state and what just happened (IOS §5). Every feature reads it; every
 /// gameplay response goes through `apply`. No polling: it syncs at launch and foreground,
-/// after mutations, on socket events, and once when a visible timer runs out.
+/// after mutations, on socket events, when a visible timer runs out, and while a production
+/// screen is on screen, when production can next have moved (at most every
+/// `productionFloor`, D49).
 @MainActor
 @Observable
 public final class GameStore {
@@ -29,11 +32,33 @@ public final class GameStore {
     @ObservationIgnored private var syncTask: Task<Void, Never>?
     /// Bumped by `reset()`: a request started for the previous session is ignored.
     @ObservationIgnored private var generation = 0
+    /// Screens showing production right now (Home, Skills).
+    @ObservationIgnored private var productionWatchers = 0
+    /// The app is in the foreground: timers only run then.
+    @ObservationIgnored private var active = true
+    /// Local time the last state arrived.
+    @ObservationIgnored private var lastStateAt: Date?
+    /// Recently applied event batches (with the local time they arrived): the server echoes
+    /// our own requests' events over the socket, and those need no second fetch. They expire
+    /// after `echoWindow`, so a later, identical batch from elsewhere is never mistaken for one.
+    @ObservationIgnored private var appliedBatches: [(at: Date, events: [JSONValue])] = []
+    /// Tells which enabled producers can't produce (storage full), so they don't drive syncs.
+    @ObservationIgnored private var producerIsFull: @MainActor (InstanceView, PlayerSnapshot) -> Bool = { _, _ in false }
+    /// After a failed sync while production is watched: retry this much later.
+    public static let retryDelay: TimeInterval = 15
+    public static let echoWindow: TimeInterval = 10
 
     public static let recentLimit = 30
+    /// Minimum time between production-driven syncs (D49).
+    public static let productionFloor: TimeInterval = 10
 
     public init(service: any StateService) {
         self.service = service
+    }
+
+    /// Producers at their storage cap (the app passes a content check, display-only).
+    public func setProducerIsFull(_ full: @escaping @MainActor (InstanceView, PlayerSnapshot) -> Bool) {
+        producerIsFull = full
     }
 
     /// Display names for event lines (the app passes `ContentStore.name`).
@@ -72,6 +97,8 @@ public final class GameStore {
             guard started == generation else { return }
             syncError = AppError(error)
             Log.network.info("state sync failed")
+            // Keep live screens alive through a blip: try again a bit later.
+            if productionWatchers > 0, active { scheduleRetry() }
         }
     }
 
@@ -84,8 +111,42 @@ public final class GameStore {
         // An older response finishing late must not roll the state back.
         if let current = snapshot?.raw, state.settledAt < current.settledAt { return }
         snapshot = PlayerSnapshot(state, receivedAt: at)
+        lastStateAt = at
+        if !events.isEmpty {
+            appliedBatches.removeAll { at.timeIntervalSince($0.at) > Self.echoWindow }
+            appliedBatches.append((at, events.map(\.fields)))
+            if appliedBatches.count > 16 { appliedBatches.removeFirst() }
+        }
         publish(events)
         scheduleResync()
+    }
+
+    /// A screen that shows production appeared (`true`) or went away (`false`).
+    public func watchProduction(_ on: Bool) {
+        productionWatchers = max(productionWatchers + (on ? 1 : -1), 0)
+        scheduleResync()
+    }
+
+    /// Foreground (`true`) or background (`false`): no timers run in the background.
+    public func setActive(_ on: Bool) {
+        active = on
+        scheduleResync()
+    }
+
+    /// Seconds from local time `now` until the next sync should run, or `nil` for none.
+    package func resyncDelay(now: Date = Date()) -> TimeInterval? {
+        guard active, let snap = snapshot else { return nil }
+        let serverNow = snap.serverNow(now)
+        var delays: [TimeInterval] = []
+        if let d = snap.nextDeadline, d > serverNow {
+            delays.append(max(d.timeIntervalSince(serverNow), 1) + 0.5)
+        }
+        if productionWatchers > 0, let d = snap.nextProductionChange(skipping: { producerIsFull($0, snap) }) {
+            let due = max(d.timeIntervalSince(serverNow), 0) + 0.5
+            let sinceLast = lastStateAt.map { now.timeIntervalSince($0) } ?? Self.productionFloor
+            delays.append(max(due, Self.productionFloor - sinceLast, 1))
+        }
+        return delays.min()
     }
 
     /// A `player.event` socket frame. Repeated `seq`s are dropped (delivery is at least once);
@@ -102,6 +163,16 @@ public final class GameStore {
         if data["events"] == nil, let note = GameEvent(data) {
             publish([note])
         }
+        // Our own request's events coming back: the state they belong to is already here.
+        if let batch = data["events"]?.arrayValue, !batch.isEmpty {
+            let now = Date()
+            appliedBatches.removeAll { now.timeIntervalSince($0.at) > Self.echoWindow }
+            let fields = batch.compactMap { GameEvent($0)?.fields }
+            if let i = appliedBatches.firstIndex(where: { $0.events == fields }) {
+                appliedBatches.remove(at: i)
+                return
+            }
+        }
         await sync()
     }
 
@@ -116,6 +187,8 @@ public final class GameStore {
         recent = []
         syncError = nil
         seen = []
+        appliedBatches = []
+        lastStateAt = nil
     }
 
     private func publish(_ events: [GameEvent]) {
@@ -125,16 +198,44 @@ public final class GameStore {
         for l in listeners { l(events) }
     }
 
-    /// One sync when the next visible timer ends (a craft finishing, a buff running out), so
-    /// the inventory catches up without polling.
+    /// One sync when the next visible timer ends (a craft finishing, a buff running out) or,
+    /// while production is on screen, when it can next have moved, so screens catch up without
+    /// polling.
+    private func scheduleRetry() {
+        timer?.cancel()
+        timer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.retryDelay))
+            guard !Task.isCancelled else { return }
+            await self?.sync()
+        }
+    }
+
     private func scheduleResync() {
         timer?.cancel()
-        guard let snap = snapshot, let deadline = snap.nextDeadline else { return }
-        let wait = max(deadline.timeIntervalSince(snap.raw.serverTime), 1) + 0.5
+        timer = nil
+        guard let wait = resyncDelay() else { return }
         timer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(wait))
             guard !Task.isCancelled else { return }
             await self?.sync()
         }
+    }
+}
+
+/// Marks a screen that shows production (Home, Skills): while it is on screen the store also
+/// syncs when production can next have moved (D49).
+private struct WatchesProduction: ViewModifier {
+    @Environment(GameStore.self) private var store
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { store.watchProduction(true) }
+            .onDisappear { store.watchProduction(false) }
+    }
+}
+
+extension View {
+    public func watchesProduction() -> some View {
+        modifier(WatchesProduction())
     }
 }

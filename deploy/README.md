@@ -842,6 +842,7 @@ these files: only the image changes on a deploy.
 | Deploy | `refused: …` | the command reached `deploy.sh` but wasn't valid (should never happen from CI) |
 | Deploy | `denied` / `manifest unknown` on pull | the package is private (2.7) or the image push failed |
 | Deploy | `postgres … is unhealthy` right after `Started` | Postgres can't read its config: `postgres/postgresql.conf` must be mode 644 (`chmod 644`); `docker compose logs postgres` says `Permission denied` |
+| Deploy | `no pg_hba.conf entry for host "172.31.250.3"…` (API restarts) | Postgres's very first start crashed (e.g. the config wasn't readable) after creating its files but before allowing network logins, and later starts skip that setup. If the database is still empty: `docker compose down && docker volume rm <project>_pgdata`, re-run. Never on a database with data |
 | Deploy | `failed to set up container networking: Address already in use` | staging only: an older `compose.yml` without `ip_range`; copy the current one and recreate the network (`docker compose down`, no `-v`) |
 | Deploy | `ROLLBACK FAILED: v0.12.0 …` on the very first deploys | the `.env`'s starting `IMAGE_TAG` was never published; harmless when nothing ran before; set `IMAGE_TAG` to a published release |
 | Deploy | `api restarted N times; last logs: …` | the new release can't start; the log lines say why (usually a missing/invalid `.env` value: `config: <VAR>: …`). It already rolled back. Fix the `.env`, re-run the job |

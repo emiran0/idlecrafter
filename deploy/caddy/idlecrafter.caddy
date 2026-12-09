@@ -1,0 +1,10 @@
+# Import into your existing Caddyfile once the domain is set (D20, INFRA §7):
+#   import /path/to/idlecrafter.caddy
+# with IDLECRAFTER_DOMAIN in Caddy's environment. The API joins `caddy_default` under the
+# alias `idlecrafter-api` (deploy/compose.prod.yml). Icons (/assets) are served by the API
+# with immutable cache headers (D52); WebSocket upgrades pass through reverse_proxy.
+{$IDLECRAFTER_DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	reverse_proxy idlecrafter-api:8080
+}

@@ -1,0 +1,107 @@
+# Staging stack on the home Proxmox Docker LXC (INFRA §3, D52). On the host this file lives at
+# /opt/idlecrafter/compose.yml next to `.env` (from deploy/env/staging.env.example) and
+# `deploy.sh`, which is the only way CI changes it (`deploy <tag>`). Portainer lists it as an
+# external stack: logs, restarts and the console work there.
+#
+# HTTPS comes from a Tailscale sidecar: `https://idlecrafter-staging.<tailnet>.ts.net`, valid
+# certificate, reachable only on the tailnet. Nothing is published on the LXC's own ports.
+# The network has a fixed subnet so TRUSTED_PROXIES can name the sidecar.
+name: idlecrafter-staging
+
+x-hardening: &hardening
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp"]
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "5"
+
+services:
+  postgres:
+    <<: *logging
+    image: postgres:17.12-alpine
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_USER: idlecrafter
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: idlecrafter
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    shm_size: 256m
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    networks: [stack]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U idlecrafter -d idlecrafter"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  api:
+    <<: [*hardening, *logging]
+    # IMAGE_REPO is only overridden to test deploy.sh against a local registry.
+    image: ${IMAGE_REPO:-ghcr.io/emiran0/idlecrafter-api}:${IMAGE_TAG:?set by deploy.sh}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://idlecrafter:${POSTGRES_PASSWORD}@postgres:5432/idlecrafter
+      DATABASE_MAX_CONNECTIONS: "10"
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL to the ts.net URL}
+      ASSET_BASE_URL: ${PUBLIC_BASE_URL}/assets
+      SERVE_ASSETS: "true"
+      # The Tailscale sidecar's fixed address (below).
+      TRUSTED_PROXIES: 172.31.250.2/32
+      IP_HASH_SECRET: ${IP_HASH_SECRET:?set IP_HASH_SECRET in .env}
+      # Codes go to the log on staging (CLAUDE.md); read them in Dozzle or Portainer.
+      MAILER: log
+      RUST_LOG: ${RUST_LOG:-info}
+    user: nonroot
+    mem_limit: 512m
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    networks:
+      stack:
+        ipv4_address: 172.31.250.3
+
+  tailscale:
+    <<: *logging
+    image: tailscale/tailscale:v1.106.4
+    restart: unless-stopped
+    hostname: idlecrafter-staging
+    environment:
+      # A one-off (not reusable), pre-approved key tagged tag:staging (deploy/README.md §1.7);
+      # only used on first start, the node identity then lives in the state volume.
+      TS_AUTHKEY: ${TS_AUTHKEY:?set TS_AUTHKEY in .env}
+      TS_HOSTNAME: idlecrafter-staging
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      # Userspace networking: no /dev/net/tun and no NET_ADMIN needed.
+      TS_USERSPACE: "true"
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./tailscale/serve.json:/config/serve.json:ro
+    networks:
+      stack:
+        ipv4_address: 172.31.250.2
+    depends_on: [api]
+
+networks:
+  stack:
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
+
+volumes:
+  pgdata:
+  tailscale-state:

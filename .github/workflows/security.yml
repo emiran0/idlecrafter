@@ -39,13 +39,38 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Scans lockfiles, IaC (compose files) and secrets in the repo. An image scan of the
-      # API container is added once backend/Dockerfile exists (Phase 12).
+      # Scans lockfiles, IaC (compose files) and secrets in the repo. The API image is scanned
+      # before every release (release.yml) and weekly below.
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
           scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  trivy-image:
+    name: trivy (published image)
+    # New CVEs show up after release: rescan the latest published image every week.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Is there a published image yet?
+        id: exists
+        run: |
+          if docker manifest inspect ghcr.io/emiran0/idlecrafter-api:latest > /dev/null 2>&1; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No release published yet; nothing to scan."
+          fi
+      - if: steps.exists.outputs.found == 'true'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ghcr.io/emiran0/idlecrafter-api:latest
+          scanners: vuln,secret
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"

@@ -1,0 +1,22 @@
+# Dozzle agent on the VPS (INFRA §6, D52): lets the Dozzle UI on the home Docker LXC show this
+# host's container logs. Listens only on the VPS's Tailscale address (your own devices can reach
+# it; CI can't). The Docker socket is mounted read-only.
+# On the VPS it is /opt/idlecrafter/ops/compose.yml, with TAILSCALE_IP=<100.x> in the .env next
+# to it (deploy/README.md §5.2):  cd /opt/idlecrafter/ops && sudo docker compose up -d
+name: idlecrafter-ops
+
+services:
+  dozzle-agent:
+    image: amir20/dozzle:v11.6.1
+    command: agent
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      DOZZLE_HOSTNAME: rezflix-relay
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "${TAILSCALE_IP:?run with TAILSCALE_IP=$(tailscale ip -4)}:7007:7007"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

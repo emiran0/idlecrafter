@@ -87,6 +87,7 @@ Docs: IOS, DESIGN_UI
 Docs: INFRA
 - [ ] Staging stack on Proxmox (Tailscale HTTPS), release workflow, backups and a restore drill, monitoring and alerts
 - [ ] Prod stack on the VPS, ready to switch on once the domain is set (D20); email is ready (Resend over SMTP, D51)
+- [x] Repo side (D52): staging and prod compose stacks, `deploy.sh` (forced command, health check, automatic rollback), `release` workflow (image scan, GHCR, staging, approved prod), backups (append-only restic) and restore drill, Uptime Kuma/Beszel/Dozzle wiring, setup runbook (`deploy/README.md`)
 - **Done when:** a tag deploys to staging automatically, prod deploys on approval, and the restore drill succeeds.
 
 ---

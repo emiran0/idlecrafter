@@ -1,0 +1,11 @@
+# Pushes prod health to Uptime Kuma every minute (deploy/vps/health-push.sh). Install with
+# the timer next to it: sudo systemctl enable --now idlecrafter-health.timer
+[Unit]
+Description=IdleCrafter health push to Uptime Kuma
+After=docker.service
+
+[Service]
+Type=oneshot
+User=deploy
+Group=docker
+ExecStart=/opt/idlecrafter/ops/health-push.sh

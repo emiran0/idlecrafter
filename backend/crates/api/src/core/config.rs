@@ -139,7 +139,7 @@ pub struct Limits {
     pub refresh_per_ip_per_min: u32,
     /// Every authenticated endpoint, per user.
     pub user_per_min: u32,
-    /// Public static files (`/assets`, dev only), per client IP.
+    /// Public static files (`/assets`), per client IP.
     pub public_per_ip_per_min: u32,
     /// Concurrent Argon2 computations (each holds 19 MiB).
     pub max_concurrent_hashes: usize,
@@ -192,7 +192,7 @@ pub struct Config {
     pub content_dir: PathBuf,
     /// Key for `sessions.ip_hash` (at least 16 bytes).
     pub ip_hash_secret: SecretString,
-    /// Serve `/assets/<hash>.png` from the API (dev only; Caddy serves them in prod).
+    /// Serve `/assets/<hash>.png` from the API (dev, staging and prod: D52).
     pub serve_assets: bool,
     /// Whole-request timeout, including waiting for the player's row lock.
     pub request_timeout: std::time::Duration,

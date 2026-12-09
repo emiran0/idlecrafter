@@ -15,8 +15,8 @@ pub fn router() -> Router<AppState> {
     Router::new().route("/content", get(handlers::content))
 }
 
-/// `/assets/{file}` (outside `/v1`), mounted only when `SERVE_ASSETS=true`. Static and
-/// immutable; in production Caddy serves these.
+/// `/assets/{file}` (outside `/v1`), mounted only when `SERVE_ASSETS=true` (every environment,
+/// D52). Static and immutable; Caddy in front just proxies them.
 pub fn assets_router(state: &AppState) -> Router<AppState> {
     Router::new()
         .route("/assets/{file}", get(handlers::asset))

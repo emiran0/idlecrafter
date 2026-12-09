@@ -35,8 +35,15 @@ pub async fn connect(url: &str, max_connections: u32) -> Result<PgPool, Error> {
 }
 
 /// Applies pending migrations. Runs at API startup (INFRA: migrations run at startup).
+///
+/// Migrations the database has but this binary doesn't know are tolerated, so an automatic
+/// rollback to the previous release still starts after a newer release migrated (D52). That
+/// only works because migrations stay backward compatible for one release (BACKEND §5:
+/// expand first, contract in a later release).
 pub async fn migrate(pool: &PgPool) -> Result<(), sqlx::migrate::MigrateError> {
-    MIGRATOR.run(pool).await
+    let mut migrator = sqlx::migrate!("./migrations");
+    migrator.set_ignore_missing(true);
+    migrator.run(pool).await
 }
 
 /// The embedded migrations, also used by `#[sqlx::test(migrator = "db::MIGRATOR")]`.

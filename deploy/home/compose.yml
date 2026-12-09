@@ -1,0 +1,38 @@
+# Ops stack on the home Docker LXC, next to staging (INFRA §5–6, D52; deploy/README.md §4):
+#   - rest-server: the restic backup target, append-only, one private repo per user.
+#   - dozzle: container logs of this LXC and of the VPS (through its agent).
+# The LXC is on the tailnet; both ports are for your LAN and tailnet, not the internet.
+# Settings go in .env next to this file (compose reads it for every command, `exec` included):
+#   RESTIC_DATA_DIR=/srv/restic
+#   VPS_AGENT=rezflix-relay:7007
+name: idlecrafter-home
+
+services:
+  rest-server:
+    image: restic/rest-server:0.15.0
+    restart: unless-stopped
+    # Append-only: clients can add snapshots but never delete them, so a compromised VPS
+    # can't wipe its backups. Pruning runs on this host (deploy/backup/prune.sh).
+    environment:
+      OPTIONS: "--append-only --private-repos"
+    volumes:
+      # Users: docker compose exec rest-server create_user idlecrafter
+      - ${RESTIC_DATA_DIR:?set RESTIC_DATA_DIR to where backups live}:/data
+    ports:
+      - "${REST_PORT:-8000}:8000"
+    security_opt: ["no-new-privileges:true"]
+
+  dozzle:
+    image: amir20/dozzle:v11.6.1
+    restart: unless-stopped
+    environment:
+      # The VPS agent, over the tailnet (deploy/vps/compose.ops.yml).
+      DOZZLE_REMOTE_AGENT: ${VPS_AGENT:?set VPS_AGENT=rezflix-relay:7007}
+      DOZZLE_AUTH_PROVIDER: simple
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Login users: https://dozzle.dev/guide/authentication (users.yml with bcrypt hashes)
+      - ./dozzle:/data
+    ports:
+      - "${DOZZLE_PORT:-8888}:8080"
+    security_opt: ["no-new-privileges:true"]

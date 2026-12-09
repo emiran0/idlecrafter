@@ -30,7 +30,7 @@ ios/       Xcode project + local Swift packages
 content/   Game data (TOML) + icons — the single source of truth for game rules
 openapi/   Generated API spec (never hand-edit)
 tools/     gen-icons, csv2toml, ws-load, api-load
-deploy/    Compose files, Caddy snippet, backup scripts
+deploy/    Compose stacks, deploy.sh, Caddy snippet, backups, ops stacks (README = setup runbook)
 docs/      Everything above
 ```
 

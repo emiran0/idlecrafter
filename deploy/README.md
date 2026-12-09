@@ -365,7 +365,7 @@ IP_HASH_SECRET=
 PUBLIC_BASE_URL=https://idlecrafter.rezflixtv.com
 TRUSTED_PROXIES=<the subnet printed above>
 SMTP_HOST=smtp.resend.com
-SMTP_PORT=465
+SMTP_PORT=2465
 SMTP_TLS=
 SMTP_USER=resend
 SMTP_PASSWORD=<a Resend API key>
@@ -376,7 +376,10 @@ RUST_LOG=info
 - `PUBLIC_BASE_URL` is the public address Caddy serves (6.6, D54); icon URLs are built from it.
 - `SMTP_PASSWORD`: create a separate key for prod in Resend (**API Keys** → **Create API Key**, permission
   **Sending access**, domain `rezflixtv.com`), not the one in your Mac's `.env`, so either can be revoked alone.
-  If port 465 is blocked on the VPS, use `SMTP_PORT=2465`.
+- `SMTP_PORT=2465` (implicit TLS; leave `SMTP_TLS` empty): the VPS blocks outgoing 25, 465 and 587, so mail
+  only gets out on Resend's alternative ports 2465 and 2587. With 465 or 587 every code mail fails with
+  `relay timed out` after 20 s. To check a host: `for p in 465 587 2465 2587; do timeout 5 bash -c
+  "</dev/tcp/smtp.resend.com/$p" && echo "$p open" || echo "$p blocked"; done`.
 
 Then lock it down and allow the prod key:
 ```bash
@@ -776,7 +779,7 @@ on `REST_PORT`, `idlecrafter-home-dozzle-1` on `8888`.
 | `IP_HASH_SECRET` | `openssl rand -hex 32` | keys the hashed client IPs; changing it just makes old hashes unmatchable |
 | `PUBLIC_BASE_URL` | `https://idlecrafter.rezflixtv.com` | temporary domain (D54); icon URLs follow it |
 | `TRUSTED_PROXIES` | `caddy_default` subnet | `docker network inspect caddy_default -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}'` |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS`, `SMTP_USER` | `smtp.resend.com`, `465`, empty, `resend` | port `2465` if 465 is blocked |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS`, `SMTP_USER` | `smtp.resend.com`, `2465`, empty, `resend` | the VPS blocks 25/465/587 (3.5); `relay timed out` = blocked port |
 | `SMTP_PASSWORD` | the prod Resend API key | |
 | `MAIL_FROM` | `"IdleCrafter <noreply@rezflixtv.com>"` | keep the quotes |
 | `RUST_LOG` | `info` | `debug` temporarily when investigating |
@@ -833,8 +836,10 @@ cd /opt/idlecrafter && sudo docker compose logs --tail 100 -f api
 sudo tail -n 30 /opt/idlecrafter/deploy.log
 # Back to the previous release
 sudo -u deploy /opt/idlecrafter/deploy.sh rollback
-# Operator CLI (INFRA §8), e.g. on prod:
+# Operator CLI (INFRA §8), e.g. on prod. Reads need nothing more; writes and `mail test` need --operator
+# and --reason (the container has no $USER), and writes are dry runs unless --yes:
 cd /opt/idlecrafter && sudo docker compose exec api /app/admin-cli user show <username>
+cd /opt/idlecrafter && sudo docker compose exec api /app/admin-cli --operator <you> --reason "mail check" mail test <address>
 # psql into the database
 cd /opt/idlecrafter && sudo docker compose exec postgres psql -U idlecrafter -d idlecrafter
 # Backups: list snapshots (VPS)

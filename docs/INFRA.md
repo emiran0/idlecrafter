@@ -98,18 +98,18 @@ Built so that connecting them is configuration only:
      ```
      MAILER=smtp
      SMTP_HOST=smtp.resend.com
-     SMTP_PORT=465            # implicit TLS; use 2465 (TLS) or 2587 (STARTTLS) if 465 is blocked
+     SMTP_PORT=2465           # implicit TLS; the prod VPS blocks 25/465/587 (2587 = STARTTLS also works)
      SMTP_USER=resend
      SMTP_PASSWORD=re_...     # the API key
      MAIL_FROM="IdleCrafter <noreply@rezflixtv.com>"
      ```
-   - Check: `admin-cli mail test <address>` waits for the relay and prints its status code on failure. Code mails are sent in the background; failures are logged as `sending code failed` with the user id and the relay's status code (never the address).
+   - Check: `admin-cli --operator <you> --reason "mail check" mail test <address>` waits for the relay and prints its status code on failure. Code mails are sent in the background; failures are logged as `sending code failed` with the user id and the relay's status code (never the address).
    - Free tier limits (3,000 a month, 100 a day): watch the Resend dashboard; moving to another provider is a change of the `SMTP_*` values only.
    - Local check without sending real mail: run a mail catcher (e.g. Mailpit) on localhost and set `SMTP_HOST=localhost`, its port, and `SMTP_TLS=none`.
 
 ## 8. Operator CLI (`admin-cli`)
 
-Run on the host, inside the API container, with the API's environment (D46): `docker compose exec api /app/admin-cli <command>`. Locally: `cargo run -p admin-cli -- <command>` (debug builds read `.env`). `admin-cli help` lists everything. Shell access plus the database credentials are the trust boundary: there is no HTTP surface.
+Run on the host, inside the API container, with the API's environment (D46): `docker compose exec api /app/admin-cli <command>`. The container has no `$USER`, so writes and `mail test` need `--operator <you>` (or `-e ADMIN_OPERATOR=<you>` on `exec`) as well as `--reason`. Locally: `cargo run -p admin-cli -- <command>` (debug builds read `.env`). `admin-cli help` lists everything. Shell access plus the database credentials are the trust boundary: there is no HTTP surface.
 
 - Every write needs `--reason`, writes an `audit_log` row `admin.<action>` (operator, reason, details; request id `admin-<uuid>`) and is a **dry run** (executed, then rolled back, so refusals show) unless `--yes`. The operator name is `--operator`, else `$ADMIN_OPERATOR`, else `$USER`.
 - `<user>` is a username or a user id.

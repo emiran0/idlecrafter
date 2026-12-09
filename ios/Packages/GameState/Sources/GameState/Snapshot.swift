@@ -29,6 +29,17 @@ public struct PlayerSnapshot: Sendable, Equatable {
 
     public func level(_ category: String) -> Int { Int(raw.categories.additionalProperties[category]?.level ?? 1) }
     public func xp(_ category: String) -> Int64 { raw.categories.additionalProperties[category]?.xp ?? 0 }
+    /// XP where the current level starts (server-computed, D50).
+    public func levelXP(_ category: String) -> Int64 { raw.categories.additionalProperties[category]?.levelXp ?? 0 }
+    /// XP of the next level, `nil` at the maximum (server-computed, D50).
+    public func nextLevelXP(_ category: String) -> Int64? { raw.categories.additionalProperties[category]?.nextLevelXp }
+    /// Progress within the current level, 0…1 (1 at the maximum level).
+    public func levelProgress(_ category: String) -> Double {
+        guard let next = nextLevelXP(category) else { return 1 }
+        let start = levelXP(category)
+        guard next > start else { return 1 }
+        return min(max(Double(xp(category) - start) / Double(next - start), 0), 1)
+    }
 
     public var instances: [InstanceView] { raw.instances }
     public func instance(_ id: Int64) -> InstanceView? { raw.instances.first { $0.id == id } }
@@ -55,18 +66,30 @@ public struct PlayerSnapshot: Sendable, Equatable {
         !i.enabled && i.queue.isEmpty && slot(of: i.id) == nil && i.readyAt <= now
     }
 
-    /// Earliest server time something visible finishes: an instance being crafted, a job, an
-    /// effect running out, the head job of a station. Producer ticks are left out (they're shown with a local countdown).
+    /// Earliest server time something must be fetched (IOS §5, D49): an instance being
+    /// crafted, a station's whole head job, an effect running out. Always honoured.
     public var nextDeadline: Date? {
         var dates: [Date] = raw.instances.map(\.readyAt)
         for i in raw.instances {
-            // The whole head job, not each unit: units can take seconds, and the UI projects
-            // finished units locally in the meantime.
             if let head = i.queue.first, head.count > head.done {
                 dates.append(head.endsAt)
             }
         }
         dates += raw.effects.map(\.expiresAt)
+        return dates.filter { $0 > raw.serverTime }.min()
+    }
+
+    /// Earliest server time production can have moved on (D49): an enabled producer's next
+    /// roll, or the end of the unit a station is working on. Only honoured while a screen that
+    /// shows production is on screen, and at most every `GameStore.productionFloor`. Producers
+    /// `full` says can't produce (storage cap reached) are left out.
+    public func nextProductionChange(skipping full: (InstanceView) -> Bool = { _ in false }) -> Date? {
+        var dates: [Date] = raw.instances.compactMap { $0.enabled && !full($0) ? $0.nextTickAt : nil }
+        for i in raw.instances {
+            if let head = i.queue.first, head.count > head.done {
+                dates.append(head.unitEndsAt)
+            }
+        }
         return dates.filter { $0 > raw.serverTime }.min()
     }
 }
@@ -76,4 +99,17 @@ extension JobView {
     public var unitEndsAt: Date { unitStartedAt.addingTimeInterval(TimeInterval(unitSeconds)) }
     /// Server time the whole job ends (head job only).
     public var endsAt: Date { unitStartedAt.addingTimeInterval(TimeInterval(unitSeconds * max(count - done, 0))) }
+
+    /// The head job as it stands at server time `now`: units the server will have finished by
+    /// then are counted, and the bar runs over the current unit. Display only (D49): the next
+    /// sync brings the authoritative counts (inputs could run short).
+    public func projected(at now: Date) -> (done: Int64, unitStart: Date, unitEnd: Date) {
+        let left = max(count - done, 0)
+        guard unitSeconds > 0, left > 0 else { return (done, unitStartedAt, unitEndsAt) }
+        let elapsed = max(now.timeIntervalSince(unitStartedAt), 0)
+        let finished = min(Int64(elapsed / Double(unitSeconds)), left)
+        if finished >= left { return (count, endsAt, endsAt) }
+        let start = unitStartedAt.addingTimeInterval(TimeInterval(finished * unitSeconds))
+        return (done + finished, start, start.addingTimeInterval(TimeInterval(unitSeconds)))
+    }
 }

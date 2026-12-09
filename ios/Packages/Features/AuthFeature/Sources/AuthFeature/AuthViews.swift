@@ -1,6 +1,32 @@
 import DesignSystem
 import SwiftUI
 
+extension EnvironmentValues {
+    /// Whether new-password fields ask iOS for a strong password (default). UI tests turn it
+    /// off: the "Use Strong Password?" panel can reopen and swallow typed text (D45). iOS offers
+    /// it for any secure field after a username field, so with this off the field is plain text.
+    @Entry public var suggestsStrongPasswords = true
+}
+
+/// A new-password field: secure, with iOS's strong-password suggestion, unless UI tests turned
+/// that off (`suggestsStrongPasswords`).
+struct NewPasswordField: View {
+    let title: LocalizedStringKey
+    @Binding var text: String
+    @Environment(\.suggestsStrongPasswords) private var suggestsStrongPasswords
+
+    var body: some View {
+        if suggestsStrongPasswords {
+            SecureField(title, text: $text)
+                .textContentType(.newPassword)
+        } else {
+            TextField(title, text: $text)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+        }
+    }
+}
+
 /// Entry point before sign-in: login, with register and password reset pushed on top.
 public struct AuthFlowView: View {
     @Bindable var model: AuthModel
@@ -108,8 +134,7 @@ struct RegisterView: View {
                 .autocorrectionDisabled()
                 .fieldStyle()
                 .accessibilityIdentifier("register.email")
-            SecureField("Password", text: $model.password)
-                .textContentType(.newPassword)
+            NewPasswordField(title: "Password", text: $model.password)
                 .fieldStyle()
                 .accessibilityIdentifier("register.password")
             Text("At least 10 characters")
@@ -158,8 +183,7 @@ struct ResetPasswordView: View {
                 .textContentType(.oneTimeCode)
                 .keyboardType(.numberPad)
                 .fieldStyle()
-            SecureField("New password", text: $model.newPassword)
-                .textContentType(.newPassword)
+            NewPasswordField(title: "New password", text: $model.newPassword)
                 .fieldStyle()
             if let error = model.error { ErrorBanner(error) }
             PrimaryButton("Set password", isLoading: model.isBusy) {

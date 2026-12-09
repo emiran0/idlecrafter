@@ -99,9 +99,104 @@ struct GameStoreTests {
         #expect(TutorialGuide.step(snapshot: PlayerSnapshot(done), content: content) == nil, "guide quests aren't the tutorial")
     }
 
+    private static let noon = ISO8601DateFormatter().date(from: "2027-01-01T12:00:00Z")!
+
+    @Test func productionSyncsOnlyWhileWatchedAndAtMostEvery10s() {
+        let store = GameStore(service: CountingService())
+        let t = Self.noon
+        store.apply(state: StateFixture.state(), events: [], at: t)
+        // Not watching: only the forge's whole job (12:00:06) counts.
+        #expect(store.resyncDelay(now: t) == 6.5)
+        store.watchProduction(true)
+        // Watching: the next roll (12:00:03) and unit end (12:00:02) are due, but the last
+        // sync was just now, so the 10 s floor wins over them; the job still ends first.
+        #expect(store.resyncDelay(now: t) == 6.5)
+        // 8 s later the job has ended; production is due, 2 s left of the floor.
+        #expect(store.resyncDelay(now: t.addingTimeInterval(8)) == 2)
+        store.watchProduction(false)
+        #expect(store.resyncDelay(now: t.addingTimeInterval(8)) == nil)
+        store.watchProduction(true)
+        store.setActive(false)
+        #expect(store.resyncDelay(now: t) == nil, "no timers in the background")
+        store.setActive(true)
+        #expect(store.resyncDelay(now: t) == 6.5)
+    }
+
+    @Test func echoesOfOurOwnEventsAreNotFetchedAgain() async {
+        let service = CountingService()
+        let store = GameStore(service: service)
+        let event = #"{"type":"item_produced","instance":1,"item":"mining.stone","qty":1}"#
+        store.apply(StateFixture.response(events: "[\(event)]"))
+        let echo = try! JSONDecoder().decode(JSONValue.self, from: Data(#"{"events":[\#(event)]}"#.utf8))
+        await store.handlePlayerEvent(seq: 1, data: echo)
+        #expect(service.calls.withLock { $0 } == 0, "the state for these events is already here")
+        // The same events again (another device, or a second settle) are news.
+        await store.handlePlayerEvent(seq: 2, data: echo)
+        #expect(service.calls.withLock { $0 } == 1)
+    }
+
+    @Test func oldBatchesNeverSwallowANewPush() async {
+        let service = CountingService()
+        let store = GameStore(service: service)
+        let event = #"{"type":"item_produced","instance":1,"item":"mining.stone","qty":1}"#
+        // Applied long ago (its echo was lost or came first): a matching push now is news.
+        store.apply(StateFixture.response(events: "[\(event)]"), at: Date().addingTimeInterval(-60))
+        let push = try! JSONDecoder().decode(JSONValue.self, from: Data(#"{"events":[\#(event)]}"#.utf8))
+        await store.handlePlayerEvent(seq: 7, data: push)
+        #expect(service.calls.withLock { $0 } == 1)
+    }
+
+    @Test func fullProducersDontDriveSyncs() {
+        // The forge's job finished: only the pick's roll (12:00:03) is left.
+        let json = StateFixture.json.replacingOccurrences(of: #""count":3,"done":1"#, with: #""count":1,"done":1"#)
+        let snap = PlayerSnapshot(StateFixture.state(json))
+        #expect(snap.nextProductionChange() == ISO8601DateFormatter().date(from: "2027-01-01T12:00:03Z"))
+        #expect(snap.nextProductionChange(skipping: { _ in true }) == nil, "a full producer can't change anything")
+
+        let store = GameStore(service: CountingService())
+        store.setProducerIsFull { _, _ in true }
+        store.apply(state: StateFixture.state(json), events: [], at: Self.noon)
+        store.watchProduction(true)
+        #expect(store.resyncDelay(now: Self.noon.addingTimeInterval(8)) == nil)
+    }
+
+    @Test func headJobProjectsFinishedUnits() throws {
+        let snap = PlayerSnapshot(StateFixture.state())
+        let job = try #require(snap.instance(2)?.queue.first)
+        let f = ISO8601DateFormatter()
+        // 11:59:58 + 4 s per unit, 2 units left.
+        let p = job.projected(at: f.date(from: "2027-01-01T12:00:03Z")!)
+        #expect(p.done == 2)
+        #expect(p.unitStart == f.date(from: "2027-01-01T12:00:02Z"))
+        #expect(p.unitEnd == f.date(from: "2027-01-01T12:00:06Z"))
+        let end = job.projected(at: f.date(from: "2027-01-01T12:01:00Z")!)
+        #expect(end.done == 3, "never past the job's count")
+        #expect(job.projected(at: f.date(from: "2027-01-01T11:00:00Z")!).done == 1, "before the start")
+    }
+
+    @Test func levelProgressComesFromTheServer() {
+        let snap = PlayerSnapshot(StateFixture.state())
+        #expect(snap.levelProgress("mining") == 0.25, "150 XP between 100 and 300")
+        #expect(snap.nextLevelXP("mining") == 300)
+        #expect(snap.levelProgress("combat") == 1, "max level")
+        #expect(snap.nextLevelXP("combat") == nil)
+    }
+
+    @Test func itemGroupsCanBeScopedToOneSkill() {
+        let content = ContentStore(preview: .fixture)
+        let snap = PlayerSnapshot(StateFixture.state())
+        let all = ItemGroups.groups(snap, content: content)
+        let mining = ItemGroups.groups(snap, content: content, category: "mining")
+        #expect(mining.count == 1)
+        #expect(mining.first?.items == all.first { $0.category == "mining" }?.items)
+        #expect(ItemGroups.groups(snap, content: content, category: "nothing").isEmpty)
+    }
+
     @Test func deadlinesSkipProducerTicks() {
         let snap = PlayerSnapshot(StateFixture.state())
         // The forge's head job: started 11:59:58, 2 units left × 4 s.
         #expect(snap.nextDeadline == ISO8601DateFormatter().date(from: "2027-01-01T12:00:06Z"))
+        // Production: the forge's unit (12:00:02) before the pick's roll (12:00:03).
+        #expect(snap.nextProductionChange() == ISO8601DateFormatter().date(from: "2027-01-01T12:00:02Z"))
     }
 }

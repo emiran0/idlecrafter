@@ -234,6 +234,21 @@
             "minimum": 0,
             "type": "integer"
           },
+          "level_xp": {
+            "description": "XP where the current level starts (D50: progress bars use these, never a curve).",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "next_level_xp": {
+            "description": "XP that reaches the next level; `null` at the category's max level.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "xp": {
             "format": "int64",
             "minimum": 0,
@@ -242,7 +257,8 @@
         },
         "required": [
           "xp",
-          "level"
+          "level",
+          "level_xp"
         ],
         "type": "object"
       },

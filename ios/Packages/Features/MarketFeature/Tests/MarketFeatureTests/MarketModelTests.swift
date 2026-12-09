@@ -1,5 +1,6 @@
 import Core
 import Foundation
+import GameContent
 import GameState
 import Synchronization
 import Testing
@@ -75,5 +76,21 @@ struct MarketModelTests {
         #expect(MarketModel.proceeds(total: 99, feePct: 5) == 95, "fee floor(4.95) = 4")
         #expect(MarketModel.proceeds(total: 100, feePct: 5) == 95)
         #expect(MarketModel.proceeds(total: 10, feePct: 0) == 10)
+    }
+}
+
+@MainActor
+struct ListableTests {
+    @Test func onlyTradableStacksAndIdleGearAreOffered() {
+        let content = GameContent.ContentStore(preview: .fixture)
+        let snap = PlayerSnapshot(StateFixture.state())
+        let items = Listable.items(snap, content: content).map(\.key)
+        #expect(items.contains("mining.stone"))
+        #expect(!items.contains("quest.gem"), "quest materials never go on the market")
+        // Pick running, forge busy, sword equipped: nothing idle.
+        #expect(Listable.instances(snap, content: content, now: snap.serverNow()).isEmpty)
+        let unequipped = PlayerSnapshot(StateFixture.state(
+            StateFixture.json.replacingOccurrences(of: #""equipped":{"weapon":3}"#, with: #""equipped":{}"#)))
+        #expect(Listable.instances(unequipped, content: content, now: unequipped.serverNow()).map(\.key) == ["combat.sword"])
     }
 }

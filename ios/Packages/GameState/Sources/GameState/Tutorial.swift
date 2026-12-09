@@ -58,6 +58,9 @@ public struct TutorialTip: Tip {
 public struct TutorialHighlight: ViewModifier {
     let kinds: Set<String>
     let subjects: Set<String>?
+    /// The control already does what the step asks (a producer is enabled): no outline, and
+    /// the step's tip is invalidated so it never pops up again.
+    let satisfied: Bool
     @Environment(GameStore.self) private var store
     @Environment(ContentStore.self) private var content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -67,7 +70,7 @@ public struct TutorialHighlight: ViewModifier {
 
     public func body(content view: Content) -> some View {
         let step = TutorialGuide.step(snapshot: store.snapshot, content: content)
-        let active = onScreen && (step.map { s in
+        let active = onScreen && !satisfied && (step.map { s in
             kinds.contains(s.kind) && (subjects == nil || s.subject.map { subjects?.contains($0) ?? true } ?? true)
         } ?? false)
         view
@@ -85,13 +88,17 @@ public struct TutorialHighlight: ViewModifier {
             .popoverTip(active ? step.map(TutorialTip.init) : nil)
             .onAppear { onScreen = true }
             .onDisappear { onScreen = false }
+            .task(id: satisfied) {
+                guard satisfied, let step, kinds.contains(step.kind) else { return }
+                TutorialTip(step: step).invalidate(reason: .actionPerformed)
+            }
     }
 }
 
 extension View {
     /// Marks the control the tutorial points at for these objective kinds (and, optionally,
     /// only when the step is about one of `subjects`: item, equipment or biome keys).
-    public func tutorialHighlight(_ kinds: String..., subjects: [String]? = nil) -> some View {
-        modifier(TutorialHighlight(kinds: Set(kinds), subjects: subjects.map(Set.init)))
+    public func tutorialHighlight(_ kinds: String..., subjects: [String]? = nil, satisfied: Bool = false) -> some View {
+        modifier(TutorialHighlight(kinds: Set(kinds), subjects: subjects.map(Set.init), satisfied: satisfied))
     }
 }

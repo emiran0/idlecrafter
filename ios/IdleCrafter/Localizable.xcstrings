@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "" : {
+
+    },
     "%@ %lld/%lld" : {
 
     },
@@ -8,6 +11,9 @@
 
     },
     "%@ XP" : {
+
+    },
+    "%@ XP to level %lld" : {
 
     },
     "%@ gold" : {
@@ -26,6 +32,9 @@
 
     },
     "%@ is stunned" : {
+
+    },
+    "%@ items" : {
 
     },
     "%@ landed a critical hit for %lld!" : {
@@ -122,6 +131,9 @@
 
     },
     "Active" : {
+
+    },
+    "Add %@ as a friend" : {
 
     },
     "Add a friend" : {
@@ -232,8 +244,17 @@
     "Content" : {
       "extractionState" : "stale"
     },
-    "Count: %lld" : {
+    "Copy" : {
 
+    },
+    "Copy message" : {
+
+    },
+    "Count" : {
+
+    },
+    "Count: %lld" : {
+      "extractionState" : "stale"
     },
     "Craft %@" : {
 
@@ -269,6 +290,9 @@
 
     },
     "Decline" : {
+
+    },
+    "Decrease" : {
 
     },
     "Defeat %@" : {
@@ -382,6 +406,9 @@
     "If an account exists for that email, a code is on its way." : {
 
     },
+    "Increase" : {
+
+    },
     "Inventory" : {
 
     },
@@ -475,6 +502,9 @@
     "Market" : {
 
     },
+    "Max" : {
+
+    },
     "Max level" : {
 
     },
@@ -485,6 +515,9 @@
 
     },
     "Message" : {
+
+    },
+    "Message copied." : {
 
     },
     "Monster strength" : {
@@ -526,6 +559,9 @@
     "New job" : {
 
     },
+    "New listing" : {
+
+    },
     "New password" : {
 
     },
@@ -548,6 +584,9 @@
 
     },
     "No friends yet" : {
+
+    },
+    "No items yet" : {
 
     },
     "No messages yet" : {
@@ -599,6 +638,9 @@
 
     },
     "Nothing here yet" : {
+
+    },
+    "Nothing to sell" : {
 
     },
     "Nothing yet. Things you make, sell and win show up here." : {
@@ -655,11 +697,14 @@
     "Progress" : {
 
     },
+    "Quantity" : {
+
+    },
     "Quantity sold by day" : {
 
     },
     "Quantity: %lld" : {
-
+      "extractionState" : "stale"
     },
     "Quest" : {
 
@@ -677,6 +722,9 @@
 
     },
     "Queue" : {
+      "extractionState" : "stale"
+    },
+    "Queue %lld" : {
 
     },
     "Queue slots" : {
@@ -964,6 +1012,9 @@
     "Total level %lld" : {
 
     },
+    "Tradable items and idle equipment show up here." : {
+
+    },
     "Type a message first." : {
 
     },
@@ -1045,6 +1096,9 @@
     "We'll email you a 6-digit code." : {
 
     },
+    "What this skill produces shows up here." : {
+
+    },
     "Win fights in %@ (%@)" : {
 
     },
@@ -1090,6 +1144,9 @@
     "You don't have enough of the items needed." : {
 
     },
+    "You get" : {
+
+    },
     "You get %@ gold after the %lld%% fee" : {
 
     },
@@ -1100,6 +1157,9 @@
 
     },
     "You lost only the energy. Eat a meal, gear up and try again." : {
+
+    },
+    "You need" : {
 
     },
     "You're already friends." : {

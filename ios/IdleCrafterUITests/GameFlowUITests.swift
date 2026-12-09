@@ -46,10 +46,18 @@ final class GameFlowUITests: XCTestCase {
         let stone = app.buttons["inventory.item.mining.stone"]
         UITest.scrollTo(stone, in: app)
         stone.tap()
-        let stepper = app.steppers.element(boundBy: app.steppers.count > 1 ? 1 : 0)
-        XCTAssertTrue(stepper.waitForExistence(timeout: 5))
-        for _ in 0..<9 { stepper.buttons.element(boundBy: 1).tap() }
-        app.buttons["item.sell"].tap()
+        // Typed, not stepped: the quantity field takes a number (device-check follow-up).
+        let qty = app.descendants(matching: .any)["item.sellQty"].textFields.firstMatch
+        XCTAssertTrue(qty.waitForExistence(timeout: 5))
+        qty.tap()
+        // Focusing selects the number, so typing replaces it.
+        qty.typeText("10")
+        XCTAssertEqual(qty.value as? String, "10")
+        // Put the number pad away (it covers Sell at the sheet's half height).
+        UITest.tapWhenReady(app.buttons["quantity.done"], timeout: 5)
+        let sell = app.buttons["item.sell"]
+        UITest.scrollTo(sell, in: app)
+        UITest.tapWhenReady(sell, timeout: 5)
         XCTAssertTrue(app.staticTexts["Sold 10."].waitForExistence(timeout: 10))
         app.buttons["Close"].tap()
         app.buttons["Done"].tap()

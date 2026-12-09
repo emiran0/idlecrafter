@@ -9,5 +9,6 @@ let package = Package(
     targets: [
         // Audiowide (SIL Open Font License 1.1, see Resources/Fonts/Audiowide-OFL.txt).
         .target(name: "DesignSystem", resources: [.process("Resources")]),
+        .testTarget(name: "DesignSystemTests", dependencies: ["DesignSystem"]),
     ]
 )

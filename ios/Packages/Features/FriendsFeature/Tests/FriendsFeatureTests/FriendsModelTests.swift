@@ -57,4 +57,27 @@ struct FriendsModelTests {
         await model.send()
         #expect(model.error == "No player with that name.")
     }
+
+    @Test func theNoticeGoesAwayWhenTypingOrLeaving() async {
+        let model = FriendsModel(service: Stub())
+        model.username = "bob"
+        await model.send()
+        #expect(model.notice == "Request sent to bob.")
+        model.username = "c"
+        #expect(model.notice == nil, "a new name replaces the old notice")
+        model.username = "carla"
+        await model.send()
+        #expect(model.notice != nil)
+        model.clearNotice()
+        #expect(model.notice == nil)
+    }
+
+    @Test func chatCanSendARequest() async {
+        let stub = Stub(send: .success(true))
+        let model = FriendsModel(service: stub)
+        #expect(await model.request(to: "Dana") == "You're now friends with dana.")
+        #expect(stub.calls.withLock { $0 } == ["send dana"])
+        let failing = FriendsModel(service: Stub(send: .failure(.server(code: "already_friends", status: 409, detail: nil))))
+        #expect(await failing.request(to: "dana") == "You're already friends.")
+    }
 }

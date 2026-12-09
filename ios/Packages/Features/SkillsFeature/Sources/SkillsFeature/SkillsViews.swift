@@ -36,6 +36,7 @@ public struct SkillsView: View {
                 CategoryScreen(category: key, runner: runner)
             }
             .refreshable { await store.sync() }
+            .watchesProduction()
         }
     }
 }
@@ -52,8 +53,8 @@ struct CategoryRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: category.name).font(.headline)
                 XPBar(
-                    level: level, progress: category.progress(level: level, xp: xp), xp: xp,
-                    next: category.nextThreshold(level: level), tint: CategoryColor.color(for: category.key))
+                    level: level, progress: snapshot.levelProgress(category.key), xp: xp,
+                    next: snapshot.nextLevelXP(category.key), tint: CategoryColor.color(for: category.key))
             }
         }
         .padding(.vertical, 4)
@@ -67,6 +68,7 @@ struct CategoryScreen: View {
     @Environment(GameStore.self) private var store
     @Environment(ContentStore.self) private var content
     @State private var recipeStation: Int64?
+    @State private var showItems = false
 
     var body: some View {
         List {
@@ -74,6 +76,9 @@ struct CategoryScreen: View {
                 ErrorBanner(error).listRowSeparator(.hidden)
             }
             if let snap = store.snapshot {
+                Section {
+                    LevelHeader(category: category, snapshot: snap)
+                }
                 let producers = SkillsLogic.producers(category: category, snapshot: snap, content: content)
                 if !producers.isEmpty {
                     Section("Producers") {
@@ -105,9 +110,82 @@ struct CategoryScreen: View {
         }
         .navigationTitle(Text(verbatim: content.name(category)))
         .refreshable { await store.sync() }
+        .watchesProduction()
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showItems = true } label: { Label("Items", systemImage: "shippingbox") }
+                    .accessibilityIdentifier("skill.items")
+            }
+        }
         .sheet(item: Binding(get: { recipeStation.map(StationID.init) }, set: { recipeStation = $0?.id })) { s in
             RecipeSheet(station: s.id, runner: runner)
         }
+        .sheet(isPresented: $showItems) { SkillItemsSheet(category: category) }
+    }
+}
+
+/// The skill's level, XP bar and what the next level needs (server values, D50).
+struct LevelHeader: View {
+    let category: String
+    let snapshot: PlayerSnapshot
+
+    var body: some View {
+        let level = snapshot.level(category)
+        let xp = snapshot.xp(category)
+        let tint = CategoryColor.color(for: category)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Level \(level)").font(.title2.weight(.bold))
+                Spacer()
+                Text("\(Format.number(xp)) XP").font(.callout.monospacedDigit()).foregroundStyle(Palette.textSecondary)
+            }
+            ProgressBar(value: snapshot.levelProgress(category), tint: tint)
+            if let next = snapshot.nextLevelXP(category) {
+                Text("\(Format.number(max(next - xp, 0))) XP to level \(level + 1)")
+                    .font(.caption).foregroundStyle(Palette.textSecondary)
+            } else {
+                Text("Maximum level").font(.caption).foregroundStyle(Palette.textSecondary)
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("skill.level")
+    }
+}
+
+/// The player's items of one skill, like the inventory but scoped (device-check follow-up).
+struct SkillItemsSheet: View {
+    let category: String
+    @Environment(GameStore.self) private var store
+    @Environment(ContentStore.self) private var content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let snap = store.snapshot {
+                    let items = ItemGroups.groups(snap, content: content, category: category).first?.items ?? []
+                    if items.isEmpty {
+                        EmptyState("No items yet", systemImage: "shippingbox", message: "What this skill produces shows up here.")
+                    }
+                    ForEach(items, id: \.key) { item in
+                        HStack(spacing: 12) {
+                            ItemTile(key: item.key, size: 32)
+                            Text(verbatim: content.name(item.key))
+                            Spacer()
+                            Text(verbatim: Format.number(item.qty)).monospacedDigit().foregroundStyle(Palette.textSecondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            .navigationTitle(Text("\(content.name(category)) items"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
@@ -115,27 +193,32 @@ private struct StationID: Identifiable {
     let id: Int64
 }
 
-/// Time left until a server timestamp, as a ticking countdown (`Text(_:style: .timer)`, no
-/// polling). The app only knows when things end, not when they started, so no bar.
+/// Time left until a server timestamp, as a ticking countdown in a tinted capsule so it stands
+/// out in the row (device-check follow-up). `Text(timerInterval:)` stops at zero; the app only
+/// knows when things end, not when they started, so no bar.
 struct Countdown: View {
     let label: LocalizedStringKey
     let end: Date
     let skew: TimeInterval
     let systemImage: String
+    var tint: Color = Palette.accent
 
     var body: some View {
         // Server time → this device's clock.
         let local = end.addingTimeInterval(-skew)
-        Label {
-            HStack(spacing: 4) {
-                Text(label)
-                Text(local, style: .timer).monospacedDigit()
-            }
-        } icon: {
+        HStack(spacing: 8) {
             Image(systemName: systemImage)
+                .symbolEffect(.pulse, options: .repeating)
+            Text(label).font(.subheadline.weight(.semibold))
+            Spacer(minLength: 8)
+            Text(timerInterval: Date()...max(local, Date()), countsDown: true)
+                .font(.title3.weight(.bold).monospacedDigit())
         }
-        .font(.caption)
-        .foregroundStyle(Palette.textSecondary)
+        .foregroundStyle(tint)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(tint.opacity(0.12), in: Capsule())
+        .overlay(Capsule().stroke(tint.opacity(0.4), lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
 }
@@ -146,7 +229,7 @@ struct ReadyOverlay: View {
 
     var body: some View {
         if instance.readyAt > snapshot.serverNow() {
-            Countdown(label: "Being crafted", end: instance.readyAt, skew: snapshot.clockSkew, systemImage: "hammer")
+            Countdown(label: "Being crafted", end: instance.readyAt, skew: snapshot.clockSkew, systemImage: "hammer.fill")
         }
     }
 }
@@ -178,12 +261,15 @@ struct ProducerRow: View {
                 .disabled(busy)
                 .accessibilityLabel(Text("Run \(content.name(instance.key))"))
                 .accessibilityIdentifier("producer.toggle.\(instance.key)")
-                .tutorialHighlight("produce_items", subjects: producer.outputs.map(\.item))
+                .tutorialHighlight(
+                    "produce_items", subjects: producer.outputs.map(\.item),
+                    // Already producing: the step now just waits for output.
+                    satisfied: snapshot.instances.contains { $0.key == instance.key && $0.enabled })
             }
             ReadyOverlay(instance: instance, snapshot: snapshot)
             // Modifiers can change the tick length, so only the next roll's time is certain.
             if instance.enabled, let next = instance.nextTickAt, next > snapshot.serverNow() {
-                Countdown(label: "Next roll", end: next, skew: snapshot.clockSkew, systemImage: "timer")
+                Countdown(label: "Next roll", end: next, skew: snapshot.clockSkew, systemImage: "dice.fill", tint: Palette.success)
             }
             ForEach(producer.outputs, id: \.item) { o in
                 HStack(spacing: 8) {
@@ -253,11 +339,18 @@ struct JobRow: View {
         let output = job.outputs.additionalProperties.keys.sorted().first ?? job.recipe
         HStack(spacing: 8) {
             PixelIcon(key: output, size: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(content.name(output)) \(job.done)/\(job.count)").font(.callout)
-                if isHead {
-                    TimedProgressBar(start: job.unitStartedAt, end: job.unitEndsAt, skew: snapshot.clockSkew)
-                } else {
+            if isHead {
+                // Units roll over locally between syncs (D49); the server's counts win at the next one.
+                TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
+                    let p = job.projected(at: ctx.date.addingTimeInterval(snapshot.clockSkew))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(content.name(output)) \(p.done)/\(job.count)").font(.callout)
+                        TimedProgressBar(start: p.unitStart, end: p.unitEnd, skew: snapshot.clockSkew)
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(content.name(output)) \(job.done)/\(job.count)").font(.callout)
                     Text("Waiting").font(.caption).foregroundStyle(Palette.textSecondary)
                 }
             }
@@ -353,60 +446,40 @@ struct BlockerText: View {
 }
 
 /// Choose a recipe and a count for a station (inputs are taken when queued).
+/// A station's recipes: a full-height list, each opening a detail page with everything
+/// (inputs with have/need, outputs, time, count) and the Queue button pinned at the bottom.
 struct RecipeSheet: View {
     let station: Int64
     let runner: ActionRunner
     @Environment(GameStore.self) private var store
     @Environment(ContentStore.self) private var content
     @Environment(\.dismiss) private var dismiss
-    @State private var selected: String?
-    @State private var count: Int64 = 1
 
     var body: some View {
         NavigationStack {
-            Form {
+            List {
                 if let snap = store.snapshot, let inst = snap.instance(station) {
                     let recipes = content.recipes.filter { $0.station == inst.key }
                     if recipes.isEmpty {
                         EmptyState("No recipes", systemImage: "list.bullet")
                     }
-                    Section("Recipes") {
-                        ForEach(recipes) { r in
-                            let blockers = SkillsLogic.recipeBlockers(r, stationTier: Int(inst.tier), snapshot: snap)
-                            Button {
-                                selected = r.key
-                                count = min(max(count, 1), max(SkillsLogic.maxCount(r, snapshot: snap), 1))
-                            } label: {
-                                HStack(spacing: 12) {
-                                    PixelIcon(key: r.outputs.entries.first?.key ?? r.key, size: 32)
-                                    VStack(alignment: .leading) {
-                                        Text(verbatim: r.name).foregroundStyle(Palette.textPrimary)
-                                        Text(blockers.isEmpty ? "Can craft" : "Can't craft yet")
-                                            .font(.caption)
-                                            .foregroundStyle(blockers.isEmpty ? Palette.success : Palette.textSecondary)
-                                    }
-                                    Spacer()
-                                    if selected == r.key { Image(systemName: "checkmark").foregroundStyle(Palette.accent) }
+                    ForEach(recipes) { r in
+                        let blockers = SkillsLogic.recipeBlockers(r, stationTier: Int(inst.tier), snapshot: snap)
+                        NavigationLink {
+                            RecipeDetail(station: station, recipe: r, runner: runner) { dismiss() }
+                        } label: {
+                            HStack(spacing: 12) {
+                                PixelIcon(key: r.outputs.entries.first?.key ?? r.key, size: 36)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(verbatim: r.name).foregroundStyle(Palette.textPrimary)
+                                    Text(blockers.isEmpty ? "Can craft" : "Can't craft yet")
+                                        .font(.caption)
+                                        .foregroundStyle(blockers.isEmpty ? Palette.success : Palette.textSecondary)
                                 }
                             }
-                            .accessibilityIdentifier("recipe.\(r.key)")
-                            .accessibilityAddTraits(selected == r.key ? .isSelected : [])
                         }
+                        .accessibilityIdentifier("recipe.\(r.key)")
                     }
-                    if let key = selected, let r = content.recipe(key) {
-                        let blockers = SkillsLogic.recipeBlockers(r, stationTier: Int(inst.tier), snapshot: snap)
-                        let most = SkillsLogic.maxCount(r, snapshot: snap)
-                        Section {
-                            Stepper(value: $count, in: 1...max(most, 1)) {
-                                Text("Count: \(count)")
-                            }
-                            .accessibilityIdentifier("recipe.count")
-                            CostView(SkillsLogic.costLines(r.inputs, times: count, snapshot: snap))
-                            Text("Takes \(Format.duration(TimeInterval(r.seconds * count)))").font(.caption)
-                            ForEach(Array(blockers.enumerated()), id: \.offset) { _, b in BlockerText(blocker: b) }
-                        }
-                    }
-                    if let error = runner.error { ErrorBanner(error) }
                 }
             }
             .navigationTitle(Text("New job"))
@@ -415,29 +488,78 @@ struct RecipeSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
                 }
-                // In the bar, so it's reachable at any sheet height.
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Queue") { Task { await queue() } }
-                        .disabled(!canQueue)
-                        .accessibilityIdentifier("recipe.queue")
-                }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
+    }
+}
+
+struct RecipeDetail: View {
+    let station: Int64
+    let recipe: RecipeDef
+    let runner: ActionRunner
+    let onQueued: () -> Void
+    @Environment(GameStore.self) private var store
+    @Environment(ContentStore.self) private var content
+    @State private var count: Int64 = 1
+
+    var body: some View {
+        Form {
+            if let snap = store.snapshot, let inst = snap.instance(station) {
+                let blockers = SkillsLogic.recipeBlockers(recipe, stationTier: Int(inst.tier), snapshot: snap)
+                let most = SkillsLogic.maxCount(recipe, snapshot: snap)
+                Section {
+                    QuantityField("Count", value: $count, in: 1...max(most, 1))
+                        .accessibilityIdentifier("recipe.count")
+                    Label {
+                        Text("Takes \(Format.duration(TimeInterval(recipe.seconds * count)))")
+                    } icon: {
+                        Image(systemName: "clock")
+                    }
+                    .font(.callout)
+                    ForEach(Array(blockers.enumerated()), id: \.offset) { _, b in BlockerText(blocker: b) }
+                }
+                Section("You need") {
+                    CostView(SkillsLogic.costLines(recipe.inputs, times: count, snapshot: snap))
+                }
+                Section("You get") {
+                    ForEach(recipe.outputs.entries, id: \.key) { out in
+                        HStack(spacing: 12) {
+                            PixelIcon(key: out.key, size: 28)
+                            Text(verbatim: content.name(out.key))
+                            Spacer()
+                            Text(verbatim: "× \(Format.number(out.qty * count))").monospacedDigit()
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                if let error = runner.error { ErrorBanner(error) }
+            }
+        }
+        .navigationTitle(Text(verbatim: recipe.name))
+        .navigationBarTitleDisplayMode(.inline)
+        // Always visible, whatever the scroll position.
+        .safeAreaInset(edge: .bottom) {
+            PrimaryButton("Queue \(count)", isLoading: runner.isBusy("queue.\(station)")) {
+                Task { await queue() }
+            }
+            .disabled(!canQueue)
+            .accessibilityIdentifier("recipe.queue")
+            .padding()
+            .background(.bar)
+        }
     }
 
     private var canQueue: Bool {
-        guard let key = selected, let r = content.recipe(key), let snap = store.snapshot,
-              let inst = snap.instance(station), !runner.isBusy("queue.\(station)")
+        guard let snap = store.snapshot, let inst = snap.instance(station), !runner.isBusy("queue.\(station)")
         else { return false }
-        return SkillsLogic.recipeBlockers(r, stationTier: Int(inst.tier), snapshot: snap).isEmpty
-            && SkillsLogic.maxCount(r, snapshot: snap) >= count
+        return SkillsLogic.recipeBlockers(recipe, stationTier: Int(inst.tier), snapshot: snap).isEmpty
+            && SkillsLogic.maxCount(recipe, snapshot: snap) >= count
     }
 
     private func queue() async {
-        guard let key = selected else { return }
-        if await runner.run("queue.\(station)", { try await $0.queueJob(station: station, recipe: key, count: count) }) != nil {
-            dismiss()
+        if await runner.run("queue.\(station)", { try await $0.queueJob(station: station, recipe: recipe.key, count: count) }) != nil {
+            onQueued()
         }
     }
 }

@@ -1,18 +1,36 @@
 import DesignSystem
 import SwiftUI
+import UIKit
 
 public struct ChatView: View {
     @Bindable var model: ChatModel
     let myUserID: String?
     let onVerifyEmail: () -> Void
+    /// Sends a friend request to a username and returns the line to show (the app wires it to
+    /// FriendsFeature; features don't import each other). `nil` hides "Add friend".
+    let onAddFriend: ((String) async -> String)?
     @State private var reporting: ChatLine?
     @State private var showMutes = false
     @FocusState private var focused: Bool
 
-    public init(model: ChatModel, myUserID: String?, onVerifyEmail: @escaping () -> Void) {
+    public init(
+        model: ChatModel, myUserID: String?, onVerifyEmail: @escaping () -> Void,
+        onAddFriend: ((String) async -> String)? = nil
+    ) {
         self.model = model
         self.myUserID = myUserID
         self.onVerifyEmail = onVerifyEmail
+        self.onAddFriend = onAddFriend
+    }
+
+    private func copy(_ line: ChatLine) {
+        UIPasteboard.general.string = line.body
+        model.notice = String(localized: "Message copied.")
+    }
+
+    private func addFriend(_ line: ChatLine) {
+        guard let onAddFriend else { return }
+        Task { model.notice = await onAddFriend(line.username) }
     }
 
     private func isMine(_ l: ChatLine) -> Bool { l.userID.lowercased() == myUserID?.lowercased() }
@@ -33,13 +51,21 @@ public struct ChatView: View {
                         MessageRow(line: line, mine: isMine(line))
                             .id(line.id)
                             .contextMenu {
+                                Button { copy(line) } label: { Label("Copy", systemImage: "doc.on.doc") }
                                 if !isMine(line) {
+                                    if onAddFriend != nil {
+                                        Button { addFriend(line) } label: { Label("Add \(line.username) as a friend", systemImage: "person.badge.plus") }
+                                    }
                                     Button { Task { await model.mute(line) } } label: { Label("Mute \(line.username)", systemImage: "speaker.slash") }
                                     Button(role: .destructive) { reporting = line } label: { Label("Report", systemImage: "flag") }
                                 }
                             }
                             .accessibilityActions {
+                                Button("Copy message") { copy(line) }
                                 if !isMine(line) {
+                                    if onAddFriend != nil {
+                                        Button("Add \(line.username) as a friend") { addFriend(line) }
+                                    }
                                     Button("Mute \(line.username)") { Task { await model.mute(line) } }
                                     Button("Report message") { reporting = line }
                                 }
@@ -48,6 +74,10 @@ public struct ChatView: View {
                     }
                 }
                 .listStyle(.plain)
+                // Drag the messages down, or tap them, to put the keyboard away. Simultaneous, so
+                // buttons and the long-press menu still work.
+                .scrollDismissesKeyboard(.interactively)
+                .simultaneousGesture(TapGesture().onEnded { focused = false })
                 .onChange(of: model.lines.last?.id) { _, id in
                     if let id { withAnimation { proxy.scrollTo(id, anchor: .bottom) } }
                 }
@@ -116,7 +146,8 @@ struct MessageRow: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
                 .background(mine ? Palette.accent.opacity(0.2) : Palette.surfaceRaised, in: .rect(cornerRadius: 14))
-                .textSelection(.enabled)
+                // No `.textSelection`: it brings the system edit menu (Ask Siri, …). "Copy" is
+                // in the message's long-press menu instead.
         }
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
         .accessibilityElement(children: .combine)

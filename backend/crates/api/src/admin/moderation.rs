@@ -243,7 +243,7 @@ pub async fn close_reports(
 pub async fn mail_test(state: &AppState, op: &Operator, to: &str) -> Result<(), ApiError> {
     let email = Email::parse(to)
         .map_err(|_| ApiError::validation("invalid_email", "not a valid email address"))?;
-    state.mailer.send_test(&email).map_err(|e| {
+    state.mailer.send_test(&email).await.map_err(|e| {
         ApiError::new(StatusCode::BAD_GATEWAY, "mail_failed", "The mailer refused").detail(e)
     })?;
     let mut conn = state.pool.acquire().await?;

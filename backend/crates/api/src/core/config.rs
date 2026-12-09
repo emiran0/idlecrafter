@@ -14,10 +14,112 @@ pub struct ConfigError {
     pub reason: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub enum MailerKind {
     /// Codes are written to the server log (dev and staging; D20).
     Log,
+    /// Codes are sent through an SMTP relay (prod; D20).
+    Smtp(SmtpConfig),
+}
+
+/// How the SMTP connection is encrypted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SmtpTls {
+    /// TLS from the first byte (ports 465 and 2465).
+    Implicit,
+    /// Plain connection upgraded with `STARTTLS`, which is required (ports 587, 2587, 25).
+    StartTls,
+    /// No encryption. Only accepted for a relay on this machine (a local mail catcher).
+    None,
+}
+
+/// SMTP relay settings (INFRA §7). The password is a secret and never printed.
+#[derive(Clone)]
+pub struct SmtpConfig {
+    pub host: String,
+    pub port: u16,
+    pub tls: SmtpTls,
+    pub user: String,
+    pub password: SecretString,
+    /// The `From` mailbox, e.g. `IdleCrafter <noreply@example.com>`.
+    pub from: lettre::message::Mailbox,
+}
+
+impl std::fmt::Debug for SmtpConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SmtpConfig")
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("tls", &self.tls)
+            .field("user", &self.user)
+            .field("password", &"[redacted]")
+            .field("from", &self.from.to_string())
+            .finish()
+    }
+}
+
+impl SmtpConfig {
+    fn from_lookup(get: &impl Fn(&'static str) -> Option<String>) -> Result<Self, ConfigError> {
+        let required = |var: &'static str| {
+            get(var).ok_or(ConfigError {
+                var,
+                reason: "required when MAILER=smtp".into(),
+            })
+        };
+        let host = required("SMTP_HOST")?.trim().to_owned();
+        let port: u16 = match get("SMTP_PORT") {
+            Some(v) => parse("SMTP_PORT", &v)?,
+            None => 465,
+        };
+        if port == 0 {
+            return Err(ConfigError {
+                var: "SMTP_PORT",
+                reason: "must be at least 1".into(),
+            });
+        }
+        let tls = match get("SMTP_TLS").as_deref().map(str::trim) {
+            None => {
+                if matches!(port, 465 | 2465) {
+                    SmtpTls::Implicit
+                } else {
+                    SmtpTls::StartTls
+                }
+            }
+            Some("implicit") => SmtpTls::Implicit,
+            Some("starttls") => SmtpTls::StartTls,
+            Some("none") => SmtpTls::None,
+            Some(other) => {
+                return Err(ConfigError {
+                    var: "SMTP_TLS",
+                    reason: format!("unknown mode {other:?} (implicit|starttls|none)"),
+                });
+            }
+        };
+        if tls == SmtpTls::None && !matches!(host.as_str(), "localhost" | "127.0.0.1" | "::1") {
+            return Err(ConfigError {
+                var: "SMTP_TLS",
+                reason: "none is only allowed for a relay on localhost".into(),
+            });
+        }
+        let user = required("SMTP_USER")?.trim().to_owned();
+        let password = SecretString::from(required("SMTP_PASSWORD")?);
+        let from =
+            required("MAIL_FROM")?
+                .trim()
+                .parse()
+                .map_err(|e: lettre::address::AddressError| ConfigError {
+                    var: "MAIL_FROM",
+                    reason: format!("not a mailbox ({e}); use `Name <address@domain>`"),
+                })?;
+        Ok(Self {
+            host,
+            port,
+            tls,
+            user,
+            password,
+            from,
+        })
+    }
 }
 
 /// Throttle settings (SECURITY §2). Defaults are the production values.
@@ -180,14 +282,7 @@ impl Config {
             })?;
         let mailer = match get("MAILER").as_deref() {
             None | Some("log") => MailerKind::Log,
-            Some("smtp") => {
-                return Err(ConfigError {
-                    var: "MAILER",
-                    reason:
-                        "smtp is not available yet; the provider is pending (D20). Use MAILER=log"
-                            .into(),
-                });
-            }
+            Some("smtp") => MailerKind::Smtp(SmtpConfig::from_lookup(&get)?),
             Some(other) => {
                 return Err(ConfigError {
                     var: "MAILER",
@@ -311,7 +406,7 @@ mod tests {
         let c = env(&[]).unwrap();
         assert_eq!(c.database_max_connections, 20);
         assert_eq!(c.bind_addr.port(), 8080);
-        assert_eq!(c.mailer, MailerKind::Log);
+        assert!(matches!(c.mailer, MailerKind::Log));
         assert!(!c.serve_assets);
         assert_eq!(c.request_timeout.as_secs(), 15);
         assert_eq!(c.ws.ping.as_secs(), 25);
@@ -352,7 +447,7 @@ mod tests {
             "DATABASE_URL"
         );
         assert_eq!(env(&[("BIND_ADDR", "nope")]).unwrap_err().var, "BIND_ADDR");
-        assert_eq!(env(&[("MAILER", "smtp")]).unwrap_err().var, "MAILER");
+        assert_eq!(env(&[("MAILER", "smtp")]).unwrap_err().var, "SMTP_HOST");
         assert_eq!(
             env(&[("MAILER", "carrier-pigeon")]).unwrap_err().var,
             "MAILER"
@@ -372,6 +467,72 @@ mod tests {
         assert_eq!(
             env(&[("DATABASE_MAX_CONNECTIONS", "-1")]).unwrap_err().var,
             "DATABASE_MAX_CONNECTIONS"
+        );
+    }
+
+    const SMTP: [(&str, &str); 5] = [
+        ("MAILER", "smtp"),
+        ("SMTP_HOST", "smtp.example.com"),
+        ("SMTP_USER", "mailer"),
+        ("SMTP_PASSWORD", "re_unit_test_secret"),
+        ("MAIL_FROM", "IdleCrafter <noreply@example.com>"),
+    ];
+
+    fn smtp(extra: &[(&'static str, &'static str)]) -> Result<SmtpConfig, ConfigError> {
+        let vars: Vec<(&str, &str)> = SMTP.iter().chain(extra).copied().collect();
+        match env(&vars)?.mailer {
+            MailerKind::Smtp(c) => Ok(c),
+            MailerKind::Log => panic!("expected smtp"),
+        }
+    }
+
+    #[test]
+    fn smtp_settings() {
+        let c = smtp(&[]).unwrap();
+        assert_eq!((c.port, c.tls), (465, SmtpTls::Implicit));
+        assert_eq!(c.from.email.to_string(), "noreply@example.com");
+        assert_eq!(c.from.name.as_deref(), Some("IdleCrafter"));
+        assert_eq!(
+            smtp(&[("SMTP_PORT", "2465")]).unwrap().tls,
+            SmtpTls::Implicit
+        );
+        assert_eq!(
+            smtp(&[("SMTP_PORT", "587")]).unwrap().tls,
+            SmtpTls::StartTls
+        );
+        assert_eq!(
+            smtp(&[("SMTP_PORT", "2587")]).unwrap().tls,
+            SmtpTls::StartTls
+        );
+        assert_eq!(
+            smtp(&[("SMTP_PORT", "465"), ("SMTP_TLS", "starttls")])
+                .unwrap()
+                .tls,
+            SmtpTls::StartTls
+        );
+        let local = smtp(&[("SMTP_HOST", "localhost"), ("SMTP_TLS", "none")]).unwrap();
+        assert_eq!(local.tls, SmtpTls::None);
+
+        let dbg = format!("{:?}", env(&SMTP).unwrap());
+        assert!(!dbg.contains("re_unit_test_secret"), "{dbg}");
+    }
+
+    #[test]
+    fn smtp_fails_fast() {
+        for var in ["SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "MAIL_FROM"] {
+            assert_eq!(smtp(&[(var, "")]).unwrap_err().var, var);
+        }
+        assert_eq!(smtp(&[("SMTP_PORT", "0")]).unwrap_err().var, "SMTP_PORT");
+        assert_eq!(smtp(&[("SMTP_PORT", "x")]).unwrap_err().var, "SMTP_PORT");
+        assert_eq!(smtp(&[("SMTP_TLS", "maybe")]).unwrap_err().var, "SMTP_TLS");
+        assert_eq!(
+            smtp(&[("SMTP_TLS", "none")]).unwrap_err().var,
+            "SMTP_TLS",
+            "plaintext only to localhost"
+        );
+        assert_eq!(
+            smtp(&[("MAIL_FROM", "not an address")]).unwrap_err().var,
+            "MAIL_FROM"
         );
     }
 }

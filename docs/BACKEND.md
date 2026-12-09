@@ -11,7 +11,7 @@
 | Passwords | argon2 (Argon2id, m=19 MiB, t=2, p=1 or stronger) |
 | Randomness | rand_chacha (game), `getrandom`/`OsRng` (tokens, codes) |
 | Rate limiting | in-house `auth::throttle` (D32) |
-| Email | lettre (SMTP) behind a `Mailer` trait; `MAILER=log` in dev |
+| Email | lettre (SMTP, rustls) behind a `Mailer` trait; Resend in prod (D51), `MAILER=log` in dev |
 | OpenAPI | utoipa (+ utoipa-axum) |
 | Errors | thiserror (libs), one `ApiError` → RFC 9457 `application/problem+json` |
 | Logging / metrics | tracing, tracing-subscriber (JSON), metrics + Prometheus exporter |
@@ -144,7 +144,8 @@ DATABASE_URL, DATABASE_MAX_CONNECTIONS
 BIND_ADDR=0.0.0.0:8080, METRICS_ADDR=127.0.0.1:9090
 PUBLIC_BASE_URL, ASSET_BASE_URL               # domain pending (D20)
 TRUSTED_PROXIES=<caddy ip/cidr>               # only these may set X-Forwarded-For
-MAILER=log|smtp, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, MAIL_FROM   # pending (D20)
+MAILER=log|smtp                               # smtp needs the SMTP_* values and MAIL_FROM (D51)
+SMTP_HOST, SMTP_PORT=465, SMTP_TLS=implicit|starttls|none, SMTP_USER, SMTP_PASSWORD, MAIL_FROM
 CONTENT_DIR=/app/content
 IP_HASH_SECRET=<≥16 chars>                    # keys sessions.ip_hash (D34)
 SERVE_ASSETS=false                            # true in dev: the API serves /assets/<hash>.png
@@ -153,7 +154,7 @@ WS_PING_SECS=25, WS_BUFFER=256, WS_MAX_CONNECTIONS=5000   # per instance (D41)
 WS_UPGRADES_PER_IP_PER_MIN=60                 # raise only for load tests from one address
 RUST_LOG=info
 ```
-Required: `DATABASE_URL`, `PUBLIC_BASE_URL`, `ASSET_BASE_URL`, `IP_HASH_SECRET`. Startup fails fast if a required variable is missing or invalid (`MAILER=smtp` too, until D20 is settled). Secrets are `SecretString` and never logged. In debug builds `cargo run -p api` also reads `.env`. Throttle values live in `api::core::config::Limits` (SECURITY §2).
+Required: `DATABASE_URL`, `PUBLIC_BASE_URL`, `ASSET_BASE_URL`, `IP_HASH_SECRET`. Startup fails fast if a required variable is missing or invalid (with `MAILER=smtp`: `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and a `MAIL_FROM` mailbox; `SMTP_TLS` defaults to implicit on 465/2465 and STARTTLS otherwise, and `none` only works for a localhost relay). Secrets are `SecretString` and never logged. In debug builds `cargo run -p api` also reads `.env`. Throttle values live in `api::core::config::Limits` (SECURITY §2).
 
 Commands: `cargo run -p api` (serve), `cargo run -p api -- openapi` (print the spec).
 

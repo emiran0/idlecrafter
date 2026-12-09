@@ -59,6 +59,10 @@ hyper = { version = "1.13.0", features = ["client", "http1"] }
 hyper-util = { version = "0.1.21", features = ["client-legacy", "http1", "tokio"] }
 http-body-util = "0.1.5"
 
+# D20 (approved): SMTP mailer. rustls with the ring provider and the OS roots (the distroless
+# runtime image ships ca-certificates); no OpenSSL.
+lettre = { version = "0.11.25", default-features = false, features = ["builder", "smtp-transport", "pool", "tokio1-rustls", "ring", "rustls-native-certs"] }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 

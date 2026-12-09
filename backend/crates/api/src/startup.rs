@@ -8,7 +8,7 @@ use secrecy::ExposeSecret;
 use crate::core::bundle::ContentBundle;
 use crate::core::clock::{Clock, SystemClock};
 use crate::core::config::{Config, MailerKind};
-use crate::core::mailer::{LogMailer, Mailer};
+use crate::core::mailer::{LogMailer, Mailer, SmtpMailer};
 use crate::core::state::{AppState, Parts};
 
 /// Loads and validates content (CI already ran `--strict`; missing icons only warn here).
@@ -75,12 +75,18 @@ pub async fn build_state(config: Config, migrate: bool) -> Result<AppState, Stri
         let new = mirror_content(&pool, &sources, &version, clock.as_ref()).await?;
         tracing::info!(content_version = %version, newly_mirrored = new, "content loaded");
     }
-    let mailer: Arc<dyn Mailer> = match config.mailer {
+    let mailer: Arc<dyn Mailer> = match &config.mailer {
         MailerKind::Log => {
             if migrate {
                 tracing::warn!("MAILER=log: email codes are written to the log (dev/staging only)");
             }
             Arc::new(LogMailer)
+        }
+        MailerKind::Smtp(smtp) => {
+            if migrate {
+                tracing::info!(host = %smtp.host, port = smtp.port, tls = ?smtp.tls, "MAILER=smtp");
+            }
+            Arc::new(SmtpMailer::new(smtp)?)
         }
     };
     let hasher = Arc::new(auth::password::Hasher::new().map_err(|e| e.to_string())?);

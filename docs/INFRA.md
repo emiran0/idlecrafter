@@ -78,11 +78,25 @@ Secrets live in GitHub environments (Tailscale OAuth client, Portainer webhook U
 - Metrics: the API's `/metrics` (internal listener) is scraped by Prometheus/Grafana on the home server over the tailnet. Panels: request rate and latency, error rate, DB pool, WS connections, settle duration.
 - Alerts (Grafana → email or ntfy): API down, 5xx rate, disk over 80 %, backup job failed.
 
-## 7. Pending: domain and email (D20)
+## 7. Domain (pending, D20) and email (Resend, D51)
 
 Built so that connecting them is configuration only:
-1. **Domain**: point DNS to the VPS, set `IDLECRAFTER_DOMAIN`, `PUBLIC_BASE_URL` and `ASSET_BASE_URL`, import the Caddy snippet, set `Prod.xcconfig`.
-2. **Email**: set `MAILER=smtp` and the `SMTP_*` variables plus `MAIL_FROM`. Add SPF, DKIM and DMARC records for the sending domain. Send a test with `admin-cli mail test <address>`.
+1. **Domain** (pending): point DNS to the VPS, set `IDLECRAFTER_DOMAIN`, `PUBLIC_BASE_URL` and `ASSET_BASE_URL`, import the Caddy snippet, set `Prod.xcconfig`.
+2. **Email** (Resend over SMTP, D51):
+   - In Resend: the sending domain is verified (SPF and DKIM records come from Resend's dashboard); turn **off** open and click tracking for it; create an API key with "sending access" only.
+   - DNS: add a DMARC record if the domain has none, e.g. TXT `_dmarc.<domain>` = `v=DMARC1; p=none;` (tighten to `quarantine` once reports look clean).
+   - Env (secrets file on the host, never committed):
+     ```
+     MAILER=smtp
+     SMTP_HOST=smtp.resend.com
+     SMTP_PORT=465            # implicit TLS; use 2465 (TLS) or 2587 (STARTTLS) if 465 is blocked
+     SMTP_USER=resend
+     SMTP_PASSWORD=re_...     # the API key
+     MAIL_FROM="IdleCrafter <noreply@rezflixtv.com>"
+     ```
+   - Check: `admin-cli mail test <address>` waits for the relay and prints its status code on failure. Code mails are sent in the background; failures are logged as `sending code failed` with the user id and the relay's status code (never the address).
+   - Free tier limits (3,000 a month, 100 a day): watch the Resend dashboard; moving to another provider is a change of the `SMTP_*` values only.
+   - Local check without sending real mail: run a mail catcher (e.g. Mailpit) on localhost and set `SMTP_HOST=localhost`, its port, and `SMTP_TLS=none`.
 
 ## 8. Operator CLI (`admin-cli`)
 

@@ -6,7 +6,7 @@
 
 ARG RUST_VERSION=1.100.1
 
-FROM rust:${RUST_VERSION}-slim-bookworm AS chef
+FROM rust:${RUST_VERSION}-slim-trixie AS chef
 # The pinned toolchain from rust-toolchain.toml is the image's own; skip extra components.
 ENV RUSTUP_TOOLCHAIN=${RUST_VERSION} CARGO_TERM_COLOR=never
 RUN cargo install cargo-chef --locked --version 0.1.73
@@ -24,7 +24,7 @@ COPY . .
 ENV SQLX_OFFLINE=true
 RUN cargo build --release --locked --package api --package admin-cli
 
-FROM gcr.io/distroless/cc-debian12:nonroot
+FROM gcr.io/distroless/cc-debian13:nonroot
 WORKDIR /app
 COPY --from=builder /src/target/release/api /app/api
 COPY --from=builder /src/target/release/admin-cli /app/admin-cli

@@ -175,7 +175,10 @@ struct MainTabView: View {
 
     /// New accounts get the verification sheet once per session; it can wait (D22). Unasked,
     /// it never replaces a sheet the player already opened (Profile right after login).
+    /// UI tests turn it off (`-uitest-no-verify-offer`): it arrives after a network round
+    /// trip, so on a slow machine it can land on top of whatever the test tapped (D45).
     private func offerVerificationOnce() async {
+        guard !ProcessInfo.processInfo.arguments.contains("-uitest-no-verify-offer") else { return }
         await app.profile.load()
         guard let me = app.profile.me, !me.emailVerified, !offeredVerify, sheet == nil else { return }
         offeredVerify = true

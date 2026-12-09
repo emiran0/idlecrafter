@@ -1,0 +1,93 @@
+# Prod stack on the VPS (INFRA §3, D52). On the host this file lives at
+# /opt/idlecrafter/compose.yml next to `.env` (from deploy/env/prod.env.example) and
+# `deploy.sh`, which is the only way CI changes it (`deploy <tag>`).
+#
+# - Postgres is on the internal network only: no published ports.
+# - The API also joins your existing Caddy network (`caddy_default`) under the alias
+#   `idlecrafter-api`, so other stacks' services named `api` can't collide. Nothing is
+#   reachable until the Caddy snippet (deploy/caddy/idlecrafter.caddy) is imported (D20).
+# - Icons are served by the API (SERVE_ASSETS=true, immutable cache headers, D52).
+# Not just "idlecrafter": that is the local dev Postgres project (docker-compose.yml).
+name: idlecrafter-prod
+
+x-hardening: &hardening
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp"]
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "5"
+
+services:
+  postgres:
+    <<: *logging
+    image: postgres:17.12-alpine
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_USER: idlecrafter
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: idlecrafter
+    # Tuned for the 4 GB VPS shared with Caddy and other containers (INFRA §3).
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    shm_size: 1g
+    mem_limit: 1536m
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U idlecrafter -d idlecrafter"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  api:
+    <<: [*hardening, *logging]
+    # IMAGE_REPO is only overridden to test deploy.sh against a local registry.
+    image: ${IMAGE_REPO:-ghcr.io/emiran0/idlecrafter-api}:${IMAGE_TAG:?set by deploy.sh}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://idlecrafter:${POSTGRES_PASSWORD}@postgres:5432/idlecrafter
+      DATABASE_MAX_CONNECTIONS: "20"
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL in .env}
+      ASSET_BASE_URL: ${PUBLIC_BASE_URL}/assets
+      SERVE_ASSETS: "true"
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:?set TRUSTED_PROXIES to the caddy_default subnet}
+      IP_HASH_SECRET: ${IP_HASH_SECRET:?set IP_HASH_SECRET in .env}
+      MAILER: smtp
+      SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST in .env}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_TLS: ${SMTP_TLS:-}
+      SMTP_USER: ${SMTP_USER:?set SMTP_USER in .env}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?set SMTP_PASSWORD in .env}
+      MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM in .env}
+      RUST_LOG: ${RUST_LOG:-info}
+    user: nonroot
+    mem_limit: 512m
+    # Docker's default of 1024 open files runs out near 1k sockets (INFRA §2).
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    networks:
+      internal: {}
+      caddy:
+        aliases: [idlecrafter-api]
+
+networks:
+  internal: {}
+  caddy:
+    external: true
+    name: caddy_default
+
+volumes:
+  pgdata:

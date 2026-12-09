@@ -39,13 +39,15 @@ Read this before touching auth, anything economic (gold, items, market), chat, o
 
 ## 4. Transport, deployment and secrets
 
-- TLS ends at Caddy, with HSTS. The API listens only on the Docker network. Postgres is never published to the host's public interfaces. `/metrics` listens on localhost or the tailnet only.
+- TLS ends at Caddy (prod) or the Tailscale sidecar (staging), with HSTS in prod. The API listens only on Docker networks and publishes no ports. Postgres is never published. There is no `/metrics` endpoint yet (D52); when one arrives it listens on localhost or the tailnet only.
 - `X-Forwarded-For` is trusted **only** when the peer IP is in `TRUSTED_PROXIES` (Caddy). Otherwise the socket address is used.
 - No CORS: the API is mobile-only for now. Add a strict allowlist when a web client arrives.
 - Containers are distroless, non-root, with a read-only root filesystem, `no-new-privileges`, and memory and CPU limits.
 - Secrets come from env files with mode 600 on the host, or Docker secrets, never from git or images. `.env.example` lists names only.
-- CI runs gitleaks, cargo-deny (advisories, licenses, bans) and cargo-audit. Renovate keeps dependencies updated. Images are scanned (e.g. Trivy) before deploy.
-- Backups are encrypted (restic) and restores are tested monthly (`INFRA.md`).
+- CI runs gitleaks, cargo-deny (advisories, licenses, bans) and cargo-audit. Renovate keeps dependencies updated. The API image is scanned with Trivy before it is published, and the published image weekly.
+- **Deploy access** (D52, INFRA §4): CI joins the tailnet only for the deploy job, as an ephemeral `tag:ci` node authenticated by GitHub OIDC (no stored Tailscale secret). The tailnet policy lets `tag:ci` reach TCP 22 on the two deploy hosts' Tailscale IPs and TCP 443 on the staging sidecar (the smoke test), nothing else (the hosts themselves stay untagged, so their existing access is unchanged; the default allow-all rule is replaced by explicit grants with policy tests). Each host has its own deploy key, pinned by `authorized_keys` to `deploy.sh` (`deploy <validated tag>`, `rollback`, `status`; no PTY or forwarding), and host keys are pinned in `known_hosts`. A leaked key or workflow can redeploy a published release, nothing more. Prod needs the owner's approval in the `production` environment.
+- The `deploy` user is in the `docker` group (root-equivalent); only the forced-command key may log in as it from CI. The Dozzle agent mounts the Docker socket read-only and listens only on the VPS's tailnet address (reachable from the owner's own devices, not from CI).
+- Backups are encrypted (restic) and sent to an **append-only** REST server, so the VPS can't delete them; retention runs on the home Docker LXC that hosts the REST server. Restores are tested monthly into a scratch database (`INFRA.md` §5).
 
 ## 5. PR checklists
 
@@ -57,6 +59,7 @@ Read this before touching auth, anything economic (gold, items, market), chat, o
 - [ ] No secrets, tokens, emails or passwords in logs (`tracing` fields reviewed)
 - [ ] Authorization: the resource belongs to the caller (e.g. the equipment instance's `owner_id`)
 - [ ] No `unwrap`/`expect` on request paths. No `unsafe`
+- [ ] Migrations stay backward compatible for one release (expand, then contract later), so an automatic rollback still runs (D52)
 
 **iOS**
 - [ ] Tokens only in Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`). Cleared on logout and deletion
@@ -64,6 +67,11 @@ Read this before touching auth, anything economic (gold, items, market), chat, o
 - [ ] HTTPS/WSS only, except the Local config. No ATS exceptions in Release
 - [ ] User-generated text rendered as plain `Text` (no markdown or links from chat)
 - [ ] Sensitive screens (password) use `SecureField`, and textContentType is set for password managers
+
+**Deploy**
+- [ ] New secrets go in the host `.env` (mode 600) or a GitHub environment, never in compose files, images or the repo
+- [ ] Workflow actions pinned to commit SHAs; `${{ }}` values reach `run:` through `env:` only
+- [ ] No published ports beyond the documented ones (Dozzle agent on the tailnet address, home stack on the tailnet/LAN)
 
 **Content**
 - [ ] `content check` passes and the balance diff has been reviewed

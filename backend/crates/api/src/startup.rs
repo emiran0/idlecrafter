@@ -185,6 +185,23 @@ async fn shutdown() {
 mod tests {
     use crate::core::clock::FakeClock;
 
+    /// After a rollback the database can hold a migration from the newer release (D52).
+    #[sqlx::test(migrator = "db::MIGRATOR")]
+    async fn migrations_tolerate_a_newer_release(pool: db::PgPool) {
+        sqlx::query(
+            "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time)
+             VALUES (99999999, 'from a newer release', true, '\\x00', 0)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        db::migrate(&pool).await.unwrap();
+        assert!(
+            db::MIGRATOR.run(&pool).await.is_err(),
+            "the strict migrator refuses"
+        );
+    }
+
     #[sqlx::test(migrator = "db::MIGRATOR")]
     async fn content_mirror_is_idempotent(pool: db::PgPool) {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../content");

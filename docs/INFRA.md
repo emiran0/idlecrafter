@@ -5,16 +5,16 @@
 | Env | Where | URL | Mail |
 |---|---|---|---|
 | Local | Your Mac: `docker compose` (Postgres) + `cargo run -p api` | `http://localhost:8080` | `log` |
-| Staging | Home Proxmox → Docker LXC, managed in Portainer | `https://<staging-host>.<tailnet>.ts.net` (Tailscale HTTPS, tailnet only) | `log` until SMTP is chosen |
-| Prod | netcup VPS (2 vCPU, 4 GB RAM, 100 GB SSD) behind existing Caddy | `PUBLIC_BASE_URL` (domain pending, D20) | `smtp` (provider pending, D20) |
+| Staging | Home Proxmox → Docker LXC (Portainer shows the stack as external) | `https://idlecrafter-staging.<tailnet>.ts.net` (Tailscale sidecar, tailnet only) | `log` |
+| Prod | netcup VPS `rezflix-relay` (2 vCPU, 4 GB RAM, 100 GB SSD, x86_64) behind the existing Caddy container | `PUBLIC_BASE_URL` (domain pending, D20) | `smtp` (Resend, D51) |
 
-Until the domain and email are decided, **prod isn't opened publicly**. Everything up to and including staging works without them.
+Until the domain is set, **prod runs but isn't routed publicly**. Everything else works without it. First-time setup: §10.
 
 ## 2. Containers
 
 - `backend/Dockerfile` (in since Phase 11, D48; build from the repo root: `docker build -f backend/Dockerfile .`): multi-stage. A `rust` builder image with cargo-chef for cached dependency layers builds a release binary, which goes into `gcr.io/distroless/cc-debian12:nonroot`. Content and icons are copied to `/app/content`. The healthcheck is the binary's own `api healthcheck` subcommand (distroless has no curl). The image also carries `/app/admin-cli` (§8).
 - Runtime flags: `read_only: true`, `tmpfs: /tmp`, `security_opt: no-new-privileges`, `user: nonroot`, `mem_limit` (API 512 MB), `ulimits: nofile: 65536` (Docker's default 1024 runs out near 1k sockets and the API stops accepting; found by the Phase 11 load test).
-- Images are published to GHCR, tagged with the git SHA and the release tag.
+- Images are published to GHCR as `ghcr.io/emiran0/idlecrafter-api` (public; linux/amd64), tagged with the release tag, `sha-<12 hex>` and `latest` (the weekly scan's target; hosts never deploy `latest`). Hosts pull without credentials (D52).
 
 ## 3. Compose layout (`deploy/`)
 
@@ -22,35 +22,38 @@ Until the domain and email are decided, **prod isn't opened publicly**. Everythi
 deploy/
 ├── compose.local.yml      # postgres only (used by root docker-compose.yml)
 ├── compose.vps.yml        # load-test stack for the VPS-sized Colima VM (§9)
-├── compose.staging.yml    # api + postgres (+ caddy-less: Tailscale serve in front)
-├── compose.prod.yml       # api + postgres, joins the existing caddy network
-├── caddy/idlecrafter.caddy   # snippet to import into your existing Caddyfile
-├── postgres/postgresql.conf  # tuned for 4 GB box
-└── backup/                # pg_dump + restic scripts, systemd/cron examples
+├── compose.staging.yml    # api + postgres + Tailscale sidecar (HTTPS on the tailnet)
+├── compose.prod.yml       # api + postgres; api joins the existing caddy_default network
+├── deploy.sh              # forced command of the CI deploy key (§4)
+├── env/                   # staging/prod .env examples (names and placeholders only)
+├── postgres/              # postgresql.conf for prod (4 GB box) and staging
+├── tailscale/serve.json   # sidecar: 443 → api:8080
+├── caddy/idlecrafter.caddy   # snippet to import into the existing Caddyfile (once the domain exists)
+├── backup/                # backup, prune and restore-drill scripts, systemd units, RESTORE_LOG.md
+├── vps/                   # Dozzle agent and the health push to Uptime Kuma
+├── home/compose.yml       # home Docker LXC, next to staging: restic REST server + Dozzle UI
+└── README.md              # first-time setup (§10)
 ```
+On each host the stack lives in `/opt/idlecrafter` (`compose.yml`, `.env` with mode 600, `deploy.sh`).
 
 ### Prod on the VPS
-- `api` and `postgres` sit on an internal network. `api` also joins your existing Caddy network. **Postgres has no published ports.**
-- Caddy snippet (activated once the domain exists):
+- `api` and `postgres` sit on an internal network. `api` also joins the existing Caddy container's network `caddy_default` under the alias `idlecrafter-api` (so another stack's `api` can't collide). **No ports are published.**
+- The API serves the icons itself (`SERVE_ASSETS=true`, immutable cache headers; D52); Caddy proxies everything:
   ```
   {$IDLECRAFTER_DOMAIN} {
       encode zstd gzip
       header Strict-Transport-Security "max-age=31536000; includeSubDomains"
-      handle /assets/* {
-          root * /srv/idlecrafter          # icons volume, read-only
-          header Cache-Control "public, max-age=31536000, immutable"
-          file_server
-      }
-      reverse_proxy api:8080
+      reverse_proxy idlecrafter-api:8080
   }
   ```
   WebSocket upgrades pass through `reverse_proxy` automatically.
-- `TRUSTED_PROXIES` is set to Caddy's container network CIDR.
-- Postgres tuning for 4 GB (shared with Caddy and other containers): `shared_buffers=768MB`, `effective_cache_size=2GB`, `work_mem=8MB`, `maintenance_work_mem=128MB`, `max_connections=50`. The API pool uses about 20 connections.
+- `TRUSTED_PROXIES` is set to the `caddy_default` subnet.
+- Postgres tuning for 4 GB (shared with Caddy and other containers), in `postgres/postgresql.conf`: `shared_buffers=768MB`, `effective_cache_size=2GB`, `work_mem=8MB`, `maintenance_work_mem=128MB`, `max_connections=50`. The API pool uses 20 connections.
+- Docker log rotation (`json-file`, 5 × 20 MB) on every service.
 
 ### Staging on Proxmox
-- Same images, separate database. Exposed only on the tailnet using `tailscale serve` (or a Tailscale sidecar container), which gives a valid HTTPS certificate on the `ts.net` name. Your iPhone on the tailnet can use the Staging build config.
-- Deployed via a Portainer stack, with a webhook to redeploy.
+- Same images, own database, `MAILER=log`. A Tailscale sidecar container (userspace networking, tagged `tag:staging`) gives the stack its own tailnet name `idlecrafter-staging` and a valid HTTPS certificate, and proxies to the API (`tailscale/serve.json`). Nothing is published on the LXC. The stack network has a fixed subnet so `TRUSTED_PROXIES` names the sidecar.
+- Your iPhone on the tailnet uses the Staging build config (`API_BASE_URL` in `Overrides.xcconfig`).
 
 ## 4. CI/CD (GitHub Actions)
 
@@ -60,23 +63,25 @@ deploy/
 | `content-ci` | PR touching `content/`, the content or domain crate | `content check`, `content simulate` on the base and head commits with the before/after diff in the job summary (no write permission) |
 | `ios-ci` | PR touching `ios/`, `openapi/`, `content/`, `backend/` or `.sqlx/` | newest Xcode on `macos-latest`; Postgres 17 from Homebrew and the API started with `ios/scripts/ui-backend.sh` (fast UI-test content, D45); `ios/scripts/test.sh` on an available iPhone simulator: app test plan plus every package's tests, including the live UI flows; then `ios/scripts/sync-strings.py --check`. The client is generated from the spec during the build. DerivedData is cached per Xcode version and package versions, `target/` by the Rust toolchain action, so warm runs only rebuild what changed |
 | `security` | PR + weekly | gitleaks, Trivy image scan |
-| `release` | tag `v*` | build and push the image to GHCR, deploy to staging (Portainer webhook over Tailscale via `tailscale/github-action`), smoke `/readyz`. Prod deploy needs **manual approval** (GitHub environment): SSH over Tailscale, `docker compose pull && up -d`, migrations run at API startup, smoke test, automatic rollback to the previous tag on failure |
+| `release` | tag `v*` | build the image (linux/amd64), **Trivy image scan** (HIGH/CRITICAL fail the release), then push to GHCR; deploy staging, smoke `/readyz`; prod waits for **manual approval** (GitHub environment `production`), then deploys the same way |
 
-Secrets live in GitHub environments (Tailscale OAuth client, Portainer webhook URL, SSH key). None are in the repo.
+How a deploy reaches a host (D52): the job joins the tailnet as an **ephemeral** node tagged `tag:ci`, authenticated with GitHub's OIDC token (Tailscale workload identity: no Tailscale secret is stored). The tailnet policy lets `tag:ci` reach **only TCP 22** on the two deploy hosts' Tailscale IPs and TCP 443 on the staging sidecar (for the smoke test) (the VPS and the Docker LXC stay untagged, owner devices). The job SSHes as `deploy` with a per-host key whose `authorized_keys` entry forces `deploy.sh`, which accepts only `deploy <tag>`, `rollback` and `status`. `deploy.sh` pulls, recreates the stack (migrations run at API startup), waits for the container to be healthy, runs `api healthcheck` inside it, and on any failure brings the previous tag back and fails the job. It logs to `deploy.log` on the host. Because the API tolerates migrations newer than itself, that rollback still starts after a migrating release, as long as migrations stay backward compatible for one release (BACKEND §5).
+
+GitHub environments (`staging`, `production`: tag rule `v*`, required reviewer on production) hold the deploy key (secret) and the host name, `known_hosts` and staging URL (variables); the Tailscale OIDC client id and audience are repository variables (not secrets). Nothing is in the repo. The weekly `security` run also rescans the published `latest` image.
 
 ## 5. Backups and restore
 
-- **Nightly** `pg_dump -Fc` on the VPS → restic repository on the home server over Tailscale (encrypted, keep 7 daily, 4 weekly and 6 monthly).
+- **Nightly** (03:30, systemd timer on the VPS): `pg_dump -Fc` to a temp file, then into restic on the **REST server** on the home Docker LXC (next to staging) over Tailscale. The REST server runs **append-only** with private repos, so the VPS can add snapshots but never delete them; retention (7 daily, 4 weekly, 6 monthly) and pruning run weekly on the home server (`backup/prune.sh`). The repository is encrypted (`RESTIC_PASSWORD`, also kept offline). A successful run pings an Uptime Kuma push monitor.
 - **Optional later**: WAL archiving (e.g. pgBackRest) for point-in-time recovery once there are real players.
-- **Monthly restore drill**: restore the latest backup into staging, run `api healthcheck` and a sanity query. Log the result in `deploy/backup/RESTORE_LOG.md`.
+- **Monthly restore drill** (`backup/restore-drill.sh` on the staging host): restores the latest snapshot into a scratch database `restore_drill` on staging Postgres, checks every migration applied and the core tables readable, compares the migration version with staging, drops it, and prints a line for `deploy/backup/RESTORE_LOG.md`. Staging's own data is never replaced.
 - The VPS provider's snapshots are an extra layer, not the main backup.
 
 ## 6. Monitoring
 
-- Uptime Kuma on the home server watches prod `/healthz` and staging over the tailnet.
-- Logs: JSON to stdout, collected by Loki/Promtail (or Grafana Alloy) on the home server over the tailnet.
-- Metrics: the API's `/metrics` (internal listener) is scraped by Prometheus/Grafana on the home server over the tailnet. Panels: request rate and latency, error rate, DB pool, WS connections, settle duration.
-- Alerts (Grafana → email or ntfy): API down, 5xx rate, disk over 80 %, backup job failed.
+- **Uptime Kuma** (Raspberry Pi; optional, set up later): staging `/readyz` over the tailnet; prod through a **push monitor** fed every minute by `vps/health-push.sh` (runs `api healthcheck` in the container) until the domain exists, then an HTTP monitor on `/healthz`; the nightly backup's push monitor. Alerts go to Kuma's notification channel.
+- **Beszel** (existing): CPU, memory and disk of both hosts; alert on disk over 80 %.
+- **Logs**: JSON to stdout, rotated by Docker, read in **Dozzle** on the home Docker LXC, which also shows the VPS through a Dozzle agent bound to the VPS's tailnet address (Docker socket read-only).
+- **Metrics**: deferred (D52). There is no Prometheus; `METRICS_ADDR` is parsed but nothing listens on it yet. Add a `/metrics` endpoint and a scraper when there is a need for request-level dashboards.
 
 ## 7. Domain (pending, D20) and email (Resend, D51)
 
@@ -135,3 +140,7 @@ cargo run --release -p api-load -- cleanup
 docker --context colima-vps compose -f deploy/compose.vps.yml down -v && colima stop -p vps
 ```
 Dev and staging only: both tools write straight to the database. Their users carry a placeholder password hash, so cleanup never touches a real account. Results go in BACKEND §9.
+
+## 10. First-time setup
+
+`deploy/README.md` is the runbook: Tailscale (the Docker LXC joins the tailnet, tags `ci`/`staging`, the grants and policy tests, OIDC trust credential, the sidecar key), GitHub (deploy keys, `known_hosts`, repository variables, the two environments), the `deploy` user and forced-command key on each host, backups (REST server on the Docker LXC, nightly timer on the VPS, weekly prune, monthly drill), Dozzle, optional Uptime Kuma, and the first release. Its §7 lists every file, env variable, secret and port on each host and outside; §8 is troubleshooting (release workflow, sidecar, backups, hosts, database, password rotation).

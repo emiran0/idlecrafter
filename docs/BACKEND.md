@@ -72,7 +72,7 @@ Features don't import each other. Shared needs go into `domain`, `db` or `api::c
 | Market | `GET /market/listings?item=&cursor=&limit=` (active, cheapest first), `POST /market/listings` `{ item, qty, unit_price }` or `{ instance, unit_price }` → `{ state, events, listing }`, `DELETE /market/listings/{id}` (own, escrow back at once), `POST /market/listings/{id}/buy` `{ qty }` → `{ state, events, trade }`, `GET /market/me` (active listings, recent trades; collects first), `GET /market/history?item=&from=&to=` (daily min/max/avg/volume, ≤ 90 days). Listing and buying need a verified email (D22); listing, buying and cancelling are refused under a market freeze (D47). Codes: `email_not_verified`, `market_frozen`, `untradable`, `price_out_of_range`, `instance_in_use`, `invalid_listing`, `listing_not_found`, `listing_unavailable`, `cannot_buy_own`, `insufficient_quantity`, `insufficient_gold` (D40) |
 | Chat | `GET /chat/history?before=&limit=` (≤ 100, default 50; newest first, `next_before`; hides deleted messages and users you muted; each message has the author's `total_level`, also on live `chat.message` frames), `GET /chat/mutes`, `POST /chat/mutes` `{ user_id }` (204, idempotent), `DELETE /chat/mutes/{user_id}` (204, idempotent), `POST /chat/reports` `{ message_id, reason: spam\|abuse\|other, note? }` (201). Sending is over the socket (`chat.send`). Sending and reporting need a verified email (D22); reading doesn't. A global mute refuses sending (D47). Codes: `email_not_verified`, `chat_muted`, `empty_message`, `message_too_long`, `rate_limited`, `cannot_mute_self`, `user_not_found`, `mute_limit`, `message_not_found`, `cannot_report_own`, `already_reported`, `note_too_long`, `invalid_limit` (D41) |
 | Realtime | `POST /ws/ticket` → `{ ticket, expires_in }`, then `GET /ws?ticket=` (rate class `ws`: 60 upgrades/min per IP). Refusals: 401 `unauthorized` (missing, used, expired or revoked ticket), 409 `too_many_connections` (5 per user), 503 `server_busy` (`WS_MAX_CONNECTIONS`) |
-| Ops | `GET /healthz`, `GET /readyz`. `/metrics` only on the internal listener |
+| Ops | `GET /healthz`, `GET /readyz`. `/metrics` deferred (D52): `METRICS_ADDR` is reserved for it |
 
 ### WebSocket protocol
 - Getting a ticket needs a normal access token. The ticket is single-use (even if the upgrade then fails), lasts 30 s and is stored hashed (`ws_tickets`), so any instance can accept it.
@@ -84,6 +84,8 @@ Features don't import each other. Shared needs go into `domain`, `db` or `api::c
 ## 5. Database schema (core)
 
 Migrations live in `backend/crates/db/migrations/` and run at API startup; each phase adds the tables it uses (Phase 3: `users`, `sessions`, `email_codes`, `content_*`, `audit_log`; Phase 4: `players`, `player_rank`, `idempotency_keys`, `outbox`; Phase 5: `battles`; Phase 6: `friend_requests`, `friendships`; Phase 7: `market_listings`, `market_trades`; Phase 8: `chat_messages`, `chat_mutes`, `chat_reports`, `ws_tickets`; Phase 11: `user_sanctions`, trade reversal and report resolution columns, a covering `market_trades_item_idx`). Player data is one jsonb document per player plus projections for anything other features query in SQL (D35); the market adds its own listing/escrow tables in Phase 7. All tables use `snake_case` and `timestamptz`. Primary keys are `uuid` (v7) for users and records, `bigint` identity for high-volume rows.
+
+Migrations must stay **backward compatible for one release**: add tables and columns (with defaults) first; drop or rename them in a later release once no deployed binary uses them. `db::migrate` tolerates migrations the binary doesn't know, so the previous release still starts after an automatic rollback (D52).
 
 ```
 users(id, username citext UNIQUE, email citext UNIQUE NULL, email_verified_at, password_hash NULL,
@@ -148,7 +150,7 @@ MAILER=log|smtp                               # smtp needs the SMTP_* values and
 SMTP_HOST, SMTP_PORT=465, SMTP_TLS=implicit|starttls|none, SMTP_USER, SMTP_PASSWORD, MAIL_FROM
 CONTENT_DIR=/app/content
 IP_HASH_SECRET=<≥16 chars>                    # keys sessions.ip_hash (D34)
-SERVE_ASSETS=false                            # true in dev: the API serves /assets/<hash>.png
+SERVE_ASSETS=false                            # true in dev, staging and prod: the API serves /assets/<hash>.png (D52)
 REQUEST_TIMEOUT_SECS=15                       # whole request, including the player-lock wait
 WS_PING_SECS=25, WS_BUFFER=256, WS_MAX_CONNECTIONS=5000   # per instance (D41)
 WS_UPGRADES_PER_IP_PER_MIN=60                 # raise only for load tests from one address

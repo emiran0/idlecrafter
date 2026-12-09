@@ -8,3 +8,8 @@
 
 // Local backend from a device: your Mac's LAN address (the simulator uses localhost).
 // API_BASE_URL = http:/$()/192.168.1.20:8080
+
+// Staging (the Tailscale sidecar's name, D52). This file applies to every configuration, so
+// set only one API_BASE_URL at a time: the LAN address above for Local on a device, or this
+// one while running the Staging scheme.
+// API_BASE_URL = https:/$()/idlecrafter-staging.<tailnet>.ts.net

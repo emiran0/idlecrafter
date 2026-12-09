@@ -14,6 +14,7 @@
 		1C0DE0000000000000000025 /* Realtime in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE000000000000000001E /* Realtime */; };
 		1C0DE0000000000000000026 /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE000000000000000001F /* DesignSystem */; };
 		1C0DE0000000000000000027 /* AuthFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000020 /* AuthFeature */; };
+		1C0DE000000000000000002A /* OpenAPIRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000029 /* OpenAPIRuntime */; };
 		1C0DE0000000000000000102 /* GameState in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000101 /* GameState */; };
 		1C0DE0000000000000000105 /* HomeFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000104 /* HomeFeature */; };
 		1C0DE0000000000000000108 /* SkillsFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000107 /* SkillsFeature */; };
@@ -27,7 +28,6 @@
 		1C0DE0000000000000000120 /* ChatFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE000000000000000011F /* ChatFeature */; };
 		1C0DE0000000000000000123 /* ProfileFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000122 /* ProfileFeature */; };
 		1C0DE0000000000000000126 /* EncyclopediaFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000125 /* EncyclopediaFeature */; };
-		1C0DE000000000000000002A /* OpenAPIRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = 1C0DE0000000000000000029 /* OpenAPIRuntime */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */

@@ -4,8 +4,8 @@
 #
 # - Postgres is on the internal network only: no published ports.
 # - The API also joins your existing Caddy network (`caddy_default`) under the alias
-#   `idlecrafter-api`, so other stacks' services named `api` can't collide. Nothing is
-#   reachable until the Caddy snippet (deploy/caddy/idlecrafter.caddy) is imported (D20).
+#   `idlecrafter-api`, so other stacks' services named `api` can't collide. Caddy routes
+#   idlecrafter.rezflixtv.com to it (deploy/caddy/idlecrafter.caddy, D54).
 # - Icons are served by the API (SERVE_ASSETS=true, immutable cache headers, D52).
 # Not just "idlecrafter": that is the local dev Postgres project (docker-compose.yml).
 name: idlecrafter-prod

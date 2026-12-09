@@ -1,9 +1,9 @@
 #include "Base.xcconfig"
 
-// Tailscale staging (D20): the device must be on the tailnet. Set the real host in
-// Overrides.xcconfig until it's fixed.
+// Tailscale staging (D52): the device must be on the tailnet. The tailnet name is public
+// anyway (certificate transparency logs).
 IC_CONFIGURATION = Staging
-API_BASE_URL = https:/$()/idlecrafter-staging.example.ts.net
+API_BASE_URL = https:/$()/idlecrafter-staging.gannet-mooneye.ts.net
 INFOPLIST_FILE = Config/Info.plist
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG
 SWIFT_OPTIMIZATION_LEVEL = -Onone

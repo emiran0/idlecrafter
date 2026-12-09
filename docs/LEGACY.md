@@ -17,7 +17,7 @@ Boxes are ticked when both the API and the app have them. API status: register/l
 - [x] Tool and item recipe lists showing "can craft"
 - [x] Market: list (escrow, expiry), partial buy, my listings, cancel, price history
 - [x] Global chat showing username and level
-- [x] App: Info/encyclopaedia, Chat, Categories, Market, Profile (image, settings, change password, privacy policy). The profile image is a generated avatar (no upload API); the privacy policy link appears once `PRIVACY_POLICY_URL` is set (domain pending, D20)
+- [x] App: Info/encyclopaedia, Chat, Categories, Market, Profile (image, settings, change password, privacy policy). The profile image is a generated avatar (no upload API); the privacy policy link appears once `PRIVACY_POLICY_URL` is set (no policy page yet)
 
 ## Old content (to convert)
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Prod health for Uptime Kuma while there is no public URL (D20, D52): every minute the API's
+# Prod health for Uptime Kuma without going through Caddy (D52): every minute the API's
 # own healthcheck runs inside its container, and a success is pushed to a Kuma push monitor.
 # No push for a few minutes (API down, Docker down, VPS down) raises the alert.
-# Once the domain exists, replace this with an HTTP monitor on https://<domain>/healthz.
+# An HTTP monitor on https://idlecrafter.rezflixtv.com/healthz (D54) can replace or complement it.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 # shellcheck source=/dev/null

@@ -16,6 +16,6 @@ DEVELOPMENT_TEAM =
 // A free team needs a bundle id nobody else uses: override IC_BUNDLE_ID_PREFIX too.
 IC_BUNDLE_ID_PREFIX = dev.idlecrafter
 
-// The privacy policy link on the Profile screen; hidden while empty (domain pending, D20).
+// The privacy policy link on the Profile screen; hidden while empty (no policy page yet).
 // Same `/$()/` trick as API_BASE_URL: `//` starts an xcconfig comment.
 PRIVACY_POLICY_URL =

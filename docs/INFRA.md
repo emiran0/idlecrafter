@@ -6,9 +6,9 @@
 |---|---|---|---|
 | Local | Your Mac: `docker compose` (Postgres) + `cargo run -p api` | `http://localhost:8080` | `log` |
 | Staging | Home Proxmox → Docker LXC (Portainer shows the stack as external) | `https://idlecrafter-staging.<tailnet>.ts.net` (Tailscale sidecar, tailnet only) | `log` |
-| Prod | netcup VPS `rezflix-relay` (2 vCPU, 4 GB RAM, 100 GB SSD, x86_64) behind the existing Caddy container | `PUBLIC_BASE_URL` (domain pending, D20) | `smtp` (Resend, D51) |
+| Prod | netcup VPS `rezflix-relay` (2 vCPU, 4 GB RAM, 100 GB SSD, x86_64) behind the existing Caddy container | `https://idlecrafter.rezflixtv.com` (temporary, D54) | `smtp` (Resend, D51) |
 
-Until the domain is set, **prod runs but isn't routed publicly**. Everything else works without it. First-time setup: §10.
+Prod is public at `idlecrafter.rezflixtv.com` (D54), a subdomain of the owner's existing domain until the game has its own. First-time setup: §10.
 
 ## 2. Containers
 
@@ -28,7 +28,7 @@ deploy/
 ├── env/                   # staging/prod .env examples (names and placeholders only)
 ├── postgres/              # postgresql.conf for prod (4 GB box) and staging
 ├── tailscale/serve.json   # sidecar: 443 → api:8080
-├── caddy/idlecrafter.caddy   # snippet to import into the existing Caddyfile (once the domain exists)
+├── caddy/idlecrafter.caddy   # site block for the existing Caddyfile (D54)
 ├── backup/                # backup, prune and restore-drill scripts, systemd units, RESTORE_LOG.md
 ├── vps/                   # Dozzle agent and the health push to Uptime Kuma
 ├── home/compose.yml       # home Docker LXC, next to staging: restic REST server + Dozzle UI
@@ -40,10 +40,14 @@ On each host the stack lives in `/opt/idlecrafter` (`compose.yml`, `.env` with m
 - `api` and `postgres` sit on an internal network. `api` also joins the existing Caddy container's network `caddy_default` under the alias `idlecrafter-api` (so another stack's `api` can't collide). **No ports are published.**
 - The API serves the icons itself (`SERVE_ASSETS=true`, immutable cache headers; D52); Caddy proxies everything:
   ```
-  {$IDLECRAFTER_DOMAIN} {
+  idlecrafter.rezflixtv.com {
       encode zstd gzip
       header Strict-Transport-Security "max-age=31536000; includeSubDomains"
       reverse_proxy idlecrafter-api:8080
+      tls {
+          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+          resolvers 1.1.1.1
+      }
   }
   ```
   WebSocket upgrades pass through `reverse_proxy` automatically.
@@ -78,15 +82,15 @@ GitHub environments (`staging`, `production`: tag rule `v*`, required reviewer o
 
 ## 6. Monitoring
 
-- **Uptime Kuma** (Raspberry Pi; optional, set up later): staging `/readyz` over the tailnet; prod through a **push monitor** fed every minute by `vps/health-push.sh` (runs `api healthcheck` in the container) until the domain exists, then an HTTP monitor on `/healthz`; the nightly backup's push monitor. Alerts go to Kuma's notification channel.
+- **Uptime Kuma** (Raspberry Pi; optional, set up later): staging `/readyz` over the tailnet; prod through a **push monitor** fed every minute by `vps/health-push.sh` (runs `api healthcheck` in the container), and/or an HTTP monitor on `https://idlecrafter.rezflixtv.com/healthz`; the nightly backup's push monitor. Alerts go to Kuma's notification channel.
 - **Beszel** (existing): CPU, memory and disk of both hosts; alert on disk over 80 %.
 - **Logs**: JSON to stdout, rotated by Docker, read in **Dozzle** on the home Docker LXC, which also shows the VPS through a Dozzle agent bound to the VPS's tailnet address (Docker socket read-only).
 - **Metrics**: deferred (D52). There is no Prometheus; `METRICS_ADDR` is parsed but nothing listens on it yet. Add a `/metrics` endpoint and a scraper when there is a need for request-level dashboards.
 
-## 7. Domain (pending, D20) and email (Resend, D51)
+## 7. Domain (temporary, D54) and email (Resend, D51)
 
 Built so that connecting them is configuration only:
-1. **Domain** (pending): point DNS to the VPS, set `IDLECRAFTER_DOMAIN`, `PUBLIC_BASE_URL` and `ASSET_BASE_URL`, import the Caddy snippet, set `Prod.xcconfig`.
+1. **Domain**: `idlecrafter.rezflixtv.com` until the game has its own (D54). Cloudflare A record to the VPS, **DNS only** (proxied, the API would see Cloudflare's IPs and the per-IP limits would lump players together); the Caddy block (`caddy/idlecrafter.caddy`) gets its certificate by Cloudflare DNS-01 like the owner's other sites; prod `.env` `PUBLIC_BASE_URL` (`ASSET_BASE_URL` follows it); `Prod.xcconfig`. Moving to another domain repeats these four steps (runbook 6.6).
 2. **Email** (Resend over SMTP, D51):
    - In Resend: the sending domain is verified (SPF and DKIM records come from Resend's dashboard); turn **off** open and click tracking for it; create an API key with "sending access" only.
    - DNS: add a DMARC record if the domain has none, e.g. TXT `_dmarc.<domain>` = `v=DMARC1; p=none;` (tighten to `quarantine` once reports look clean).

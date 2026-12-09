@@ -85,7 +85,7 @@ Docs: IOS, DESIGN_UI
 ## Phase 12: Self-hosted deploy
 Docs: INFRA
 - [ ] Staging stack on Proxmox (Tailscale HTTPS), release workflow, backups and a restore drill, monitoring and alerts
-- [ ] Prod stack on the VPS, ready to switch on once the domain and SMTP are set (D20)
+- [ ] Prod stack on the VPS, ready to switch on once the domain is set (D20); email is ready (Resend over SMTP, D51)
 - **Done when:** a tag deploys to staging automatically, prod deploys on approval, and the restore drill succeeds.
 
 ---

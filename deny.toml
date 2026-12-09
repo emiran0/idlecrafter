@@ -21,6 +21,8 @@ allow = [
   "Unicode-3.0",
   "Zlib",
   "CC0-1.0",
+  # quoted_printable (via lettre, D51). Public-domain equivalent, more permissive than MIT.
+  "0BSD",
 ]
 confidence-threshold = 0.9
 # The allowlist is policy, set before the dependencies that need it arrive.

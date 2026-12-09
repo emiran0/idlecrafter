@@ -826,6 +826,44 @@ Mac and `install` it over the old one with the same owner and mode as in 7.1/7.2
 take effect with `sudo -u deploy docker compose up -d` in `/opt/idlecrafter`. The release workflow never copies
 these files: only the image changes on a deploy.
 
+### 7.8 Pausing and resuming a stack
+
+Use `docker compose stop` in the stack folder: it stops the containers and keeps everything (containers,
+network, data volumes); `docker compose start` brings exactly that back. With `restart: unless-stopped`, a
+stopped stack **stays stopped across reboots** until you start it. Never use `down -v` for a pause: it deletes
+the database volume (plain `down` keeps volumes but removes the containers; `stop` is simpler).
+
+**Prod (VPS).** Stop the backup timer too, or the 03:30 backup fails with `service "postgres" is not running`:
+```bash
+# pause
+sudo systemctl stop idlecrafter-backup.timer && cd /opt/idlecrafter && sudo docker compose stop
+# resume
+cd /opt/idlecrafter && sudo docker compose start && sudo systemctl start idlecrafter-backup.timer
+# check
+sudo -u deploy /opt/idlecrafter/deploy.sh status
+```
+`systemctl stop` pauses the timer until the next reboot; to keep it off across reboots use
+`sudo systemctl disable --now idlecrafter-backup.timer` and later `sudo systemctl enable --now idlecrafter-backup.timer`.
+With the optional health push (5.4), stop and start `idlecrafter-health.timer` the same way, or Kuma reports prod
+down. The Dozzle agent (`/opt/idlecrafter/ops`) can keep running.
+
+**Staging (Docker LXC).**
+```bash
+# pause
+cd /opt/idlecrafter && docker compose stop
+# resume
+cd /opt/idlecrafter && docker compose start
+```
+While stopped, `idlecrafter-staging` is offline in Tailscale and the staging URL doesn't answer; on start the
+sidecar reconnects with its saved identity (no new key). Leave the ops stack (`/opt/idlecrafter-ops`: backup
+server, Dozzle) running: the VPS's nightly backups need the backup server even while staging is paused.
+
+**While something is paused:**
+- A release starts it again: a `v*` tag makes `deploy.sh` run `up -d`, which starts a stopped stack. Don't tag
+  while you want a stack paused (prod only deploys after your approval anyway).
+- Shutting down the whole machine (the LXC from Proxmox, the VPS from netcup) is fine too: after boot, every
+  stack that was running comes back by itself, except one you stopped with `docker compose stop` first.
+
 ## 8. Troubleshooting
 
 ### 8.1 The release workflow

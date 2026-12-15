@@ -75,7 +75,7 @@ Docs: IOS, DESIGN_UI
 - [x] Accessibility pass, String Catalog, dark mode, privacy manifest
 - [x] Checked on a physical iPhone (free provisioning), 2026-12-08: iPhone 16 Pro against the local API over the LAN. Register and verify, gameplay screens, friends, market (partial buy, sold out, payout), chat, live updates over the socket, and the Phase 11 mute and ban (refusal, sign-out, `account_suspended`, unban) all behaved as specified
 - [x] Device-check follow-up (2026-12-08): live production on Home and Skills (D49), level progress from the server (D50), typed quantities, chat copy/add-friend and keyboard, recipe sheet, skill items, market shortcut, stale leaderboard and friends notice, repeating tutorial tip
-- **Done when:** every LEGACY parity item and every new system works on device, and the UI test flows in IOS §9 pass in CI.
+- **Done when:** every LEGACY parity item and every new system works on device, and the UI test flows in IOS §9 pass (locally since D55).
 
 ## Phase 11: Hardening
 - [x] Full `/security-review`, threat model update, load test on VPS-sized limits, index tuning (SECURITY §7, BACKEND §9)

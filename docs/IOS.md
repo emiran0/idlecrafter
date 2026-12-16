@@ -41,16 +41,16 @@ ios/
 | Config | Base URL | Notes |
 |---|---|---|
 | Local | `http://localhost:8080` (simulator) | `NSAllowsLocalNetworking` only in this config |
-| Staging | Tailscale `https://<host>.<tailnet>.ts.net` | Device must be on the tailnet |
-| Prod | `PUBLIC_BASE_URL` | Pending domain (D20) |
+| Staging | `https://idlecrafter-staging.gannet-mooneye.ts.net` | Device must be on the tailnet |
+| Prod | `https://idlecrafter.rezflixtv.com` | Temporary domain (D54); release build |
 
 The URLs live in `.xcconfig` files (`API_BASE_URL`) and reach Info.plist as `ICAPIBaseURL`; `AppEnvironment` reads them at runtime. Nothing is hard-coded in Swift. `Info-Local.plist` (Local only) adds `NSAllowsLocalNetworking`; Staging and Prod have no ATS exceptions.
 
-**Per-machine settings** go in `Config/Overrides.xcconfig` (git-ignored; copy the `.example`): `DEVELOPMENT_TEAM`, `IC_BUNDLE_ID_PREFIX` (free teams need a unique bundle id) and, to reach a local backend from a phone, `API_BASE_URL = http:/$()/<your Mac's LAN IP>:8080` (`/$()/` because `//` starts an xcconfig comment).
+**Per-machine settings** go in `Config/Overrides.xcconfig` (git-ignored; copy the `.example`): `DEVELOPMENT_TEAM`, `IC_BUNDLE_ID_PREFIX` (free teams need a unique bundle id) and, to reach a local backend from a phone, `API_BASE_URL[config=Local] = http:/$()/<your Mac's LAN IP>:8080` (`/$()/` because `//` starts an xcconfig comment). Overrides is included by every configuration: keep the `[config=Local]` condition, or Staging and Prod builds would use the LAN address too. Server URLs stay in the committed xcconfigs (D54). The team is not in `project.pbxproj`: a value set there on the target overrides every xcconfig, so Overrides would be ignored. Picking a **Team** in Xcode's Signing & Capabilities writes it back into the project file; change it in Overrides instead (and drop it from the diff if Xcode added it). Your team id is the `OU` of your signing certificate: `security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject`.
 
 **Toolchain:** Xcode 26+. If `xcode-select -p` points at the Command Line Tools, prefix commands with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (or run `sudo xcode-select -s /Applications/Xcode.app`). On first open, Xcode asks to **Trust & Enable** the OpenAPIGenerator plugin.
 
-**Free Apple account (D14):** simulator works without limits. Running on your own iPhone uses a personal team, and the provisioning profile expires every 7 days, so rebuild from Xcode. Steps: add your Apple ID in Xcode → Settings → Accounts; put your team id and a unique `IC_BUNDLE_ID_PREFIX` in `Overrides.xcconfig`; for the Local backend also set your Mac's LAN `API_BASE_URL` and run the API with `BIND_ADDR=0.0.0.0:8080`; select your iPhone and run `IdleCrafter (Local)`; on the phone, trust the developer in Settings → General → VPN & Device Management, and allow Local Network access when asked. No push notifications, Sign in with Apple, App Attest, TestFlight or iCloud capabilities. Don't add their entitlements.
+**Free Apple account (D14):** simulator works without limits. Running on your own iPhone uses a personal team, and the provisioning profile expires every 7 days, so rebuild from Xcode. Steps: add your Apple ID in Xcode → Settings → Accounts; put your team id and a unique `IC_BUNDLE_ID_PREFIX` in `Overrides.xcconfig`; for the Local backend also set your Mac's LAN `API_BASE_URL[config=Local]` and run the API with `BIND_ADDR=0.0.0.0:8080`; select your iPhone and run `IdleCrafter (Local)`; on the phone, trust the developer in Settings → General → VPN & Device Management, and allow Local Network access when asked. No push notifications, Sign in with Apple, App Attest, TestFlight or iCloud capabilities. Don't add their entitlements.
 
 ## 4. Networking
 

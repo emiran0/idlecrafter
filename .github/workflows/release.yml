@@ -132,8 +132,8 @@ jobs:
           audience: ${{ vars.TS_OIDC_AUDIENCE }}
           tags: tag:ci
           version: ${{ env.TAILSCALE_VERSION }}
-      # No public URL until the domain is set (D20): deploy.sh's own healthcheck and
-      # automatic rollback decide success.
+      # deploy.sh's own healthcheck and automatic rollback decide success (the public
+      # URL, D54, adds Caddy and DNS, which a release doesn't change).
       - name: Deploy
         env:
           TAG: ${{ github.ref_name }}

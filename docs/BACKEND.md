@@ -144,7 +144,7 @@ outbox(id, topic, payload jsonb, created_at, delivered_at)   -- topics `player.<
 ```
 DATABASE_URL, DATABASE_MAX_CONNECTIONS
 BIND_ADDR=0.0.0.0:8080, METRICS_ADDR=127.0.0.1:9090
-PUBLIC_BASE_URL, ASSET_BASE_URL               # domain pending (D20)
+PUBLIC_BASE_URL, ASSET_BASE_URL               # prod: https://idlecrafter.rezflixtv.com (D54)
 TRUSTED_PROXIES=<caddy ip/cidr>               # only these may set X-Forwarded-For
 MAILER=log|smtp                               # smtp needs the SMTP_* values and MAIL_FROM (D51)
 SMTP_HOST, SMTP_PORT=465, SMTP_TLS=implicit|starttls|none, SMTP_USER, SMTP_PASSWORD, MAIL_FROM

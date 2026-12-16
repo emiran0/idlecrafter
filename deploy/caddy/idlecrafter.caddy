@@ -1,10 +1,17 @@
-# Import into your existing Caddyfile once the domain is set (D20, INFRA §7):
-#   import /path/to/idlecrafter.caddy
-# with IDLECRAFTER_DOMAIN in Caddy's environment. The API joins `caddy_default` under the
-# alias `idlecrafter-api` (deploy/compose.prod.yml). Icons (/assets) are served by the API
-# with immutable cache headers (D52); WebSocket upgrades pass through reverse_proxy.
-{$IDLECRAFTER_DOMAIN} {
+# The prod site block in the VPS's existing Caddyfile (/home/<you>/caddy/Caddyfile, bind-mounted
+# into the `caddy` container; runbook 6.6, D54). Paste it there; the host name is written out
+# rather than read from Caddy's environment, so adding it is a reload, not a container restart.
+# The API joins `caddy_default` under the alias `idlecrafter-api` (deploy/compose.prod.yml).
+# Icons (/assets) are served by the API with immutable cache headers (D52); WebSocket upgrades
+# pass through reverse_proxy. The certificate comes by Cloudflare DNS-01, like the other sites
+# on that Caddy (custom image with the cloudflare DNS module, CLOUDFLARE_API_TOKEN in its env).
+idlecrafter.rezflixtv.com {
 	encode zstd gzip
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	reverse_proxy idlecrafter-api:8080
+
+	tls {
+		dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+		resolvers 1.1.1.1
+	}
 }

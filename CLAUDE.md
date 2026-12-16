@@ -75,6 +75,6 @@ iOS: open `ios/IdleCrafter.xcodeproj`, scheme `IdleCrafter (Local)`.
 
 ## Pending external decisions (build around them, don't block)
 
-- **Domain**: not chosen. Use `PUBLIC_BASE_URL` / `ASSET_BASE_URL` env vars; staging uses the Tailscale `*.ts.net` name.
+- **Domain**: temporary `idlecrafter.rezflixtv.com` (D54) until the game has its own. Keep using `PUBLIC_BASE_URL` / `ASSET_BASE_URL` env vars so a move stays configuration only; staging uses the Tailscale `*.ts.net` name.
 - **Email provider**: Resend over SMTP (D51), from `rezflixtv.com` until the game has its own domain. `MAILER=log` (codes printed to logs) in dev and staging.
 - **Apple Developer**: free account. No Sign in with Apple, push, App Attest, TestFlight yet.

@@ -1,8 +1,8 @@
 #include "Base.xcconfig"
 
-// The domain is pending (D20).
+// Temporary domain on rezflixtv.com until the game has its own (D54).
 IC_CONFIGURATION = Prod
-API_BASE_URL = https:/$()/api.idlecrafter.invalid
+API_BASE_URL = https:/$()/idlecrafter.rezflixtv.com
 INFOPLIST_FILE = Config/Info.plist
 SWIFT_OPTIMIZATION_LEVEL = -O
 SWIFT_COMPILATION_MODE = wholemodule

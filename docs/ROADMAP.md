@@ -109,7 +109,7 @@ Docs: SECURITY §2, INFRA §7
 
 ## v2 backlog
 - Push notifications (craft finished, friend request), Live Activities and widgets
-- App Attest anti-cheat, TestFlight and App Store
+- App Attest anti-cheat, App Store release (TestFlight builds started with 0.14.0)
 - Admin web panel, chat word filter, global moderation tools UI
 - Friend profiles, DMs, friend activity feed, gifting
 - Idle "hunts" (auto-repeat fights), dungeons and bosses, more biomes

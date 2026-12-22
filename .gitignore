@@ -26,3 +26,7 @@ DerivedData/
 .idea/
 .vscode/
 *.swp
+
+# Owner's working files, not public yet: privacy policy draft and personal to-do list
+/site/
+/TODO.md

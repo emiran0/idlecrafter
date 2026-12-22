@@ -36,7 +36,7 @@ Read this before touching auth, anything economic (gold, items, market), chat, o
 - Every quantity is `Quantity(NonZeroU32)` or bounded. Gold is `Gold(i64)` and built only through checked constructors. Prices are bounded by `config.market.max_unit_price`.
 - All strings have maximum lengths. Content keys are checked against the loaded content, never trusted.
 - Request body limit is 16 KiB by default (larger only where justified). JSON depth is limited by serde defaults.
-- Every economic change happens in one transaction with locks (see `BACKEND.md §6`) and writes `audit_log` with `request_id`.
+- Every economic change happens in one transaction with locks (see `BACKEND.md §6`) and writes `audit_log` with `request_id`. Rows are never edited, and are deleted after 12 months (D61).
 - Untradable items are rejected by the market at both the API and domain layers.
 - Idempotency keys stop double submits from flaky mobile networks.
 
@@ -51,6 +51,21 @@ Read this before touching auth, anything economic (gold, items, market), chat, o
 - **Deploy access** (D52, INFRA §4): CI joins the tailnet only for the deploy job, as an ephemeral `tag:ci` node authenticated by GitHub OIDC (no stored Tailscale secret). The tailnet policy lets `tag:ci` reach TCP 22 on the two deploy hosts' Tailscale IPs and TCP 443 on the staging sidecar (the smoke test), nothing else (the hosts themselves stay untagged, so their existing access is unchanged; the default allow-all rule is replaced by explicit grants with policy tests). Each host has its own deploy key, pinned by `authorized_keys` to `deploy.sh` (`deploy <validated tag>`, `rollback`, `status`; no PTY or forwarding), and host keys are pinned in `known_hosts`. A leaked key or workflow can redeploy a published release, nothing more. Prod needs the owner's approval in the `production` environment.
 - The `deploy` user is in the `docker` group (root-equivalent); only the forced-command key may log in as it from CI. The Dozzle agent mounts the Docker socket read-only and listens only on the VPS's tailnet address (reachable from the owner's own devices, not from CI).
 - Backups are encrypted (restic) and sent to an **append-only** REST server, so the VPS can't delete them; retention runs on the home Docker LXC that hosts the REST server. Restores are tested monthly into a scratch database (`INFRA.md` §5).
+
+**How long personal data is kept** (the privacy policy must say the same; D61). `db::housekeeping` deletes it unless noted:
+
+| Data | Kept for |
+|---|---|
+| Account, game state | Until the player deletes the account (§2: anonymised, not erased) |
+| Trades, sanctions | Kept, under the anonymised account |
+| Sessions (user agent, keyed IP hash) | 7 days after the refresh token expires, so up to 37 days after the last refresh |
+| Email codes (hashed) | 1 day after they expire |
+| Chat messages and their reports | 30 days, longer while a report is open |
+| Fight reports | 7 days |
+| `audit_log` | 12 months |
+| Container logs | Rotated by size (5 × 20 MB per container), not by age |
+| Encrypted backups | 7 daily, 4 weekly, 6 monthly: up to about 7 months |
+| Mails at Resend | 30 days, in the US (Resend's own policy) |
 
 ## 5. PR checklists
 

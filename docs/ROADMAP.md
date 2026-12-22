@@ -81,6 +81,7 @@ Docs: IOS, DESIGN_UI
 ## Phase 11: Hardening
 - [x] Full `/security-review`, threat model update, load test on VPS-sized limits, index tuning (SECURITY §7, BACKEND §9)
 - [x] `admin-cli`: reports, sanctions, trade reversal, grants, session revoke, `mail test` (INFRA §8, D46, D47)
+- [x] Action history deleted after 12 months (2026-12-23, D61)
 - [x] `backend/Dockerfile` brought forward from Phase 12 for the load test (D48)
 - **Done when:** no high or critical findings are open and the performance targets in BACKEND §8 are met.
 
@@ -109,7 +110,7 @@ Docs: SECURITY §2, INFRA §7
 
 ## v2 backlog
 - Push notifications (craft finished, friend request), Live Activities and widgets
-- App Attest anti-cheat, App Store release (TestFlight builds started with 0.14.0)
+- App Attest anti-cheat, App Store release (TestFlight builds started with 0.14.0; needs the privacy policy page and its `PRIVACY_POLICY_URL`, and the game's own domain first)
 - Admin web panel, chat word filter, global moderation tools UI
 - Friend profiles, DMs, friend activity feed, gifting
 - Idle "hunts" (auto-repeat fights), dungeons and bosses, more biomes

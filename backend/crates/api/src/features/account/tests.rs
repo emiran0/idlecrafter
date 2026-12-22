@@ -1,6 +1,7 @@
 use axum::http::{Method, StatusCode};
 use serde_json::json;
 
+use crate::core::clock::Clock;
 use crate::test_support::{IP, PASSWORD, TestApp, email};
 
 const MIGRATOR: &sqlx::migrate::Migrator = &db::MIGRATOR;
@@ -148,4 +149,37 @@ async fn authenticated_calls_are_limited_per_user(pool: db::PgPool) {
     app.get("/v1/me", &token)
         .await
         .assert_problem(StatusCode::TOO_MANY_REQUESTS, "rate_limited");
+}
+
+/// The privacy policy promises this (D61).
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn action_history_is_deleted_after_a_year(pool: db::PgPool) {
+    let app = TestApp::new(pool);
+    let day = 86_400;
+    app.register("alice").await;
+    app.advance(day);
+    app.register("bob").await;
+    let count = || async {
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM audit_log")
+            .fetch_one(&app.pool)
+            .await
+            .unwrap()
+    };
+    assert_eq!(count().await, 2);
+    let purge = || async {
+        db::housekeeping::run(&app.pool, app.clock.now())
+            .await
+            .unwrap()
+            .unwrap()
+            .audit_log
+    };
+    // Alice's entry is exactly a year old: still kept.
+    app.advance((db::housekeeping::AUDIT_RETENTION_DAYS - 1) * day);
+    assert_eq!(purge().await, 0);
+    app.advance(1);
+    assert_eq!(purge().await, 1, "only alice's entry");
+    assert_eq!(count().await, 1);
+    app.advance(day);
+    assert_eq!(purge().await, 1, "bob's follows a day later");
+    assert_eq!(count().await, 0);
 }

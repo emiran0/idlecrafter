@@ -214,6 +214,19 @@ struct GameStoreTests {
         #expect(wait > GameStore.retryDelay - 1 && wait <= GameStore.retryDelay, "failed: try again later")
     }
 
+    @Test func aSuccessfulActionEndsTheRetryWait() async {
+        let store = GameStore(service: FailingService())
+        store.watchProduction(true)
+        await store.sync()
+        #expect((store.resyncDelay() ?? 0) > GameStore.retryDelay - 1)
+        var state = StateFixture.state()
+        state.serverTime = Date()
+        state.instances = [state.instances[0]]
+        state.instances[0].nextTickAt = Date().addingTimeInterval(3)
+        store.apply(state: state, events: [])
+        #expect((store.resyncDelay() ?? 99) <= GameStore.productionFloor)
+    }
+
     @Test func aFailedFirstSyncIsRetriedWhileWatched() async {
         let store = GameStore(service: FailingService())
         await store.sync()

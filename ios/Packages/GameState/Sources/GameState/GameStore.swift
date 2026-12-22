@@ -47,7 +47,7 @@ public final class GameStore {
     @ObservationIgnored private var active = true
     /// Local time the last request for the state started, or a gameplay response arrived.
     @ObservationIgnored private var lastRequestAt: Date?
-    /// Local time the last sync failed, until one succeeds.
+    /// Local time the last sync failed, until the server answers anything.
     @ObservationIgnored private var failedAt: Date?
     /// Recently applied event batches (with the local time they arrived): the server echoes
     /// our own requests' events over the socket, and those need no second fetch. They expire
@@ -111,7 +111,6 @@ public final class GameStore {
         do {
             let response = try await service.state()
             guard started == generation else { return }
-            failedAt = nil
             let at = Date()
             apply(
                 state: response.state, events: GameEvent.decode(response.events, at: at), at: at,
@@ -135,6 +134,8 @@ public final class GameStore {
     /// `requestedAt`: when the sync that brought it started, so slow requests don't push the
     /// next one past a roll.
     public func apply(state: StateView, events: [GameEvent], at: Date = Date(), requestedAt: Date? = nil) {
+        // Any answer means the server is reachable again: back to the normal rhythm.
+        failedAt = nil
         // An older response finishing late must not roll the state back.
         if let current = snapshot?.raw, state.settledAt < current.settledAt { return }
         snapshot = PlayerSnapshot(state, receivedAt: at)

@@ -307,6 +307,28 @@ struct GameStoreTests {
         #expect(job.projected(at: f.date(from: "2027-01-01T11:00:00Z")!).done == 1, "before the start")
     }
 
+    @Test func queuedJobsAddUp() throws {
+        let snap = PlayerSnapshot(StateFixture.state())
+        var forge = try #require(snap.instance(2))
+        let f = ISO8601DateFormatter()
+        // One job: 11:59:58 + 2 units left × 4 s.
+        #expect(forge.queueEndsAt == f.date(from: "2027-01-01T12:00:06Z"))
+        // Two more wait: 100 × 10 s and 5 × 60 s. Their own start times mean nothing yet.
+        var second = forge.queue[0]
+        (second.id, second.count, second.done, second.unitSeconds, second.unitStartedAt) = (10, 100, 0, 10, .distantPast)
+        var third = second
+        (third.id, third.count, third.unitSeconds) = (11, 5, 60)
+        forge.queue += [second, third]
+        #expect(second.timeLeft == 1000)
+        #expect(forge.queueEndsAt == f.date(from: "2027-01-01T12:21:46Z"))
+        // The head's units finishing doesn't move the end.
+        forge.queue[0].done = 2
+        forge.queue[0].unitStartedAt = try #require(f.date(from: "2027-01-01T12:00:02Z"))
+        #expect(forge.queueEndsAt == f.date(from: "2027-01-01T12:21:46Z"))
+        forge.queue = []
+        #expect(forge.queueEndsAt == nil)
+    }
+
     @Test func levelProgressComesFromTheServer() {
         let snap = PlayerSnapshot(StateFixture.state())
         #expect(snap.levelProgress("mining") == 0.25, "150 XP between 100 and 300")

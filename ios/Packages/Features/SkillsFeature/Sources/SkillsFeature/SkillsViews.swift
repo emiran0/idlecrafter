@@ -391,6 +391,11 @@ struct StationRow: View {
             ForEach(Array(instance.queue.enumerated()), id: \.element.id) { index, job in
                 JobRow(station: instance.id, job: job, isHead: index == 0, snapshot: snapshot, runner: runner)
             }
+            if instance.queue.count > 1, let end = instance.queueEndsAt {
+                TimeLeftLine(Text("Whole queue done in"), end: end, skew: snapshot.clockSkew)
+                    .padding(.horizontal, 10)
+                    .accessibilityIdentifier("station.queue.left.\(instance.key)")
+            }
             // The free places in the queue.
             if slots > instance.queue.count {
                 HStack(spacing: 6) {
@@ -420,17 +425,23 @@ struct JobRow: View {
             PixelIcon(key: output, size: 30)
             if isHead {
                 // Units roll over locally between syncs (D49); the server's counts win at the next one.
-                TimelineView(TurnoverSchedule(job, skew: snapshot.clockSkew)) { ctx in
-                    let p = job.projected(at: snapshot.serverNow(ctx.date))
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("\(content.name(output)) \(p.done)/\(job.count)").font(.game(.callout))
-                        TimedProgressBar(start: p.unitStart, end: p.unitEnd, skew: snapshot.clockSkew)
+                VStack(alignment: .leading, spacing: 4) {
+                    TimelineView(TurnoverSchedule(job, skew: snapshot.clockSkew)) { ctx in
+                        let p = job.projected(at: snapshot.serverNow(ctx.date))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(content.name(output)) \(p.done)/\(job.count)").font(.game(.callout))
+                            TimedProgressBar(start: p.unitStart, end: p.unitEnd, skew: snapshot.clockSkew)
+                        }
+                    }
+                    if job.count > 1 {
+                        TimeLeftLine(Text("Batch done in"), end: job.endsAt, skew: snapshot.clockSkew)
+                            .accessibilityIdentifier("job.left")
                     }
                 }
             } else {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(content.name(output)) \(job.done)/\(job.count)").font(.game(.callout))
-                    Text("Waiting").font(.game(.caption)).foregroundStyle(Palette.textSecondary)
+                    Text("Waiting · takes \(Format.duration(job.timeLeft))").font(.game(.caption)).foregroundStyle(Palette.textSecondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -444,6 +455,7 @@ struct JobRow: View {
             .accessibilityLabel(Text("Cancel \(content.name(output)); unmade units are refunded"))
         }
         .padding(.leading, 6)
+        .padding(.vertical, 4)
         .panel(.well, padding: 4)
     }
 }

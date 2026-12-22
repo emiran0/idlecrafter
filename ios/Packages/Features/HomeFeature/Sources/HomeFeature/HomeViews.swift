@@ -264,11 +264,19 @@ private struct AnvilSection: View {
                     HStack(spacing: 12) {
                         ItemTile(key: out, size: 32)
                         // The unit in progress, rolling over locally between syncs (D49).
-                        TimelineView(TurnoverSchedule(j.job, skew: snapshot.clockSkew)) { ctx in
-                            let p = j.job.projected(at: snapshot.serverNow(ctx.date))
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("\(content.name(out)) \(p.done)/\(j.job.count)").font(.game(.callout))
-                                TimedProgressBar(start: p.unitStart, end: p.unitEnd, skew: snapshot.clockSkew)
+                        VStack(alignment: .leading, spacing: 4) {
+                            TimelineView(TurnoverSchedule(j.job, skew: snapshot.clockSkew)) { ctx in
+                                let p = j.job.projected(at: snapshot.serverNow(ctx.date))
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("\(content.name(out)) \(p.done)/\(j.job.count)").font(.game(.callout))
+                                    TimedProgressBar(start: p.unitStart, end: p.unitEnd, skew: snapshot.clockSkew)
+                                }
+                            }
+                            if j.job.count > 1 {
+                                TimeLeftLine(Text("Batch done in"), end: j.job.endsAt, skew: snapshot.clockSkew)
+                            }
+                            if j.station.queue.count > 1, let end = j.station.queueEndsAt {
+                                TimeLeftLine(Text("Whole queue done in"), end: end, skew: snapshot.clockSkew)
                             }
                         }
                     }

@@ -108,13 +108,22 @@ extension InstanceView {
         let passed = (now.timeIntervalSince(next) / length).rounded(.down) + 1
         return next.addingTimeInterval(passed * length)
     }
+
+    /// Server time a station's last queued job ends; `nil` with an empty queue. Unit times are
+    /// fixed when a job is queued and each job starts the moment the one before it ends.
+    public var queueEndsAt: Date? {
+        guard let head = queue.first else { return nil }
+        return queue.dropFirst().reduce(head.endsAt) { $0.addingTimeInterval($1.timeLeft) }
+    }
 }
 
 extension JobView {
     /// Server time the unit in progress ends (head job only).
     public var unitEndsAt: Date { unitStartedAt.addingTimeInterval(TimeInterval(unitSeconds)) }
     /// Server time the whole job ends (head job only).
-    public var endsAt: Date { unitStartedAt.addingTimeInterval(TimeInterval(unitSeconds * max(count - done, 0))) }
+    public var endsAt: Date { unitStartedAt.addingTimeInterval(timeLeft) }
+    /// Seconds its unfinished units take, from the start of the unit in progress.
+    public var timeLeft: TimeInterval { TimeInterval(unitSeconds * max(count - done, 0)) }
 
     /// The head job as it stands at server time `now`: units the server will have finished by
     /// then are counted, and the bar runs over the current unit. Display only (D49): the next

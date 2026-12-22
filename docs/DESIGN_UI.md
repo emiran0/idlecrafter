@@ -59,7 +59,7 @@ cargo run -p content -- seed-icons --out ios/IdleCrafter/Resources/IconSeed   # 
 | Tab | Contents |
 |---|---|
 | **Home** | Workshop scene with gold, total level and energy; the current quest; running producers as working tools (the first 4, then "Show all"; a tap opens the skill); what is being crafted; the 8 biggest stacks and "Open inventory". The clock button at the top left opens recent events |
-| **Skills** | A door per skill (scene, level plate, XP bar) → scene header with level and XP; producers (lever, rate, storage, next roll); stations (queue); recipes (sheet: list → detail with inputs, outputs, time, count and a pinned Queue button); equipment; the bag button opens that skill's items |
+| **Skills** | A door per skill (scene, level plate, XP bar) → scene header with level and XP; producers (lever, rate, storage, next roll); stations (queue, with the time left for the batch and, with several jobs, for all of them; Home shows the same); recipes (sheet: list → detail with inputs, outputs, time, count and a pinned Queue button); equipment; the bag button opens that skill's items |
 | **Combat** | Energy and loadout; biome cards with their scene (locked ones are grey with the reason) → difficulty, costs, monsters, Fight → battle → loot |
 | **Market** | Browse and search, item detail with price history, new listing (**+**, or from an inventory item), my listings |
 | **Social** | Chat (long-press a message: Copy, Add as a friend, Mute, Report), friends (requests and list), leaderboard (refreshes on appear after 30 s) |

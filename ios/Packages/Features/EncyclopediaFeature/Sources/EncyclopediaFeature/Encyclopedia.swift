@@ -94,6 +94,7 @@ public struct EncyclopediaView: View {
                     .panel(padding: 8)
                 }
                 .buttonStyle(.card)
+                .accessibilityIdentifier("encyclopedia.row.\(row.key)")
             }
         }
         .navigationDestination(for: EntryRoute.self) { EntryScreen(key: $0.key) }
@@ -148,6 +149,9 @@ struct EntryScreen: View {
         } content: {
             HStack(alignment: .top, spacing: 16) {
                 PixelIcon(key: content.iconKey(key), size: 96).padding(6).plate(.well)
+                    .accessibilityElement()
+                    .accessibilityLabel(Text(verbatim: content.name(key)))
+                    .accessibilityIdentifier("encyclopedia.entry.\(key)")
                 if let d = content.entry(key)?.raw["description"]?.stringValue, !d.isEmpty {
                     Text(verbatim: d).font(.game(.callout))
                 }
@@ -172,6 +176,7 @@ struct EntryScreen: View {
             .frame(minHeight: 36)
         }
         .buttonStyle(.card)
+        .accessibilityIdentifier("encyclopedia.link.\(k)")
     }
 
     @ViewBuilder

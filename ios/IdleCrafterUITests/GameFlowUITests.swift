@@ -135,6 +135,40 @@ final class GameFlowUITests: XCTestCase {
         XCTAssertTrue(["Victory!", "Defeated"].contains(result.label), result.label)
     }
 
+    /// Profile → Encyclopaedia → an entry → one of its materials, then back the same way.
+    @MainActor
+    func testEncyclopediaLinks() throws {
+        try XCTSkipUnless(UITest.liveBackend, "needs a local backend (ios/scripts/ui-backend.sh)")
+        let app = UITest.launch()
+        UITest.register(app)
+        app.buttons["profile"].tap()
+        let encyclopedia = app.buttons["profile.encyclopedia"]
+        UITest.scrollTo(encyclopedia, in: app)
+        encyclopedia.tap()
+
+        let equipment = app.buttons["Equipment"]
+        XCTAssertTrue(equipment.waitForExistence(timeout: 5))
+        equipment.tap()
+        let row = app.buttons["encyclopedia.row.mining.pickaxe"]
+        UITest.scrollTo(row, in: app)
+        row.tap()
+        let pickaxe = app.descendants(matching: .any)["encyclopedia.entry.mining.pickaxe"]
+        XCTAssertTrue(pickaxe.waitForExistence(timeout: 5), "the entry's page didn't open")
+
+        let material = app.buttons["encyclopedia.link.mining.stone"].firstMatch
+        UITest.scrollTo(material, in: app)
+        material.tap()
+        let stone = app.descendants(matching: .any)["encyclopedia.entry.mining.stone"]
+        XCTAssertTrue(stone.waitForExistence(timeout: 5), "the material's page didn't open")
+
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(pickaxe.waitForExistence(timeout: 5))
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(encyclopedia.waitForExistence(timeout: 5))
+    }
+
     /// Waits for Home's claim button. Production only shows up when the state is read again
     /// (settle on read, no polling), so the app goes to the background and back now and then:
     /// returning to the foreground syncs (IOS §5).

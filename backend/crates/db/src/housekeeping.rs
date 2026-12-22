@@ -10,6 +10,13 @@ pub const BATTLE_RETENTION_DAYS: i64 = 7;
 /// Chat messages are kept this long, unless under an open report (D41).
 pub const CHAT_RETENTION_DAYS: i64 = 30;
 
+/// The action history (`audit_log`) is kept this long, as the privacy policy says (D61).
+pub const AUDIT_RETENTION_DAYS: i64 = 365;
+
+/// Most audit rows looked at per run, oldest first. The table has no index on `created_at`
+/// alone, so the purge walks the primary key instead of scanning everything every 10 minutes.
+const AUDIT_BATCH: i64 = 10_000;
+
 /// Arbitrary constant identifying the housekeeping advisory lock.
 const LOCK_KEY: i64 = 0x1d1e_c4af_0001;
 
@@ -24,6 +31,7 @@ pub struct Purged {
     pub ws_tickets: u64,
     pub chat_messages: u64,
     pub apple_nonces: u64,
+    pub audit_log: u64,
 }
 
 /// Deletes expired rows. Returns `None` if another instance holds the lock.
@@ -108,6 +116,16 @@ async fn purge(conn: &mut sqlx::PgConnection, now: OffsetDateTime) -> Result<Pur
         .execute(&mut *conn)
         .await?
         .rows_affected();
+    // Ids follow insertion order, so the oldest rows are the lowest ids.
+    let audit_log = sqlx::query!(
+        "DELETE FROM audit_log
+         WHERE id IN (SELECT id FROM audit_log ORDER BY id LIMIT $2) AND created_at < $1",
+        now - Duration::days(AUDIT_RETENTION_DAYS),
+        AUDIT_BATCH
+    )
+    .execute(&mut *conn)
+    .await?
+    .rows_affected();
     Ok(Purged {
         idempotency_keys,
         sessions,
@@ -118,5 +136,6 @@ async fn purge(conn: &mut sqlx::PgConnection, now: OffsetDateTime) -> Result<Pur
         ws_tickets,
         chat_messages,
         apple_nonces,
+        audit_log,
     })
 }

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM audit_log\n         WHERE id IN (SELECT id FROM audit_log ORDER BY id LIMIT $2) AND created_at < $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e1cb1d0985a4126f63f5d0e187e865ecc7b875af8dd5c973cdd1a7b20ee042d3"
+}

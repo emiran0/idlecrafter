@@ -3,9 +3,10 @@
 use axum::extract::State;
 use axum::http::StatusCode;
 
+use super::apple;
 use super::dto::{
-    ForgotPasswordRequest, LoginRequest, RefreshRequest, RegisterRequest, ResetPasswordRequest,
-    VerifyEmailRequest,
+    AppleRequest, ForgotPasswordRequest, LoginRequest, RefreshRequest, RegisterRequest,
+    ResetPasswordRequest, VerifyEmailRequest,
 };
 use super::service;
 use crate::core::error::{ApiError, Problem};
@@ -46,6 +47,25 @@ pub async fn login(
     Json(req): Json<LoginRequest>,
 ) -> Result<axum::Json<TokenPair>, ApiError> {
     service::login(&state, &ctx, req).await.map(axum::Json)
+}
+
+/// Sign in with Apple. Connects to the account with the same verified email, or creates one.
+#[utoipa::path(post, path = "/v1/auth/apple", tag = "auth",
+    request_body = AppleRequest,
+    responses(
+        (status = 200, body = TokenPair),
+        (status = 403, description = "`apple_invalid` (bad, old or already used Apple sign-in), `account_suspended`", body = Problem),
+        (status = 409, description = "`username_required` (new player: repeat with a username, the Apple sign-in stays valid), `username_taken`, `email_taken` (that account's email isn't verified, or it has another Apple identity)", body = Problem),
+        (status = 422, description = "`invalid_username`, `reserved_username`, `invalid_email`, `apple_email_missing`", body = Problem),
+        (status = 429, description = "`rate_limited` (class `auth`)", body = Problem),
+        (status = 503, description = "`apple_unavailable`", body = Problem),
+    ))]
+pub async fn apple(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Json(req): Json<AppleRequest>,
+) -> Result<axum::Json<TokenPair>, ApiError> {
+    apple::sign_in(&state, &ctx, req).await.map(axum::Json)
 }
 
 /// Swap a refresh token for a new pair. Reusing a rotated token revokes the whole family.

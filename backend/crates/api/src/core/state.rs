@@ -6,6 +6,7 @@ use auth::password::Hasher;
 use auth::throttle::{FailureBackoff, RateLimiter};
 use tokio::sync::Semaphore;
 
+use super::apple::Apple;
 use super::bundle::ContentBundle;
 use super::cache::TtlCache;
 use super::clock::Clock;
@@ -27,6 +28,7 @@ pub struct Inner {
     pub bundle: Arc<ContentBundle>,
     pub clock: Arc<dyn Clock>,
     pub mailer: Arc<dyn Mailer>,
+    pub apple: Apple,
     pub hasher: Arc<Hasher>,
     pub hash_permits: Semaphore,
     pub limiters: Limiters,
@@ -89,6 +91,7 @@ pub struct Parts {
     pub bundle: Arc<ContentBundle>,
     pub clock: Arc<dyn Clock>,
     pub mailer: Arc<dyn Mailer>,
+    pub apple: Apple,
     pub hasher: Arc<Hasher>,
 }
 
@@ -104,6 +107,7 @@ impl AppState {
             bundle: p.bundle,
             clock: p.clock,
             mailer: p.mailer,
+            apple: p.apple,
             hasher: p.hasher,
             hash_permits,
             limiters,

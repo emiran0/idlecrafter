@@ -1,6 +1,7 @@
 //! Shared plumbing for every feature: config, clock, errors, extractors, mailer, rate
 //! limits and the application state.
 
+pub mod apple;
 pub mod bundle;
 pub mod cache;
 pub mod clock;

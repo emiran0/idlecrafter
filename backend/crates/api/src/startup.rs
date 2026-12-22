@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use secrecy::ExposeSecret;
 
+use crate::core::apple::{Apple, LiveAppleHttp};
 use crate::core::bundle::ContentBundle;
 use crate::core::clock::{Clock, SystemClock};
 use crate::core::config::{Config, MailerKind};
@@ -89,6 +90,19 @@ pub async fn build_state(config: Config, migrate: bool) -> Result<AppState, Stri
             Arc::new(SmtpMailer::new(smtp)?)
         }
     };
+    let apple_key = match &config.apple {
+        Some(a) => Some(Arc::new(
+            auth::apple::ClientKey::new(
+                a.private_key.expose_secret(),
+                &a.client_id,
+                &a.team_id,
+                &a.key_id,
+            )
+            .map_err(|_| "config: APPLE_PRIVATE_KEY: not a .p8 key from Apple")?,
+        )),
+        None => None,
+    };
+    let apple = Apple::new(apple_key, Arc::new(LiveAppleHttp::new()?));
     let hasher = Arc::new(auth::password::Hasher::new().map_err(|e| e.to_string())?);
     let rules = Arc::new(content.rules()?);
     let bundle = Arc::new(
@@ -104,6 +118,7 @@ pub async fn build_state(config: Config, migrate: bool) -> Result<AppState, Stri
         bundle,
         clock,
         mailer,
+        apple,
         hasher,
     }))
 }

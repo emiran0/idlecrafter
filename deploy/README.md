@@ -697,6 +697,42 @@ Prod is served at `https://idlecrafter.rezflixtv.com` until the game has its own
 5. **App**: `ios/Config/Prod.xcconfig` has the same URL; the **IdleCrafter (Prod)** scheme builds against it.
    Prod and Staging share a bundle id, so delete the app from the phone when switching between them.
 
+### 6.7 Sign in with Apple (D59)
+
+Until these values are set, the button in the app answers "isn't available right now"; everything else works.
+Release the server before you install an app version that has the button.
+At [developer.apple.com/account](https://developer.apple.com/account) → **Certificates, Identifiers & Profiles**:
+1. **Identifiers** → your App ID (the bundle id: `IC_BUNDLE_ID_PREFIX` from `ios/Config/Overrides.xcconfig` + `.app`).
+   Tick **Sign in with Apple** (as a primary App ID) and save. If the App ID isn't there, run the app once from
+   Xcode on your iPhone with your paid team selected through `DEVELOPMENT_TEAM`; Xcode creates it.
+2. **Keys** → **+** → name it, tick **Sign in with Apple** → **Configure** → choose that App ID → **Register** →
+   **Download**. The `.p8` file can be downloaded **once**: keep it in your password manager. Note the **Key ID**.
+3. Your **Team ID** is under **Membership details**.
+4. **Update the compose file on both hosts first**: releases never copy it, and the old one doesn't pass the
+   `APPLE_` values to the server. On your Mac, from the repository folder on an up-to-date `main`:
+   ```bash
+   scp deploy/compose.staging.yml you@docker-lxc:/tmp/
+   scp deploy/compose.prod.yml you@rezflix-relay:/tmp/
+   ```
+   On the Docker LXC, then on the VPS (with `compose.prod.yml`):
+   ```bash
+   sudo install -o deploy -g deploy -m 640 /tmp/compose.staging.yml /opt/idlecrafter/compose.yml
+   ```
+5. Put the four values in `/opt/idlecrafter/.env` on each host (`sudo -u deploy nano /opt/idlecrafter/.env`):
+   ```
+   APPLE_CLIENT_ID=<bundle id>
+   APPLE_TEAM_ID=<team id>
+   APPLE_KEY_ID=<key id>
+   APPLE_PRIVATE_KEY=<the key on one line>
+   ```
+   This prints the key on one line (on your Mac): `grep -v -- ----- AuthKey_*.p8 | tr -d '\n'`.
+   Then `cd /opt/idlecrafter && sudo -u deploy docker compose up -d`. A wrong key stops the server at start
+   with `config: APPLE_PRIVATE_KEY`, so check `docker compose logs api`.
+6. **Services** → **Sign in with Apple for Email Communication** → **Configure**: add the domain `rezflixtv.com` and the
+   sender `noreply@rezflixtv.com`. Without it, code mails to players who hide their email never arrive.
+7. **Check** on your iPhone: sign in with Apple, pick a name, log out, sign in again. Then delete that account in
+   Profile; IdleCrafter should be gone from Settings → your name → Sign in with Apple.
+
 ## 7. Reference: what lives where
 
 Everything below exists only on the hosts or in the services named, never in this repository. If a host has to
@@ -782,11 +818,12 @@ on `REST_PORT`, `idlecrafter-home-dozzle-1` on `8888`.
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS`, `SMTP_USER` | `smtp.resend.com`, `2465`, empty, `resend` | the VPS blocks 25/465/587 (3.5); `relay timed out` = blocked port |
 | `SMTP_PASSWORD` | the prod Resend API key | |
 | `MAIL_FROM` | `"IdleCrafter <noreply@rezflixtv.com>"` | keep the quotes |
+| `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | from Apple (6.7) | all four, or all empty |
 | `RUST_LOG` | `info` | `debug` temporarily when investigating |
 
 **Staging `/opt/idlecrafter/.env`** (template `deploy/env/staging.env.example`): `IMAGE_TAG`, `POSTGRES_PASSWORD`,
 `IP_HASH_SECRET` (own values, never prod's), `PUBLIC_BASE_URL=https://idlecrafter-staging.<tailnet>.ts.net`,
-`TS_AUTHKEY` (only read on the sidecar's first start), `RUST_LOG`. Mail is always `log` on staging.
+`TS_AUTHKEY` (only read on the sidecar's first start), the four `APPLE_…` values (same as prod), `RUST_LOG`. Mail is always `log` on staging.
 
 **`restic.env`** (VPS and LXC, template `deploy/backup/restic.env.example`):
 `RESTIC_REPOSITORY=rest:http://idlecrafter:<REST password>@docker-lxc:<REST_PORT>/idlecrafter/` and
@@ -809,6 +846,7 @@ cd /opt/idlecrafter && sudo -u deploy docker compose up -d     # recreates only 
 | prod `POSTGRES_PASSWORD`, `IP_HASH_SECRET` | prod `.env` | the `.env` on the VPS is the source; rotate per 8.6 |
 | staging `POSTGRES_PASSWORD`, `IP_HASH_SECRET` | staging `.env` | same |
 | prod Resend API key | prod `.env` | create a new one in Resend, update `.env`, `up -d` |
+| Sign in with Apple key (`.p8`) | both `.env` | Apple lets you download it once: revoke it, make a new one (6.7), update `.env`, `up -d` |
 | `ci-staging`, `ci-prod` private keys | GitHub environment secrets | make a new pair (2.1), replace secret and `authorized_keys` |
 | Dozzle password | `dozzle/users.yml` | regenerate (5.1) |
 | Tailscale sidecar auth key | staging `.env` | one-time; make a new one only when re-creating the sidecar |

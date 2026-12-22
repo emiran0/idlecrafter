@@ -57,7 +57,7 @@ private actor FakeTokens: TokenProvider {
 }
 
 private let base = URL(string: "http://localhost:8080")!
-private let me = #"{"id":"00000000-0000-0000-0000-000000000001","username":"alice","email":"a@b.co","email_verified":false,"created_at":"2027-01-01T12:00:00.123456Z"}"#
+private let me = #"{"id":"00000000-0000-0000-0000-000000000001","username":"alice","email":"a@b.co","email_verified":false,"has_password":true,"apple_connected":false,"created_at":"2027-01-01T12:00:00.123456Z"}"#
 private let problem401 = #"{"type":"/problems/unauthorized","title":"x","status":401,"code":"unauthorized"}"#
 private let problem422 = #"{"type":"/problems/x","title":"x","status":422,"code":"invalid_quantity"}"#
 private let pair = #"{"user_id":"00000000-0000-0000-0000-000000000001","token_type":"Bearer","access_token":"a","access_expires_at":"2027-01-01T12:00:00Z","refresh_token":"r","refresh_expires_at":"2027-02-01T12:00:00Z"}"#

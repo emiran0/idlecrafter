@@ -7,7 +7,7 @@ use axum::http::StatusCode;
 use db::email_codes::{self, Purpose};
 use serde_json::json;
 use sqlx::PgConnection;
-use time::Duration;
+use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 use super::dto::{LoginRequest, RefreshRequest, RegisterRequest, ResetPasswordRequest};
@@ -19,7 +19,7 @@ use crate::core::session::{self, TokenPair, audit, new_id};
 use crate::core::state::AppState;
 use db::sanctions::Kind;
 
-fn identity_error(e: IdentityError) -> ApiError {
+pub(super) fn identity_error(e: IdentityError) -> ApiError {
     let code = match e {
         IdentityError::InvalidUsername => "invalid_username",
         IdentityError::ReservedUsername => "reserved_username",
@@ -48,6 +48,42 @@ fn refresh_invalid() -> ApiError {
     )
 }
 
+pub(super) fn email_taken() -> ApiError {
+    ApiError::new(
+        StatusCode::CONFLICT,
+        "email_taken",
+        "An account with this email already exists",
+    )
+}
+
+pub(super) async fn insert_user(
+    conn: &mut PgConnection,
+    id: Uuid,
+    username: &Username,
+    email: &Email,
+    password_hash: Option<&str>,
+    now: OffsetDateTime,
+) -> Result<(), ApiError> {
+    let new = db::users::NewUser {
+        id,
+        username: username.as_str(),
+        email: email.as_str(),
+        password_hash,
+        created_at: now,
+    };
+    db::users::insert(conn, new)
+        .await
+        .map_err(|e| match db::unique_violation(&e) {
+            Some(db::users::USERNAME_UNIQUE) => ApiError::new(
+                StatusCode::CONFLICT,
+                "username_taken",
+                "Username is already taken",
+            ),
+            Some(db::users::EMAIL_UNIQUE) => email_taken(),
+            _ => e.into(),
+        })
+}
+
 pub async fn register(
     state: &AppState,
     ctx: &Ctx,
@@ -64,32 +100,7 @@ pub async fn register(
     let now = state.clock.now();
     let user_id = new_id(now);
     let mut tx = state.pool.begin().await?;
-    let inserted = db::users::insert(
-        &mut tx,
-        db::users::NewUser {
-            id: user_id,
-            username: username.as_str(),
-            email: email.as_str(),
-            password_hash: &hash,
-            created_at: now,
-        },
-    )
-    .await;
-    if let Err(e) = inserted {
-        return Err(match db::unique_violation(&e) {
-            Some(db::users::USERNAME_UNIQUE) => ApiError::new(
-                StatusCode::CONFLICT,
-                "username_taken",
-                "Username is already taken",
-            ),
-            Some(db::users::EMAIL_UNIQUE) => ApiError::new(
-                StatusCode::CONFLICT,
-                "email_taken",
-                "An account with this email already exists",
-            ),
-            _ => e.into(),
-        });
-    }
+    insert_user(&mut tx, user_id, &username, &email, Some(&hash), now).await?;
     let pair = session::issue(&mut tx, state, ctx, user_id, None).await?;
     let code = new_code(&mut tx, state, user_id, Purpose::VerifyEmail).await?;
     audit(
@@ -126,7 +137,8 @@ pub async fn login(state: &AppState, ctx: &Ctx, req: LoginRequest) -> Result<Tok
         Identifier::Username(u) => db::users::by_username(&mut conn, u).await?,
     };
     drop(conn);
-    let phc = user.as_ref().map(|u| u.password_hash.clone());
+    // No password (D59) answers like no account.
+    let phc = user.as_ref().and_then(|u| u.password_hash.clone());
     let ok = state.verify_password(req.password, phc).await?;
     let Some(user) = user.filter(|_| ok) else {
         state

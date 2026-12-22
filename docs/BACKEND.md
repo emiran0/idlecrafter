@@ -56,8 +56,8 @@ Features don't import each other. Shared needs go into `domain`, `db` or `api::c
 
 | Group | Endpoints |
 |---|---|
-| Auth | `POST /auth/register`, `/auth/login` (`identifier`: email or username; a banned account with the right password gets `403 account_suspended`, D47), `/auth/refresh`, `/auth/logout`, `/auth/logout-all`, `/auth/verify-email`, `/auth/verify-email/resend`, `/auth/password/forgot`, `/auth/password/reset` |
-| Account | `GET /me`, `POST /me/password`, `DELETE /me` |
+| Auth | `POST /auth/register`, `/auth/login` (`identifier`: email or username; a banned account with the right password gets `403 account_suspended`, D47), `/auth/refresh`, `/auth/logout`, `/auth/logout-all`, `/auth/verify-email`, `/auth/verify-email/resend`, `/auth/password/forgot`, `/auth/password/reset`, `/auth/apple` (`identity_token`, `nonce`, `username` only for a new player after `409 username_required`; connects by verified email; D59) |
+| Account | `GET /me` (with `has_password`, `apple_connected`), `POST /me/password`, `DELETE /me` (`password`, or `apple` with a fresh Apple sign-in when connected; D59) |
 | State | `GET /me/state` (settled snapshot: gold, energy, inventory, categories (`xp`, `level`, `level_xp`, `next_level_xp`; D50), instances (with `next_upgrade` cost), equipped, producers, queues, active buffs, quests summary, `combat_stats`; D44) |
 | Content | `GET /content` (authenticated; ETag = hash of the bundle, weak or strong `If-None-Match` → 304). Body `{ version, config, entries: { <kind>: [...] }, icons: { <icon or scene key>: url } }` (every `[[section]]` of the content files; producers are keyed `<equipment>@<tier>`, consumables by their `item`). Icons at `/assets/<hash>.png` (Caddy in prod; the API serves them when `SERVE_ASSETS=true`) |
 | Production | `PATCH /equipment/{id}` `{ enabled }` |
@@ -83,13 +83,16 @@ Features don't import each other. Shared needs go into `domain`, `db` or `api::c
 
 ## 5. Database schema (core)
 
-Migrations live in `backend/crates/db/migrations/` and run at API startup; each phase adds the tables it uses (Phase 3: `users`, `sessions`, `email_codes`, `content_*`, `audit_log`; Phase 4: `players`, `player_rank`, `idempotency_keys`, `outbox`; Phase 5: `battles`; Phase 6: `friend_requests`, `friendships`; Phase 7: `market_listings`, `market_trades`; Phase 8: `chat_messages`, `chat_mutes`, `chat_reports`, `ws_tickets`; Phase 11: `user_sanctions`, trade reversal and report resolution columns, a covering `market_trades_item_idx`). Player data is one jsonb document per player plus projections for anything other features query in SQL (D35); the market adds its own listing/escrow tables in Phase 7. All tables use `snake_case` and `timestamptz`. Primary keys are `uuid` (v7) for users and records, `bigint` identity for high-volume rows.
+Migrations live in `backend/crates/db/migrations/` and run at API startup; each phase adds the tables it uses (Phase 3: `users`, `sessions`, `email_codes`, `content_*`, `audit_log`; Phase 4: `players`, `player_rank`, `idempotency_keys`, `outbox`; Phase 5: `battles`; Phase 6: `friend_requests`, `friendships`; Phase 7: `market_listings`, `market_trades`; Phase 8: `chat_messages`, `chat_mutes`, `chat_reports`, `ws_tickets`; Phase 11: `user_sanctions`, trade reversal and report resolution columns, a covering `market_trades_item_idx`; D59: `apple_identities`, `apple_nonces`). Player data is one jsonb document per player plus projections for anything other features query in SQL (D35); the market adds its own listing/escrow tables in Phase 7. All tables use `snake_case` and `timestamptz`. Primary keys are `uuid` (v7) for users and records, `bigint` identity for high-volume rows.
 
 Migrations must stay **backward compatible for one release**: add tables and columns (with defaults) first; drop or rename them in a later release once no deployed binary uses them. `db::migrate` tolerates migrations the binary doesn't know, so the previous release still starts after an automatic rollback (D52).
 
 ```
 users(id, username citext UNIQUE, email citext UNIQUE NULL, email_verified_at, password_hash NULL,
-      created_at, deleted_at)                             -- email + hash are NULL once deleted (D34)
+      created_at, deleted_at)                             -- email + hash are NULL once deleted (D34);
+                                                          -- hash is `!` when there is no password (D59)
+apple_identities(subject PK, user_id FK UNIQUE, created_at)  -- Apple's `sub`; no Apple tokens stored
+apple_nonces(nonce_hash PK, expires_at)                   -- used sign-ins, until their token expires
 sessions(id, user_id FK, access_hash UNIQUE, access_expires_at, refresh_hash UNIQUE,
          refresh_expires_at, family_id, rotated_at, revoked_at, created_at, user_agent, ip_hash)
                                                           -- INDEX(user_id), INDEX(family_id)
@@ -137,7 +140,7 @@ outbox(id, topic, payload jsonb, created_at, delivered_at)   -- topics `player.<
 - Cross-player operations lock rows **in a fixed order** to avoid deadlocks: friends writes lock both `users` rows by id ascending; the market never locks two players: a request locks its own player row, then listing rows (D40); sellers collect proceeds and returned escrow in their own next request.
 - Second line of defence: `players.gold`/`energy` are copied out of the state with `CHECK ≥ 0`; item quantities are guarded by the engine's `Quantity` newtype and conservation tests (D35).
 - Isolation is `READ COMMITTED` plus explicit locks. Retry once on serialization or deadlock errors.
-- Housekeeping uses one tokio task with `pg_try_advisory_lock`, so only one instance runs it (`db::housekeeping`, every 10 min): purge idempotency keys (> 24 h), sessions (refresh expired > 7 d), codes (expired > 1 d) outbox rows (routed > 1 d, or never routed > 3 d), battles (> 7 d, `BATTLE_RETENTION_DAYS`), expired WS tickets and chat messages (> 30 d, `CHAT_RETENTION_DAYS`, unless under an open report), and marks listings past `expires_at` as `expired` (their escrow returns at the seller's next request).
+- Housekeeping uses one tokio task with `pg_try_advisory_lock`, so only one instance runs it (`db::housekeeping`, every 10 min): purge idempotency keys (> 24 h), sessions (refresh expired > 7 d), codes (expired > 1 d) outbox rows (routed > 1 d, or never routed > 3 d), battles (> 7 d, `BATTLE_RETENTION_DAYS`), expired WS tickets, used Apple nonces (token expired) and chat messages (> 30 d, `CHAT_RETENTION_DAYS`, unless under an open report), and marks listings past `expires_at` as `expired` (their escrow returns at the seller's next request).
 
 ## 7. Configuration (env)
 
@@ -148,6 +151,7 @@ PUBLIC_BASE_URL, ASSET_BASE_URL               # prod: https://idlecrafter.rezfli
 TRUSTED_PROXIES=<caddy ip/cidr>               # only these may set X-Forwarded-For
 MAILER=log|smtp                               # smtp needs the SMTP_* values and MAIL_FROM (D51)
 SMTP_HOST, SMTP_PORT=465, SMTP_TLS=implicit|starttls|none, SMTP_USER, SMTP_PASSWORD, MAIL_FROM
+APPLE_CLIENT_ID, APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY   # Sign in with Apple; all four or none (D59)
 CONTENT_DIR=/app/content
 IP_HASH_SECRET=<≥16 chars>                    # keys sessions.ip_hash (D34)
 SERVE_ASSETS=false                            # true in dev, staging and prod: the API serves /assets/<hash>.png (D52)

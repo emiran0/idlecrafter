@@ -41,3 +41,13 @@ pub struct ResetPasswordRequest {
     pub code: String,
     pub new_password: String,
 }
+
+#[derive(Deserialize, ToSchema)]
+pub struct AppleRequest {
+    /// The identity token from Sign in with Apple.
+    pub identity_token: String,
+    /// The random value whose SHA-256 (lowercase hex) went into the Apple request.
+    pub nonce: String,
+    /// Only for a new account, after `username_required`. Same rules as registration.
+    pub username: Option<String>,
+}

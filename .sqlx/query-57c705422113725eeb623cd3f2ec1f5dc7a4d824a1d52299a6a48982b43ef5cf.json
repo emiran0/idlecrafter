@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM apple_identities a USING users u\n         WHERE u.id = a.user_id AND a.subject = $1 AND u.deleted_at IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "57c705422113725eeb623cd3f2ec1f5dc7a4d824a1d52299a6a48982b43ef5cf"
+}

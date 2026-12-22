@@ -1,9 +1,10 @@
 //! Authentication primitives: Argon2id hashing, identity validation, opaque tokens, email
-//! codes, throttling and client-IP handling (docs/SECURITY.md §2).
+//! codes, Sign in with Apple tokens, throttling and client-IP handling (docs/SECURITY.md §2).
 //!
 //! Must not know about game features. Has no database and no clock: callers pass `now`
 //! (Unix seconds) and persist through the `db` crate.
 
+pub mod apple;
 pub mod code;
 pub mod identity;
 pub mod ip;

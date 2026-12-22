@@ -35,6 +35,15 @@ struct LiveAuthService: AuthService {
         }
     }
 
+    func signInWithApple(_ apple: AppleCredential, username: String?) async throws -> Credentials {
+        let out = try await call {
+            try await client.authApple(
+                body: .json(.init(identityToken: apple.identityToken, nonce: apple.nonce, username: username)))
+        }
+        if case .ok(let r) = out { return Credentials(try r.body.json) }
+        throw AppError(output: out)
+    }
+
     func verifyEmail(code: String) async throws {
         let out = try await call { try await client.authVerifyEmail(body: .json(.init(code: code))) }
         switch out {

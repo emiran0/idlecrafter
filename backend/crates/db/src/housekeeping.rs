@@ -23,6 +23,7 @@ pub struct Purged {
     pub listings_expired: u64,
     pub ws_tickets: u64,
     pub chat_messages: u64,
+    pub apple_nonces: u64,
 }
 
 /// Deletes expired rows. Returns `None` if another instance holds the lock.
@@ -102,6 +103,11 @@ async fn purge(conn: &mut sqlx::PgConnection, now: OffsetDateTime) -> Result<Pur
     .execute(&mut *conn)
     .await?
     .rows_affected();
+    // The token of a used nonce is refused by then anyway.
+    let apple_nonces = sqlx::query!("DELETE FROM apple_nonces WHERE expires_at < $1", now)
+        .execute(&mut *conn)
+        .await?
+        .rows_affected();
     Ok(Purged {
         idempotency_keys,
         sessions,
@@ -111,5 +117,6 @@ async fn purge(conn: &mut sqlx::PgConnection, now: OffsetDateTime) -> Result<Pur
         listings_expired,
         ws_tickets,
         chat_messages,
+        apple_nonces,
     })
 }

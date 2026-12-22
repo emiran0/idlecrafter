@@ -1,3 +1,5 @@
+import AuthenticationServices
+import Core
 import DesignSystem
 import SwiftUI
 
@@ -41,6 +43,7 @@ public struct AuthFlowView: View {
                 .navigationDestination(for: AuthModel.Screen.self) { screen in
                     switch screen {
                     case .register: RegisterView(model: model)
+                    case .chooseName: ChooseNameView(model: model)
                     case .forgot: ForgotPasswordView(model: model)
                     case .reset: ResetPasswordView(model: model)
                     }
@@ -110,6 +113,7 @@ struct LoginView: View {
             }
             .disabled(!model.canLogIn)
             .accessibilityIdentifier("login.submit")
+            AppleButton(.signIn, model: model)
             Button("Create account") { model.path.append(.register) }
                 .buttonStyle(.game(wide: true))
                 .accessibilityIdentifier("login.register")
@@ -159,6 +163,68 @@ struct RegisterView: View {
                 Task { await model.register() }
             }
             .accessibilityIdentifier("register.submit")
+            AppleButton(.signUp, model: model)
+        }
+    }
+}
+
+/// Apple's own button (its guidelines ask for it), cut to our corners.
+struct AppleButton: View {
+    let label: SignInWithAppleButton.Label
+    let model: AuthModel
+    @State private var signIn = AppleSignIn()
+
+    init(_ label: SignInWithAppleButton.Label, model: AuthModel) {
+        self.label = label
+        self.model = model
+    }
+
+    var body: some View {
+        SignInWithAppleButton(label) { request in
+            signIn = AppleSignIn()
+            signIn.prepare(request)
+        } onCompletion: { result in
+            let answer = Result {
+                guard let apple = try result.get().credential as? ASAuthorizationAppleIDCredential else {
+                    throw ASAuthorizationError(.invalidResponse)
+                }
+                return try signIn.credential(from: apple)
+            }
+            Task { await model.apple(answer) }
+        }
+        .signInWithAppleButtonStyle(.white)
+        .frame(height: 46)
+        // Fills the button's own rounded corners.
+        .background(.white)
+        .clipShape(NotchedRect(step: 3))
+        .disabled(model.isBusy)
+        .accessibilityIdentifier("apple")
+    }
+}
+
+/// The last step for a new player who came with Apple.
+struct ChooseNameView: View {
+    @Bindable var model: AuthModel
+
+    var body: some View {
+        FormScreen(title: "Choose your name") {
+            Text("Other players see this name in chat, the market and the rankings.")
+                .foregroundStyle(Palette.textSecondary)
+            TextField("Username", text: $model.username, prompt: Text("Username").foregroundStyle(Palette.placeholder))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.go)
+                .onSubmit { Task { await model.createWithApple() } }
+                .fieldStyle()
+                .accessibilityIdentifier("apple.username")
+            Text("3–20 characters: a–z, 0–9 and _")
+                .font(.game(.footnote))
+                .foregroundStyle(Palette.textSecondary)
+            if let error = model.error { ErrorBanner(error) }
+            PrimaryButton("Start playing", isLoading: model.isBusy) {
+                Task { await model.createWithApple() }
+            }
+            .accessibilityIdentifier("apple.submit")
         }
     }
 }

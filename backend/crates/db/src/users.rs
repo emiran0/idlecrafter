@@ -9,11 +9,15 @@ use uuid::Uuid;
 pub const USERNAME_UNIQUE: &str = "users_username_key";
 pub const EMAIL_UNIQUE: &str = "users_email_key";
 
+/// Stored instead of a hash when there is no password; it matches none (migration 0011).
+const NO_PASSWORD: &str = "!";
+
 pub struct NewUser<'a> {
     pub id: Uuid,
     pub username: &'a str,
     pub email: &'a str,
-    pub password_hash: &'a str,
+    /// `None`: no password (made with Apple, D59).
+    pub password_hash: Option<&'a str>,
     pub created_at: OffsetDateTime,
 }
 
@@ -24,7 +28,8 @@ pub struct User {
     pub username: String,
     pub email: String,
     pub email_verified_at: Option<OffsetDateTime>,
-    pub password_hash: String,
+    /// `None`: the account has no password (D59).
+    pub password_hash: Option<String>,
     pub created_at: OffsetDateTime,
 }
 
@@ -35,7 +40,7 @@ pub async fn insert(conn: &mut PgConnection, u: NewUser<'_>) -> Result<(), sqlx:
         u.id,
         u.username,
         u.email,
-        u.password_hash,
+        u.password_hash.unwrap_or(NO_PASSWORD),
         u.created_at,
     )
     .execute(conn)
@@ -50,7 +55,7 @@ pub async fn by_username(
     sqlx::query_as!(
         User,
         r#"SELECT id, username::text AS "username!", email::text AS "email!",
-                  email_verified_at, password_hash AS "password_hash!", created_at
+                  email_verified_at, NULLIF(password_hash, '!') AS password_hash, created_at
            FROM users WHERE deleted_at IS NULL AND username = $1::text::citext"#,
         username
     )
@@ -62,7 +67,7 @@ pub async fn by_email(conn: &mut PgConnection, email: &str) -> Result<Option<Use
     sqlx::query_as!(
         User,
         r#"SELECT id, username::text AS "username!", email::text AS "email!",
-                  email_verified_at, password_hash AS "password_hash!", created_at
+                  email_verified_at, NULLIF(password_hash, '!') AS password_hash, created_at
            FROM users WHERE deleted_at IS NULL AND email = $1::text::citext"#,
         email
     )
@@ -75,7 +80,7 @@ pub async fn lock(conn: &mut PgConnection, id: Uuid) -> Result<Option<User>, sql
     sqlx::query_as!(
         User,
         r#"SELECT id, username::text AS "username!", email::text AS "email!",
-                  email_verified_at, password_hash AS "password_hash!", created_at
+                  email_verified_at, NULLIF(password_hash, '!') AS password_hash, created_at
            FROM users WHERE deleted_at IS NULL AND id = $1 FOR UPDATE"#,
         id
     )
@@ -87,7 +92,7 @@ pub async fn get(conn: &mut PgConnection, id: Uuid) -> Result<Option<User>, sqlx
     sqlx::query_as!(
         User,
         r#"SELECT id, username::text AS "username!", email::text AS "email!",
-                  email_verified_at, password_hash AS "password_hash!", created_at
+                  email_verified_at, NULLIF(password_hash, '!') AS password_hash, created_at
            FROM users WHERE deleted_at IS NULL AND id = $1"#,
         id
     )

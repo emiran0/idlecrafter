@@ -12,7 +12,7 @@ Read first: `../docs/IOS.md`, `../docs/DESIGN_UI.md`. For auth or token code, al
 - Sounds and haptics only through `Feedback.shared.play(_:)`, and only when something really happened. Looping decoration uses `.decorativeLoop` so it stops when it should.
 - Tokens only in Keychain. No `print`. Use `Logger` with privacy annotations.
 - No polling timers for server state. Use `TimelineView` for local progress, and sync on foreground, mutations and WS events, when a visible timer ends, and (Home/Skills only, `.watchesProduction()`) when production can next have moved, at most every 10 s (IOS §5, D49).
-- Free Apple account: don't add Push, Sign in with Apple, App Attest or iCloud entitlements.
+- Paid Apple account (D59). The only capability in use is Sign in with Apple; don't add Push, App Attest or iCloud entitlements before the feature needs them.
 - Every new user-facing string goes in the String Catalog (build, then `scripts/sync-strings.py`). Every control gets an accessibility label.
 - Feature packages read `GameStore`/`ContentStore` from `Environment` and write through `GameActions` (`GameState` package, D43). No game formulas in the app: if a screen needs a number the server computes, add it to the API (D44).
 

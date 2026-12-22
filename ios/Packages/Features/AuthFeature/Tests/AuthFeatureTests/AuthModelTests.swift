@@ -1,3 +1,4 @@
+import AuthenticationServices
 import Core
 import Foundation
 import Synchronization
@@ -8,6 +9,9 @@ import AuthFeature
 private final class StubService: AuthService {
     let calls = Mutex<[String]>([])
     let failWith = Mutex<AppError?>(nil)
+    let isNewPlayer: Bool
+
+    init(isNewPlayer: Bool = false) { self.isNewPlayer = isNewPlayer }
 
     private func record(_ s: String) throws {
         calls.withLock { $0.append(s) }
@@ -27,6 +31,12 @@ private final class StubService: AuthService {
 
     func register(username: String, email: String, password: String) async throws -> Credentials {
         try record("register \(username) \(email)")
+        return creds
+    }
+
+    func signInWithApple(_ apple: AppleCredential, username: String?) async throws -> Credentials {
+        try record("apple \(apple.identityToken) \(username ?? "-")")
+        if username == nil, isNewPlayer { throw AppError.server(code: "username_required", status: 409, detail: nil) }
         return creds
     }
 
@@ -93,6 +103,49 @@ struct AuthModelTests {
         await m.register()
         #expect(signedIn == 1)
         #expect(service.calls.withLock { $0 } == ["register alice_1 alice@example.com"])
+    }
+
+    private let credential = AppleCredential(identityToken: "token", nonce: "n", authorizationCode: "c")
+
+    @Test func appleSignsAKnownPlayerIn() async {
+        let service = StubService()
+        var signedIn = 0
+        let m = AuthModel(service: service) { _ in signedIn += 1 }
+        await m.apple(.success(credential))
+        #expect(signedIn == 1)
+        #expect(m.path.isEmpty)
+        #expect(service.calls.withLock { $0 } == ["apple token -"])
+    }
+
+    @Test func appleAsksANewPlayerForAName() async {
+        let service = StubService(isNewPlayer: true)
+        var signedIn = 0
+        let m = AuthModel(service: service) { _ in signedIn += 1 }
+        await m.apple(.success(credential))
+        #expect(m.path == [.chooseName])
+        #expect(m.error == nil)
+        m.username = "x"
+        await m.createWithApple()
+        #expect(m.error != nil)
+        m.username = " Alice_1 "
+        await m.createWithApple()
+        #expect(signedIn == 1)
+        #expect(service.calls.withLock { $0 } == ["apple token -", "apple token alice_1"])
+    }
+
+    @Test func appleErrors() async {
+        let service = StubService()
+        let m = AuthModel(service: service) { _ in Issue.record("must not sign in") }
+        await m.apple(.failure(ASAuthorizationError(.canceled)))
+        #expect(m.error == nil, "closing the sheet is not an error")
+        await m.apple(.failure(ASAuthorizationError(.failed)))
+        #expect(m.error != nil)
+        #expect(service.calls.withLock { $0 }.isEmpty)
+        let taken = AppError.server(code: "email_taken", status: 409, detail: nil)
+        service.failWith.withLock { $0 = taken }
+        await m.apple(.success(credential))
+        #expect(m.error?.contains("verif") == true)
+        #expect(m.error != taken.message)
     }
 
     @Test func forgotThenReset() async {

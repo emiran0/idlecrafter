@@ -97,11 +97,18 @@ Docs: DESIGN_UI, CONTENT §7
 - [x] Motion, sound effects and haptics on real events, with switches in Profile (D58)
 - **Done when:** every screen is in the Workshop look, and it works on iPad, at the largest text size and with Reduce Motion.
 
+## Phase 14: Sign in with Apple
+Docs: SECURITY §2, INFRA §7
+- [x] Server: token checks, connect by verified email, accounts without a password, revocation on deletion (D59)
+- [x] App: Apple's button, "Choose your name", deletion confirmed with Apple
+- [ ] Owner: capability, key and mail sender at Apple, values on staging and prod (runbook 6.7)
+- **Done when:** a player signs in with Apple on a real iPhone against prod, returns, and deletes the account.
+
 ---
 
 ## v2 backlog
-- Push notifications (craft finished, friend request), Live Activities and widgets *(paid Apple account)*
-- App Attest anti-cheat *(paid)*, Sign in with Apple *(paid)*, TestFlight and App Store *(paid)*
+- Push notifications (craft finished, friend request), Live Activities and widgets
+- App Attest anti-cheat, TestFlight and App Store
 - Admin web panel, chat word filter, global moderation tools UI
 - Friend profiles, DMs, friend activity feed, gifting
 - Idle "hunts" (auto-repeat fights), dungeons and bosses, more biomes

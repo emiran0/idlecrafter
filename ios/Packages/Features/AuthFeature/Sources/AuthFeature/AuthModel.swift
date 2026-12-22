@@ -6,6 +6,8 @@ import Observation
 public protocol AuthService: Sendable {
     func login(identifier: String, password: String) async throws -> Credentials
     func register(username: String, email: String, password: String) async throws -> Credentials
+    /// `username` only for a new player, after `username_required`.
+    func signInWithApple(_ apple: AppleCredential, username: String?) async throws -> Credentials
     func verifyEmail(code: String) async throws
     func resendVerification() async throws
     func forgotPassword(email: String) async throws
@@ -39,6 +41,8 @@ public enum AuthRules {
 public final class AuthModel {
     public enum Screen: Hashable {
         case register
+        /// A new player who came with Apple.
+        case chooseName
         case forgot
         case reset
     }
@@ -55,6 +59,8 @@ public final class AuthModel {
     /// Shown on the login screen after a password reset.
     public private(set) var didResetPassword = false
 
+    /// Waiting for a username. The server accepts it for ten minutes.
+    @ObservationIgnored private var apple: AppleCredential?
     @ObservationIgnored private let service: any AuthService
     @ObservationIgnored private let onSignedIn: @MainActor (Credentials) throws -> Void
 
@@ -96,6 +102,46 @@ public final class AuthModel {
         }
         await run {
             let c = try await self.service.register(username: name, email: self.email.trimmed, password: self.password)
+            try self.finish(c)
+        }
+    }
+
+    /// Apple's sheet closed: with a credential, an error, or neither (cancelled).
+    public func apple(_ result: Result<AppleCredential, any Error>) async {
+        let credential: AppleCredential
+        switch result {
+        case .success(let c): credential = c
+        case .failure(let e):
+            error = AppleSignIn.error(e)?.message
+            return
+        }
+        await run {
+            do {
+                let c = try await self.service.signInWithApple(credential, username: nil)
+                try self.finish(c)
+            } catch let e as AppError where e.code == "username_required" {
+                self.apple = credential
+                self.username = ""
+                self.path.append(.chooseName)
+            } catch let e as AppError where e.code == "email_taken" {
+                self.error = String(
+                    localized: "You already have an account with this email, but the email isn't verified. Log in and verify it, or reset your password; then Apple works too.",
+                    bundle: .module)
+            }
+        }
+    }
+
+    /// Creates the account of a new player who came with Apple.
+    public func createWithApple() async {
+        guard let apple else { return }
+        let name = username.trimmed.lowercased()
+        guard AuthRules.isValidUsername(name) else {
+            error = AppError.server(code: "invalid_username", status: 422, detail: nil).message
+            return
+        }
+        await run {
+            let c = try await self.service.signInWithApple(apple, username: name)
+            self.apple = nil
             try self.finish(c)
         }
     }

@@ -70,6 +70,11 @@ services:
       SMTP_USER: ${SMTP_USER:?set SMTP_USER in .env}
       SMTP_PASSWORD: ${SMTP_PASSWORD:?set SMTP_PASSWORD in .env}
       MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM in .env}
+      # Sign in with Apple (D59): all four or none.
+      APPLE_CLIENT_ID: ${APPLE_CLIENT_ID:-}
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
+      APPLE_KEY_ID: ${APPLE_KEY_ID:-}
+      APPLE_PRIVATE_KEY: ${APPLE_PRIVATE_KEY:-}
       RUST_LOG: ${RUST_LOG:-info}
     user: nonroot
     mem_limit: 512m

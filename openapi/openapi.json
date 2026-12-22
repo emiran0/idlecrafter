@@ -64,6 +64,52 @@
         ],
         "type": "object"
       },
+      "AppleConfirmation": {
+        "description": "A fresh Sign in with Apple, to confirm a deletion.",
+        "properties": {
+          "authorization_code": {
+            "description": "The one-time code of the same sign-in. The server uses it to end the app's access.",
+            "type": "string"
+          },
+          "identity_token": {
+            "type": "string"
+          },
+          "nonce": {
+            "description": "The random value whose SHA-256 (lowercase hex) went into the Apple request.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "identity_token",
+          "nonce",
+          "authorization_code"
+        ],
+        "type": "object"
+      },
+      "AppleRequest": {
+        "properties": {
+          "identity_token": {
+            "description": "The identity token from Sign in with Apple.",
+            "type": "string"
+          },
+          "nonce": {
+            "description": "The random value whose SHA-256 (lowercase hex) went into the Apple request.",
+            "type": "string"
+          },
+          "username": {
+            "description": "Only for a new account, after `username_required`. Same rules as registration.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "identity_token",
+          "nonce"
+        ],
+        "type": "object"
+      },
       "BattleView": {
         "allOf": [
           {
@@ -431,13 +477,18 @@
       },
       "DeleteAccountRequest": {
         "properties": {
+          "apple": {
+            "$ref": "#/components/schemas/AppleConfirmation",
+            "description": "Required if the account is connected to Apple."
+          },
           "password": {
-            "type": "string"
+            "description": "Required unless the account is connected to Apple.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
-        "required": [
-          "password"
-        ],
         "type": "object"
       },
       "DifficultyView": {
@@ -926,6 +977,10 @@
       },
       "Me": {
         "properties": {
+          "apple_connected": {
+            "description": "Signs in with Apple. Deleting the account then needs a fresh Apple sign-in.",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -934,6 +989,10 @@
             "type": "string"
           },
           "email_verified": {
+            "type": "boolean"
+          },
+          "has_password": {
+            "description": "`false`: made with Apple; \"forgot password\" can add one.",
             "type": "boolean"
           },
           "id": {
@@ -949,6 +1008,8 @@
           "username",
           "email",
           "email_verified",
+          "has_password",
+          "apple_connected",
           "created_at"
         ],
         "type": "object"
@@ -1914,6 +1975,87 @@
         "summary": "Every achievement with the current stat value, tiers reached and the next threshold.",
         "tags": [
           "achievements"
+        ]
+      }
+    },
+    "/v1/auth/apple": {
+      "post": {
+        "operationId": "auth_apple",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "`apple_invalid` (bad, old or already used Apple sign-in), `account_suspended`"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "`username_required` (new player: repeat with a username, the Apple sign-in stays valid), `username_taken`, `email_taken` (that account's email isn't verified, or it has another Apple identity)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "`invalid_username`, `reserved_username`, `invalid_email`, `apple_email_missing`"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "`rate_limited` (class `auth`)"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "`apple_unavailable`"
+          }
+        },
+        "summary": "Sign in with Apple. Connects to the account with the same verified email, or creates one.",
+        "tags": [
+          "auth"
         ]
       }
     },
@@ -4266,6 +4408,16 @@
           "204": {
             "description": "No Content"
           },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
           "403": {
             "content": {
               "application/problem+json": {
@@ -4274,7 +4426,7 @@
                 }
               }
             },
-            "description": "`wrong_password`"
+            "description": "`wrong_password`, `apple_required`, `apple_invalid`, `apple_mismatch` (another Apple account)"
           },
           "429": {
             "content": {
@@ -4285,6 +4437,16 @@
               }
             },
             "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "`apple_unavailable`"
           }
         },
         "security": [
@@ -4292,7 +4454,7 @@
             "bearer": []
           }
         ],
-        "summary": "Delete the account: sessions revoked, personal data removed.",
+        "summary": "Delete the account: sessions revoked, personal data removed. Confirmed with the password, or\nwith a fresh Apple sign-in if the account is connected to Apple.",
         "tags": [
           "account"
         ]

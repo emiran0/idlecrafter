@@ -13,6 +13,9 @@
     "At least 10 characters" : {
 
     },
+    "Choose your name" : {
+
+    },
     "Create account" : {
 
     },
@@ -43,6 +46,9 @@
     "New password" : {
 
     },
+    "Other players see this name in chat, the market and the rankings." : {
+
+    },
     "Password" : {
 
     },
@@ -61,6 +67,9 @@
     "Set password" : {
 
     },
+    "Start playing" : {
+
+    },
     "Username" : {
 
     },
@@ -71,6 +80,9 @@
 
     },
     "We'll email you a 6-digit code." : {
+
+    },
+    "You already have an account with this email, but the email isn't verified. Log in and verify it, or reset your password; then Apple works too." : {
 
     }
   },

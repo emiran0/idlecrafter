@@ -11,9 +11,12 @@ SWIFT_EMIT_LOC_STRINGS = YES
 LOCALIZATION_PREFERS_STRING_CATALOGS = YES
 ENABLE_USER_SCRIPT_SANDBOXING = YES
 CODE_SIGN_STYLE = Automatic
-// Free personal team: set DEVELOPMENT_TEAM in Overrides.xcconfig to run on your iPhone (D14).
+// Set DEVELOPMENT_TEAM in Overrides.xcconfig to run on your iPhone (D59).
 DEVELOPMENT_TEAM =
-// A free team needs a bundle id nobody else uses: override IC_BUNDLE_ID_PREFIX too.
+// Sign in with Apple needs a paid team. With a free one, set `IC_ENTITLEMENTS =` in Overrides.
+IC_ENTITLEMENTS = Config/IdleCrafter.entitlements
+// The id must belong to your team: override IC_BUNDLE_ID_PREFIX if it doesn't. The server's
+// APPLE_CLIENT_ID is this prefix + `.app`.
 IC_BUNDLE_ID_PREFIX = dev.idlecrafter
 
 // The privacy policy link on the Profile screen; hidden while empty (no policy page yet).

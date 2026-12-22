@@ -11,6 +11,7 @@ use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use serde_json::{Value, json};
 use tower::ServiceExt as _;
 
+use crate::core::apple::Apple;
 use crate::core::clock::FakeClock;
 use crate::core::config::{Config, Limits};
 use crate::core::mailer::CaptureMailer;
@@ -94,6 +95,7 @@ pub struct TestApp {
     pub state: AppState,
     pub clock: Arc<FakeClock>,
     pub mailer: Arc<CaptureMailer>,
+    pub apple: Arc<apple::FakeApple>,
     pub pool: db::PgPool,
 }
 
@@ -142,6 +144,7 @@ impl TestApp {
             time::macros::datetime!(2027-01-01 12:00 UTC),
         ));
         let mailer = Arc::new(CaptureMailer::default());
+        let apple = Arc::new(apple::FakeApple::default());
         let (content, content_version, rules, bundle) = content();
         let state = AppState::new(Parts {
             pool: pool.clone(),
@@ -152,6 +155,7 @@ impl TestApp {
             bundle,
             clock: clock.clone(),
             mailer: mailer.clone(),
+            apple: Apple::new(Some(apple::client_key()), apple.clone()),
             hasher: hasher(),
         });
         Self {
@@ -159,6 +163,7 @@ impl TestApp {
             state,
             clock,
             mailer,
+            apple,
             pool,
         }
     }
@@ -334,6 +339,138 @@ async fn send(
 
 pub fn email(name: &str) -> String {
     format!("{name}@example.com")
+}
+
+/// Apple's side of Sign in with Apple: its signing key, `/auth/keys` and token revocation.
+pub mod apple {
+    use std::fmt::Write as _;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex, OnceLock};
+
+    use auth::apple::{ClientKey, ISSUER};
+    use base64::Engine as _;
+    use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
+    use ring::rand::SystemRandom;
+    use ring::signature::{
+        ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, RSA_PKCS1_SHA256, RsaKeyPair,
+        RsaPublicKeyComponents,
+    };
+    use serde_json::{Value, json};
+    use sha2::{Digest as _, Sha256};
+
+    use crate::core::apple::{AppleHttp, Reply};
+
+    pub const APP_ID: &str = "com.example.idlecrafter";
+
+    #[derive(Default)]
+    pub struct FakeApple {
+        /// Every request fails.
+        pub down: AtomicBool,
+        /// Every request hangs.
+        pub hang: AtomicBool,
+        /// Paths asked for, with their form.
+        pub calls: Mutex<Vec<(&'static str, String)>>,
+    }
+
+    impl FakeApple {
+        pub fn paths(&self) -> Vec<&'static str> {
+            let calls = self.calls.lock().expect("calls");
+            calls.iter().map(|(p, _)| *p).collect()
+        }
+    }
+
+    impl AppleHttp for FakeApple {
+        fn send(&self, path: &'static str, form: Option<String>) -> Reply<'_> {
+            self.calls
+                .lock()
+                .expect("calls")
+                .push((path, form.unwrap_or_default()));
+            let reply = if self.down.load(Ordering::Relaxed) {
+                Err("connection refused".to_owned())
+            } else {
+                Ok((200, answer(path).to_string().into_bytes()))
+            };
+            let hang = self.hang.load(Ordering::Relaxed);
+            Box::pin(async move {
+                if hang {
+                    std::future::pending::<()>().await;
+                }
+                reply
+            })
+        }
+    }
+
+    fn answer(path: &str) -> Value {
+        match path {
+            "/auth/keys" => {
+                let public = RsaPublicKeyComponents::<Vec<u8>>::from(rsa().public());
+                json!({ "keys": [{
+                    "kty": "RSA", "kid": "k1",
+                    "n": URL_SAFE_NO_PAD.encode(public.n), "e": URL_SAFE_NO_PAD.encode(public.e),
+                }]})
+            }
+            "/auth/token" => json!({ "refresh_token": "apple-refresh" }),
+            _ => json!({}),
+        }
+    }
+
+    fn rsa() -> RsaKeyPair {
+        RsaKeyPair::from_pkcs8(include_bytes!("../../auth/testdata/apple_test_rsa.der"))
+            .expect("test key")
+    }
+
+    pub fn client_key() -> Arc<ClientKey> {
+        static K: OnceLock<Arc<ClientKey>> = OnceLock::new();
+        K.get_or_init(|| {
+            let rng = SystemRandom::new();
+            let der = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_FIXED_SIGNING, &rng)
+                .expect("generate");
+            let key = ClientKey::new(&STANDARD.encode(der), APP_ID, "TEAM", "KID");
+            Arc::new(key.expect("client key"))
+        })
+        .clone()
+    }
+
+    /// One tap on the Apple button: a fresh nonce and the token Apple answers with. `change`
+    /// edits the claims.
+    pub fn tap(
+        app: &super::TestApp,
+        subject: &str,
+        email: &str,
+        change: impl FnOnce(&mut Value),
+    ) -> Value {
+        let nonce = uuid::Uuid::now_v7().simple().to_string();
+        let hash = Sha256::digest(&nonce)
+            .iter()
+            .fold(String::new(), |mut s, b| {
+                let _ = write!(s, "{b:02x}");
+                s
+            });
+        let now = app.state.now_secs();
+        let mut claims = json!({
+            "iss": ISSUER, "aud": APP_ID, "sub": subject, "iat": now, "exp": now + 86_400,
+            "nonce": hash, "email": email, "email_verified": true,
+        });
+        change(&mut claims);
+        let signed = format!(
+            "{}.{}",
+            URL_SAFE_NO_PAD.encode(r#"{"alg":"RS256","kid":"k1"}"#),
+            URL_SAFE_NO_PAD.encode(claims.to_string())
+        );
+        let key = rsa();
+        let mut sig = vec![0; key.public().modulus_len()];
+        key.sign(
+            &RSA_PKCS1_SHA256,
+            &SystemRandom::new(),
+            signed.as_bytes(),
+            &mut sig,
+        )
+        .expect("sign");
+        json!({
+            "identity_token": format!("{signed}.{}", URL_SAFE_NO_PAD.encode(sig)),
+            "nonce": nonce,
+        })
+    }
 }
 
 // ---------- gameplay helpers ----------

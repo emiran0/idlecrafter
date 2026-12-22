@@ -35,13 +35,16 @@ pub async fn change_password(
         .map(axum::Json)
 }
 
-/// Delete the account: sessions revoked, personal data removed.
+/// Delete the account: sessions revoked, personal data removed. Confirmed with the password, or
+/// with a fresh Apple sign-in if the account is connected to Apple.
 #[utoipa::path(delete, path = "/v1/me", tag = "account", security(("bearer" = [])),
     request_body = DeleteAccountRequest,
     responses(
         (status = 204),
-        (status = 403, description = "`wrong_password`", body = Problem),
+        (status = 401, body = Problem),
+        (status = 403, description = "`wrong_password`, `apple_required`, `apple_invalid`, `apple_mismatch` (another Apple account)", body = Problem),
         (status = 429, body = Problem),
+        (status = 503, description = "`apple_unavailable`", body = Problem),
     ))]
 pub async fn delete_account(
     State(state): State<AppState>,

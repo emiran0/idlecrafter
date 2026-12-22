@@ -245,8 +245,15 @@ struct LiveFeatureServices: CombatService, AchievementsService, LeaderboardServi
         throw AppError(output: out)
     }
 
-    func deleteAccount(password: String) async throws {
-        let out = try await call { try await client.accountDeleteAccount(body: .json(.init(password: password))) }
+    func deleteAccount(_ proof: DeletionProof) async throws {
+        let body: Components.Schemas.DeleteAccountRequest =
+            switch proof {
+            case .password(let password): .init(password: password)
+            case .apple(let a):
+                .init(apple: .init(
+                    authorizationCode: a.authorizationCode, identityToken: a.identityToken, nonce: a.nonce))
+            }
+        let out = try await call { try await client.accountDeleteAccount(body: .json(body)) }
         if case .noContent = out { return }
         throw AppError(output: out)
     }

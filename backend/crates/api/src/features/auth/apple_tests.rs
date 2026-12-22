@@ -267,6 +267,39 @@ async fn deleting_works_while_apple_is_down(pool: db::PgPool) {
 }
 
 #[sqlx::test(migrator = "MIGRATOR")]
+async fn deleting_does_not_wait_for_a_slow_apple(pool: db::PgPool) {
+    let app = TestApp::new(pool);
+    let token = new_alice(&app).await;
+    app.apple.hang.store(true, Ordering::Relaxed);
+    let body = confirmation(alice(&app));
+    let answer = delete(&app, &token, body);
+    tokio::time::timeout(std::time::Duration::from_secs(10), answer)
+        .await
+        .expect("answers without Apple")
+        .assert(StatusCode::NO_CONTENT);
+}
+
+/// The previous release doesn't know `apple_identities`: after a rollback it deletes accounts and
+/// leaves the row.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn an_identity_of_a_deleted_account_is_free_again(pool: db::PgPool) {
+    let app = TestApp::new(pool);
+    new_alice(&app).await;
+    sqlx::query(
+        "UPDATE users SET username = '~deleted_x', email = NULL, password_hash = NULL,
+                email_verified_at = NULL, deleted_at = now()",
+    )
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    sign_in(&app, alice(&app))
+        .await
+        .assert_problem(StatusCode::CONFLICT, "username_required");
+    let token = new_alice(&app).await;
+    app.get("/v1/me", &token).await.assert(StatusCode::OK);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
 async fn unavailable_without_keys_or_settings(pool: db::PgPool) {
     let app = TestApp::new(pool);
     app.apple.down.store(true, Ordering::Relaxed);

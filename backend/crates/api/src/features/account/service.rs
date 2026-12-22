@@ -56,6 +56,9 @@ async fn confirm_password(
     }
 }
 
+/// How long a deletion waits for Apple before it answers anyway.
+const REVOKE_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+
 fn apple_required() -> ApiError {
     ApiError::new(
         StatusCode::FORBIDDEN,
@@ -85,7 +88,8 @@ async fn confirm_apple(
 }
 
 /// Best effort: the account is gone either way, and the player can also remove the app in their
-/// Apple account settings. Runs on its own task so a dropped connection can't stop it.
+/// Apple account settings. Runs on its own task, so neither a dropped connection nor a slow Apple
+/// stops it: the account is already deleted, and the answer must not end in a timeout.
 async fn revoke_apple(state: &AppState, user: AuthUser, code: String) {
     let state = state.clone();
     let task = tokio::spawn(async move {
@@ -93,7 +97,7 @@ async fn revoke_apple(state: &AppState, user: AuthUser, code: String) {
             tracing::warn!(user_id = %user.user_id, error = %e, "revoking Apple access failed");
         }
     });
-    let _ = task.await;
+    let _ = tokio::time::timeout(REVOKE_WAIT, task).await;
 }
 
 pub async fn change_password(

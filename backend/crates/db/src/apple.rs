@@ -5,13 +5,14 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-/// The account connected to an Apple identity.
+/// The active account connected to an Apple identity.
 pub async fn user_by_subject(
     conn: &mut PgConnection,
     subject: &str,
 ) -> Result<Option<Uuid>, sqlx::Error> {
     sqlx::query_scalar!(
-        "SELECT user_id FROM apple_identities WHERE subject = $1",
+        "SELECT a.user_id FROM apple_identities a JOIN users u ON u.id = a.user_id
+         WHERE a.subject = $1 AND u.deleted_at IS NULL",
         subject
     )
     .fetch_optional(conn)
@@ -36,6 +37,14 @@ pub async fn connect(
     user: Uuid,
     at: OffsetDateTime,
 ) -> Result<(), sqlx::Error> {
+    // A release without this table (after a rollback) deletes accounts but leaves this row.
+    sqlx::query!(
+        "DELETE FROM apple_identities a USING users u
+         WHERE u.id = a.user_id AND a.subject = $1 AND u.deleted_at IS NOT NULL",
+        subject
+    )
+    .execute(&mut *conn)
+    .await?;
     sqlx::query!(
         "INSERT INTO apple_identities (subject, user_id, created_at) VALUES ($1, $2, $3)",
         subject,

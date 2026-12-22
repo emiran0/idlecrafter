@@ -366,6 +366,8 @@ pub mod apple {
     pub struct FakeApple {
         /// Every request fails.
         pub down: AtomicBool,
+        /// Every request hangs.
+        pub hang: AtomicBool,
         /// Paths asked for, with their form.
         pub calls: Mutex<Vec<(&'static str, String)>>,
     }
@@ -388,7 +390,13 @@ pub mod apple {
             } else {
                 Ok((200, answer(path).to_string().into_bytes()))
             };
-            Box::pin(async move { reply })
+            let hang = self.hang.load(Ordering::Relaxed);
+            Box::pin(async move {
+                if hang {
+                    std::future::pending::<()>().await;
+                }
+                reply
+            })
         }
     }
 

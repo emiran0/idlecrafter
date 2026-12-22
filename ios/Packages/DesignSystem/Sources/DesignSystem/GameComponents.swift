@@ -166,6 +166,43 @@ public struct ProgressBar: View {
     }
 }
 
+/// Redraws a `TimelineView` only when a timer turns over: at `next`, then every `length` seconds
+/// up to `end`. Far cheaper than redrawing on a fixed beat (D60). Dates are device time.
+public struct TurnoverSchedule: TimelineSchedule {
+    let next: Date
+    let length: TimeInterval?
+    let end: Date
+    /// Just past the turnover, so rounding never shows the old value once more.
+    static let nudge: TimeInterval = 0.02
+
+    /// `length`: seconds between turnovers; without it `next` is the only one.
+    public init(next: Date, every length: TimeInterval? = nil, until end: Date = .distantFuture) {
+        self.next = next
+        self.length = length.flatMap { $0 > 0 ? $0 : nil }
+        self.end = end
+    }
+
+    public func entries(from startDate: Date, mode: TimelineScheduleMode) -> AnyIterator<Date> {
+        var first = true
+        var due: Date? = next
+        // Turnovers that already passed are covered by the first entry.
+        if next <= startDate {
+            due = length.map { l in
+                next.addingTimeInterval(((startDate.timeIntervalSince(next) / l).rounded(.down) + 1) * l)
+            }
+        }
+        return AnyIterator {
+            if first {
+                first = false
+                return startDate
+            }
+            guard let d = due, d <= end else { return nil }
+            due = length.map { d.addingTimeInterval($0) }
+            return d.addingTimeInterval(Self.nudge)
+        }
+    }
+}
+
 /// Progress from `start` to `end` on the server's clock, redrawn locally with `TimelineView`
 /// (no polling, IOS §5). `skew` is server minus device time.
 public struct TimedProgressBar: View {

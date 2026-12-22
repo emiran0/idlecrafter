@@ -22,6 +22,7 @@ async fn enable_and_disable_tools(pool: db::PgPool) {
     r.assert(StatusCode::OK);
     assert_eq!(r.instance(hands)["enabled"], false);
     assert!(r.instance(hands)["next_tick_at"].is_null());
+    assert!(r.instance(hands).get("tick_seconds").is_none());
     let r = app
         .send(
             Method::PATCH,
@@ -32,6 +33,8 @@ async fn enable_and_disable_tools(pool: db::PgPool) {
         .await;
     r.assert(StatusCode::OK);
     assert_eq!(r.instance(hands)["enabled"], true);
+    // The app rolls its countdown over with this between syncs.
+    assert!(r.instance(hands)["tick_seconds"].as_u64().unwrap() >= 1);
 }
 
 #[sqlx::test(migrator = "MIGRATOR")]

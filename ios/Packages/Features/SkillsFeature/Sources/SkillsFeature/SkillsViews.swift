@@ -205,8 +205,8 @@ private struct StationID: Identifiable {
 }
 
 /// Time left until a server timestamp, as a ticking countdown in its own slot so it stands out
-/// in the row (device-check follow-up). `Text(timerInterval:)` stops at zero; the app only
-/// knows when things end, not when they started, so no bar.
+/// in the row (device-check follow-up). The system ticks the text by itself; it stops at zero,
+/// so the rows below redraw it when their timer turns over (D60).
 struct Countdown: View {
     let label: LocalizedStringKey
     let end: Date
@@ -236,8 +236,45 @@ struct ReadyOverlay: View {
     let snapshot: PlayerSnapshot
 
     var body: some View {
+        WhenReady(instance: instance, snapshot: snapshot) { ready in
+            if !ready {
+                Countdown(label: "Being crafted", end: instance.readyAt, skew: snapshot.clockSkew, glyph: .hammer)
+            }
+        }
+    }
+}
+
+/// Content that depends on whether something has finished being crafted, redrawn at that moment.
+private struct WhenReady<Content: View>: View {
+    let instance: InstanceView
+    let snapshot: PlayerSnapshot
+    @ViewBuilder let content: (Bool) -> Content
+
+    var body: some View {
         if instance.readyAt > snapshot.serverNow() {
-            Countdown(label: "Being crafted", end: instance.readyAt, skew: snapshot.clockSkew, glyph: .hammer)
+            TimelineView(TurnoverSchedule(next: instance.readyAt.addingTimeInterval(-snapshot.clockSkew))) { ctx in
+                content(instance.readyAt <= snapshot.serverNow(ctx.date))
+            }
+        } else {
+            content(true)
+        }
+    }
+}
+
+/// "Next roll", starting over at every roll without asking the server (D60).
+private struct RollCountdown: View {
+    let instance: InstanceView
+    let snapshot: PlayerSnapshot
+
+    var body: some View {
+        if let next = instance.nextTickAt {
+            let schedule = TurnoverSchedule(
+                next: next.addingTimeInterval(-snapshot.clockSkew), every: instance.tickSeconds.map(TimeInterval.init))
+            TimelineView(schedule) { ctx in
+                if let roll = instance.nextRoll(at: snapshot.serverNow(ctx.date)) {
+                    Countdown(label: "Next roll", end: roll, skew: snapshot.clockSkew, glyph: .dice, tint: Palette.success)
+                }
+            }
         }
     }
 }
@@ -292,10 +329,7 @@ struct ProducerRow: View {
                     satisfied: snapshot.instances.contains { $0.key == instance.key && $0.enabled })
             }
             ReadyOverlay(instance: instance, snapshot: snapshot)
-            // Modifiers can change the tick length, so only the next roll's time is certain.
-            if instance.enabled, let next = instance.nextTickAt, next > snapshot.serverNow() {
-                Countdown(label: "Next roll", end: next, skew: snapshot.clockSkew, glyph: .dice, tint: Palette.success)
-            }
+            if instance.enabled { RollCountdown(instance: instance, snapshot: snapshot) }
             ForEach(producer.outputs, id: \.item) { o in
                 HStack(spacing: 10) {
                     PixelIcon(key: o.item, size: 26).producedPop(o.item)
@@ -335,10 +369,12 @@ struct StationRow: View {
                     key: instance.key, detail: Text("Tier \(instance.tier) · queue \(instance.queue.count)/\(slots)"),
                     working: !instance.queue.isEmpty)
                 Spacer(minLength: 0)
-                GlyphButton(text: Text("Add a job to \(content.name(instance.key))"), .plus, action: onAdd)
-                    .disabled(instance.queue.count >= slots || instance.readyAt > snapshot.serverNow())
-                    .accessibilityIdentifier("station.add.\(instance.key)")
-                    .tutorialHighlight("craft_items", subjects: content.recipes.filter { $0.station == instance.key }.flatMap { $0.outputs.entries.map(\.key) })
+                WhenReady(instance: instance, snapshot: snapshot) { ready in
+                    GlyphButton(text: Text("Add a job to \(content.name(instance.key))"), .plus, action: onAdd)
+                        .disabled(instance.queue.count >= slots || !ready)
+                        .accessibilityIdentifier("station.add.\(instance.key)")
+                        .tutorialHighlight("craft_items", subjects: content.recipes.filter { $0.station == instance.key }.flatMap { $0.outputs.entries.map(\.key) })
+                }
             }
             ReadyOverlay(instance: instance, snapshot: snapshot)
             ForEach(Array(instance.queue.enumerated()), id: \.element.id) { index, job in
@@ -373,8 +409,8 @@ struct JobRow: View {
             PixelIcon(key: output, size: 30)
             if isHead {
                 // Units roll over locally between syncs (D49); the server's counts win at the next one.
-                TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
-                    let p = job.projected(at: ctx.date.addingTimeInterval(snapshot.clockSkew))
+                TimelineView(TurnoverSchedule(job, skew: snapshot.clockSkew)) { ctx in
+                    let p = job.projected(at: snapshot.serverNow(ctx.date))
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(content.name(output)) \(p.done)/\(job.count)").font(.game(.callout))
                         TimedProgressBar(start: p.unitStart, end: p.unitEnd, skew: snapshot.clockSkew)

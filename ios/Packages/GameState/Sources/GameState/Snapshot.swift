@@ -1,4 +1,5 @@
 import APIClient
+import DesignSystem
 import Foundation
 
 public typealias StateView = Components.Schemas.StateView
@@ -81,7 +82,7 @@ public struct PlayerSnapshot: Sendable, Equatable {
 
     /// Earliest server time production can have moved on (D49): an enabled producer's next
     /// roll, or the end of the unit a station is working on. Only honoured while a screen that
-    /// shows production is on screen, and at most every `GameStore.productionFloor`. Producers
+    /// shows production is on screen, and at most every `GameStore.productionFloor` (D60). Producers
     /// `full` says can't produce (storage cap reached) are left out.
     public func nextProductionChange(skipping full: (InstanceView) -> Bool = { _ in false }) -> Date? {
         var dates: [Date] = raw.instances.compactMap { $0.enabled && !full($0) ? $0.nextTickAt : nil }
@@ -91,6 +92,21 @@ public struct PlayerSnapshot: Sendable, Equatable {
             }
         }
         return dates.filter { $0 > raw.serverTime }.min()
+    }
+}
+
+extension InstanceView {
+    /// When this producer rolls next, as seen at server time `now`: rolls keep their rhythm
+    /// between syncs. Display only (D60): what a roll makes is known at the next sync. `nil`
+    /// when it isn't running, or its last known roll has passed and the server didn't say how
+    /// long one takes.
+    public func nextRoll(at now: Date) -> Date? {
+        guard enabled, let next = nextTickAt else { return nil }
+        if next > now { return next }
+        guard let seconds = tickSeconds, seconds > 0 else { return nil }
+        let length = TimeInterval(seconds)
+        let passed = (now.timeIntervalSince(next) / length).rounded(.down) + 1
+        return next.addingTimeInterval(passed * length)
     }
 }
 
@@ -111,5 +127,14 @@ extension JobView {
         if finished >= left { return (count, endsAt, endsAt) }
         let start = unitStartedAt.addingTimeInterval(TimeInterval(finished * unitSeconds))
         return (done + finished, start, start.addingTimeInterval(TimeInterval(unitSeconds)))
+    }
+}
+
+extension TurnoverSchedule {
+    /// Redraws a station's head job when a unit finishes. `skew` is server minus device time.
+    public init(_ job: JobView, skew: TimeInterval) {
+        self.init(
+            next: job.unitEndsAt.addingTimeInterval(-skew), every: TimeInterval(job.unitSeconds),
+            until: job.endsAt.addingTimeInterval(-skew))
     }
 }

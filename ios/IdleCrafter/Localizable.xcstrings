@@ -88,6 +88,9 @@
     "%lld turns · %lld energy" : {
 
     },
+    "%lld/%lld left · ended" : {
+
+    },
     "%lld/%lld left · ends %@" : {
 
     },

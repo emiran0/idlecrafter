@@ -9,7 +9,7 @@ public enum StateFixture {
      "categories":{"mining":{"xp":150,"level":2,"level_xp":100,"next_level_xp":300},"cooking":{"xp":0,"level":1,"level_xp":0,"next_level_xp":50},"combat":{"xp":20,"level":1,"level_xp":0,"next_level_xp":null}},
      "instances":[
        {"id":1,"key":"mining.pick","tier":1,"upgrade_level":0,"ready_at":"2027-01-01T11:00:00Z","enabled":true,
-        "next_tick_at":"2027-01-01T12:00:03Z","queue":[]},
+        "next_tick_at":"2027-01-01T12:00:03Z","tick_seconds":5,"queue":[]},
        {"id":2,"key":"mining.forge","tier":1,"upgrade_level":0,"ready_at":"2027-01-01T11:00:00Z","enabled":false,
         "queue":[{"id":9,"recipe":"mining.bar","count":3,"done":1,"unit_seconds":4,"unit_started_at":"2027-01-01T11:59:58Z",
                   "inputs":{"mining.ore":2},"outputs":{"mining.bar":1}}]},

@@ -226,8 +226,8 @@ private struct AnvilSection: View {
                     HStack(spacing: 12) {
                         ItemTile(key: out, size: 32)
                         // The unit in progress, rolling over locally between syncs (D49).
-                        TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
-                            let p = j.job.projected(at: ctx.date.addingTimeInterval(snapshot.clockSkew))
+                        TimelineView(TurnoverSchedule(j.job, skew: snapshot.clockSkew)) { ctx in
+                            let p = j.job.projected(at: snapshot.serverNow(ctx.date))
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("\(content.name(out)) \(p.done)/\(j.job.count)").font(.game(.callout))
                                 TimedProgressBar(start: p.unitStart, end: p.unitEnd, skew: snapshot.clockSkew)

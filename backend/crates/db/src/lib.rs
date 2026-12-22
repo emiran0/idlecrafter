@@ -4,6 +4,7 @@
 //! Must not contain game rules; those live in `domain`. Repositories take a
 //! `&mut PgConnection` so the caller owns the transaction (ARCHITECTURE §5).
 
+pub mod apple;
 pub mod audit;
 pub mod battles;
 pub mod chat;

@@ -1,5 +1,8 @@
 //! Registration, login, sessions, email verification and password reset (SECURITY §2).
 
+mod apple;
+#[cfg(test)]
+mod apple_tests;
 pub mod dto;
 pub mod handlers;
 mod service;
@@ -17,6 +20,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
     let public = Router::new()
         .route("/auth/register", post(handlers::register))
         .route("/auth/login", post(handlers::login))
+        .route("/auth/apple", post(handlers::apple))
         .route("/auth/password/forgot", post(handlers::forgot_password))
         .route("/auth/password/reset", post(handlers::reset_password))
         .route_layer(from_fn_with_state(state.clone(), rate_limit::auth_class));

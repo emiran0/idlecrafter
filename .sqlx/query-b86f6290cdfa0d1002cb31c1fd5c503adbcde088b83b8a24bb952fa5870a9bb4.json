@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, username::text AS \"username!\", email::text AS \"email!\",\n                  email_verified_at, password_hash AS \"password_hash!\", created_at\n           FROM users WHERE deleted_at IS NULL AND id = $1 FOR UPDATE",
+  "query": "SELECT id, username::text AS \"username!\", email::text AS \"email!\",\n                  email_verified_at, NULLIF(password_hash, '!') AS password_hash, created_at\n           FROM users WHERE deleted_at IS NULL AND id = $1 FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -39,14 +39,9 @@
       },
       {
         "ordinal": 4,
-        "name": "password_hash!",
+        "name": "password_hash",
         "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "users",
-            "name": "password_hash"
-          }
-        }
+        "origin": "Expression"
       },
       {
         "ordinal": 5,
@@ -70,9 +65,9 @@
       null,
       null,
       true,
-      true,
+      null,
       false
     ]
   },
-  "hash": "8f365f769015b8a22248f25027e75bd825214c436a2e5725758873f53b663679"
+  "hash": "b86f6290cdfa0d1002cb31c1fd5c503adbcde088b83b8a24bb952fa5870a9bb4"
 }

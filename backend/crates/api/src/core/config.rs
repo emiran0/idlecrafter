@@ -122,6 +122,59 @@ impl SmtpConfig {
     }
 }
 
+/// Sign in with Apple (INFRA §7, D59). All four or none: without them the server answers
+/// `apple_unavailable`.
+#[derive(Clone)]
+pub struct AppleConfig {
+    /// The app's bundle id; Apple's tokens must be issued for it.
+    pub client_id: String,
+    pub team_id: String,
+    pub key_id: String,
+    /// The `.p8` key: whole file or its base64 body on one line.
+    pub private_key: SecretString,
+}
+
+impl std::fmt::Debug for AppleConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AppleConfig")
+            .field("client_id", &self.client_id)
+            .field("team_id", &self.team_id)
+            .field("key_id", &self.key_id)
+            .field("private_key", &"[redacted]")
+            .finish()
+    }
+}
+
+impl AppleConfig {
+    fn from_lookup(
+        get: &impl Fn(&'static str) -> Option<String>,
+    ) -> Result<Option<Self>, ConfigError> {
+        const VARS: [&str; 4] = [
+            "APPLE_CLIENT_ID",
+            "APPLE_TEAM_ID",
+            "APPLE_KEY_ID",
+            "APPLE_PRIVATE_KEY",
+        ];
+        if VARS.iter().all(|v| get(v).is_none()) {
+            return Ok(None);
+        }
+        let required = |var: &'static str| {
+            get(var)
+                .map(|v| v.trim().to_owned())
+                .ok_or_else(|| ConfigError {
+                    var,
+                    reason: "required with the other APPLE_ variables".into(),
+                })
+        };
+        Ok(Some(Self {
+            client_id: required(VARS[0])?,
+            team_id: required(VARS[1])?,
+            key_id: required(VARS[2])?,
+            private_key: SecretString::from(required(VARS[3])?),
+        }))
+    }
+}
+
 /// Throttle settings (SECURITY §2). Defaults are the production values.
 #[derive(Debug, Clone)]
 pub struct Limits {
@@ -189,6 +242,7 @@ pub struct Config {
     pub asset_base_url: String,
     pub trusted_proxies: TrustedProxies,
     pub mailer: MailerKind,
+    pub apple: Option<AppleConfig>,
     pub content_dir: PathBuf,
     /// Key for `sessions.ip_hash` (at least 16 bytes).
     pub ip_hash_secret: SecretString,
@@ -224,6 +278,7 @@ impl std::fmt::Debug for Config {
             .field("asset_base_url", &self.asset_base_url)
             .field("trusted_proxies", &self.trusted_proxies)
             .field("mailer", &self.mailer)
+            .field("apple", &self.apple)
             .field("content_dir", &self.content_dir)
             .field("ip_hash_secret", &"[redacted]")
             .field("serve_assets", &self.serve_assets)
@@ -327,6 +382,7 @@ impl Config {
             asset_base_url,
             trusted_proxies,
             mailer,
+            apple: AppleConfig::from_lookup(&get)?,
             content_dir,
             ip_hash_secret,
             serve_assets,
@@ -515,6 +571,26 @@ mod tests {
 
         let dbg = format!("{:?}", env(&SMTP).unwrap());
         assert!(!dbg.contains("re_unit_test_secret"), "{dbg}");
+    }
+
+    #[test]
+    fn apple_settings() {
+        assert!(env(&[]).unwrap().apple.is_none());
+        let all = [
+            ("APPLE_CLIENT_ID", "com.example.app"),
+            ("APPLE_TEAM_ID", "TEAM123456"),
+            ("APPLE_KEY_ID", "KEY1234567"),
+            ("APPLE_PRIVATE_KEY", "unit-test-apple-key"),
+        ];
+        let c = env(&all).unwrap();
+        assert_eq!(c.apple.as_ref().unwrap().client_id, "com.example.app");
+        let dbg = format!("{c:?}");
+        assert!(!dbg.contains("unit-test-apple-key"), "{dbg}");
+        for (i, (var, _)) in all.iter().enumerate() {
+            let mut some = all;
+            some[i].1 = "";
+            assert_eq!(env(&some).unwrap_err().var, *var);
+        }
     }
 
     #[test]

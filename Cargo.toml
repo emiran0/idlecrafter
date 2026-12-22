@@ -63,6 +63,11 @@ http-body-util = "0.1.5"
 # runtime image ships ca-certificates); no OpenSSL.
 lettre = { version = "0.11.25", default-features = false, features = ["builder", "smtp-transport", "pool", "tokio1-rustls", "ring", "rustls-native-certs"] }
 
+# D59 (approved): Sign in with Apple. ring checks Apple's RS256 tokens and signs our ES256 client
+# secret; hyper-rustls fetches Apple's keys. Same ring/rustls/OS roots lettre already brings in.
+ring = "0.17.14"
+hyper-rustls = { version = "0.27.11", default-features = false, features = ["http1", "native-tokio", "ring", "tls12"] }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 

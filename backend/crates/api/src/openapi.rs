@@ -19,6 +19,7 @@ use crate::features::{
         crate::app::readyz,
         auth::handlers::register,
         auth::handlers::login,
+        auth::handlers::apple,
         auth::handlers::refresh,
         auth::handlers::logout,
         auth::handlers::logout_all,

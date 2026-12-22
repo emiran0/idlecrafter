@@ -5,6 +5,9 @@
 	<!-- One fixed look (D56): system dialogs and the keyboard match it. -->
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
+	<!-- Export compliance: the app only uses the system's encryption (HTTPS, Keychain, CryptoKit), which is exempt. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>ICAPIBaseURL</key>
 	<string>$(API_BASE_URL)</string>
 	<key>ICConfiguration</key>

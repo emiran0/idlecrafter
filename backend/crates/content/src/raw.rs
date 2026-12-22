@@ -63,7 +63,7 @@ pub fn raw_entries(sources: &Sources) -> Vec<RawEntry> {
                     }
                 }
             }
-            FileKind::Icon(_) | FileKind::Ignored | FileKind::Stray => {}
+            FileKind::Icon(_) | FileKind::Scene(_) | FileKind::Ignored | FileKind::Stray => {}
         }
     }
     out.sort_by(|a, b| (&a.kind, &a.key).cmp(&(&b.kind, &b.key)));

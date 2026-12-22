@@ -14,7 +14,7 @@ This file is the hub. Keep it short; details live in `docs/`. Read the doc for t
 | `docs/BACKEND.md` | Rust crates, API conventions, endpoint catalogue, DB schema, errors, tests |
 | `docs/SECURITY.md` | Auth, sessions, input validation, economy integrity, secrets, checklists |
 | `docs/IOS.md` | App architecture, Swift packages, networking, asset cache, Apple standards, testing |
-| `docs/DESIGN_UI.md` | Visual style, pixel-art icons, screens, accessibility |
+| `docs/DESIGN_UI.md` | Visual style, pixel art, screens, motion and sound, accessibility |
 | `docs/INFRA.md` | Docker, CI/CD, self-hosting (VPS + home server), backups, env vars |
 | `docs/ROADMAP.md` | Phases, "done when" criteria, current status, v2 backlog |
 | `docs/DECISIONS.md` | Why things are the way they are. Add an entry for every significant decision |
@@ -29,7 +29,7 @@ backend/   Rust workspace (domain, content, db, auth, api, admin-cli)
 ios/       Xcode project + local Swift packages
 content/   Game data (TOML) + icons — the single source of truth for game rules
 openapi/   Generated API spec (never hand-edit)
-tools/     gen-icons, csv2toml, ws-load, api-load
+tools/     gen-icons, gen-sounds, csv2toml, ws-load, api-load
 deploy/    Compose stacks, deploy.sh, Caddy snippet, backups, ops stacks (README = setup runbook)
 docs/      Everything above
 ```
@@ -40,7 +40,7 @@ docs/      Everything above
 colima start                               # macOS: start the Docker runtime first
 docker compose up -d                       # local Postgres (healthcheck: docker compose ps)
 cargo run -p content -- check              # validate game content (--strict = CI: missing icons fail)
-cargo run -p gen-icons                     # placeholder icons for new content keys
+cargo run -p gen-icons                     # draws missing icons and scenes (-- --redraw: all of art.toml)
 cargo run --release -p content -- simulate # balance report (--days N --seed S)
 cargo nextest run --workspace              # backend tests
 cargo llvm-cov nextest -p domain --fail-under-lines 90   # domain coverage gate

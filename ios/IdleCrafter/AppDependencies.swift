@@ -48,10 +48,9 @@ final class AppDependencies {
     /// The signed-out flow's state; a fresh one after every sign-out (no leftover fields).
     private(set) var authModel: AuthModel!
     private(set) var socketConnected = false
-    /// A short notice for big moments (level up, quest ready); cleared after a few seconds.
-    private(set) var toast: EventLine?
+    /// Big moments (level up, quest ready, achievement) waiting for their plaque.
+    private(set) var moments: [Moment] = []
     @ObservationIgnored private var eventsTask: Task<Void, Never>?
-    @ObservationIgnored private var toastTask: Task<Void, Never>?
 
     init(environment: AppEnvironment, secrets: any SecretStore, privacyPolicy: URL? = nil, session: URLSession = .shared) {
         self.environment = environment
@@ -200,7 +199,7 @@ final class AppDependencies {
         chat.reset()
         leaderboard.reset()
         profile.reset()
-        toast = nil
+        moments = []
     }
 
     private func handle(_ event: RealtimeEvent) async {
@@ -245,17 +244,65 @@ final class AppDependencies {
         if events.contains(where: { $0.type == "rank_changed" || $0.type == "level_up" }) {
             Task { await leaderboard.rankChanged() }
         }
-        let big = GameEvent.lines(
-            events.filter { ["level_up", "quest_ready", "achievement_unlocked"].contains($0.type) },
-            name: content.name)
-        if let line = big.first {
-            toast = line
-            toastTask?.cancel()
-            toastTask = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(4))
-                guard !Task.isCancelled else { return }
-                self?.toast = nil
-            }
+        // A quest claimed while its plaque waited behind a sheet needs no plaque any more.
+        let claimed = Set(events.filter { $0.type == "quest_completed" }.compactMap { $0.string("quest") })
+        moments.removeAll { $0.quest.map(claimed.contains) ?? false }
+        // A long absence can bring a pile of these: the first few say enough.
+        moments = Array((moments + events.compactMap { Moment($0, content: content) }).prefix(4))
+        if !combat.isReplaying, let cue = Self.cue(for: events) { Feedback.shared.play(cue) }
+    }
+
+    func dismiss(_ m: Moment) {
+        moments.removeAll { $0.id == m.id }
+    }
+
+    /// The one sound for a batch of events, the most telling first. Plaques, crafting and
+    /// battles play their own.
+    static func cue(for events: [GameEvent]) -> Feedback.Cue? {
+        let types = Set(events.map(\.type))
+        let order: [(String, Feedback.Cue)] = [
+            ("quest_completed", .claim), ("equipment_upgraded", .upgrade), ("item_sold", .coin),
+            ("market_sold", .coin), ("item_crafted", .hammer), ("item_produced", .produce),
+        ]
+        return order.first { types.contains($0.0) }?.1
+    }
+}
+
+/// Something worth a plaque.
+struct Moment: Identifiable, Equatable {
+    let id = UUID()
+    let title: String
+    let detail: String
+    let icon: String?
+    let cue: Feedback.Cue
+    /// The quest that is ready to claim; tapping the plaque opens Quests.
+    let quest: String?
+
+    static func == (a: Moment, b: Moment) -> Bool { a.id == b.id }
+
+    @MainActor
+    init?(_ e: GameEvent, content: ContentStore) {
+        switch e.type {
+        case "level_up":
+            let c = e.string("category") ?? ""
+            title = String(localized: "Level up!")
+            detail = String(localized: "\(content.name(c)) level \(e.int("level"))")
+            icon = content.iconKey(c)
+            (cue, quest) = (.levelUp, nil)
+        case "quest_ready":
+            title = String(localized: "Quest complete")
+            quest = e.string("quest") ?? ""
+            detail = content.name(quest ?? "")
+            icon = nil
+            cue = .quest
+        case "achievement_unlocked":
+            let a = e.string("achievement") ?? ""
+            title = String(localized: "Achievement")
+            detail = String(localized: "\(content.name(a)), tier \(e.int("tier"))")
+            icon = content.iconKey(a)
+            (cue, quest) = (.quest, nil)
+        default:
+            return nil
         }
     }
 }

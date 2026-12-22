@@ -31,7 +31,7 @@ idlecrafter/                      # Cargo workspace root: members backend/crates
 │   ├── config.toml
 │   ├── categories/  items/  equipment/  producers/  recipes/  upgrades/
 │   ├── consumables/ combat/  quests/  achievements/  modifiers/
-│   └── assets/icons/<key>.png
+│   └── assets/{icons,scenes}/<key>.png
 ├── backend/
 │   └── crates/
 │       ├── domain/        # pure engine: state, settle, actions, battle sim, events
@@ -47,7 +47,7 @@ idlecrafter/                      # Cargo workspace root: members backend/crates
 │   ├── IdleCrafter.xcodeproj
 │   └── Packages/{APIClient, Core, AssetCache, DesignSystem, Features/*}
 ├── openapi/openapi.json
-├── tools/{gen-icons, csv2toml, ws-load, api-load}
+├── tools/{gen-icons, gen-sounds, csv2toml, ws-load, api-load}
 └── deploy/
 ```
 

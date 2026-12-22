@@ -1,3 +1,4 @@
+import DesignSystem
 import GameContent
 import SwiftUI
 import TipKit
@@ -16,6 +17,7 @@ public struct TutorialStep: Sendable, Equatable {
     public let subject: String?
 
     public static let claim = "claim"
+    var isFight: Bool { ["clear_biome", "defeat_monsters"].contains(kind) }
 }
 
 public enum TutorialGuide {
@@ -50,22 +52,67 @@ public struct TutorialTip: Tip {
     public var message: Text? {
         step.kind == TutorialStep.claim ? Text("Done! Claim your reward to open the next step.") : Text(verbatim: step.text)
     }
-    public var image: Image? { Image(systemName: "graduationcap.fill") }
 }
 
-/// Highlights a control while the tutorial step is about it: a TipKit popover and a pulsing
-/// outline (Reduce Motion: a static outline).
+/// The current step as a note above the tab bar, until the player closes it (TipKit remembers).
+public struct TutorialNote: View {
+    @Environment(GameStore.self) private var store
+    @Environment(ContentStore.self) private var content
+
+    /// Whether this is the place for fights; other steps are shown elsewhere.
+    let fights: Bool
+
+    public init(fights: Bool) {
+        self.fights = fights
+    }
+
+    public var body: some View {
+        if let step = TutorialGuide.step(snapshot: store.snapshot, content: content), step.kind == TutorialStep.claim || step.isFight == fights {
+            TipView(TutorialTip(step: step))
+                .tipViewStyle(NoteStyle())
+                .tipBackground(Color.clear)
+                .tipCornerRadius(0)
+                .id(step.quest + step.kind)
+        }
+    }
+
+    private struct NoteStyle: TipViewStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            HStack(alignment: .top, spacing: 10) {
+                GlyphIcon(.quest, size: 26)
+                VStack(alignment: .leading, spacing: 2) {
+                    configuration.title?.font(Typography.display(15, relativeTo: .subheadline)).foregroundStyle(Palette.accentLight)
+                    configuration.message?.font(.game(.callout)).foregroundStyle(Palette.textPrimary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button { configuration.tip.invalidate(reason: .tipClosed) } label: {
+                    GlyphIcon(.close, size: 14).frame(width: 44, height: 44)
+                }
+                .buttonStyle(.card)
+                .padding(-10)
+                .accessibilityLabel(Text("Close"))
+            }
+            .panel(padding: 12)
+            .frame(maxWidth: 720)
+            // Shown over other screens: it mustn't push them out of view.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        }
+    }
+}
+
+/// Outlines a control while the tutorial step is about it, pulsing (Reduce Motion: steady).
 public struct TutorialHighlight: ViewModifier {
     let kinds: Set<String>
     let subjects: Set<String>?
     /// The control already does what the step asks (a producer is enabled): no outline, and
-    /// the step's tip is invalidated so it never pops up again.
+    /// the step's note is put away for good.
     let satisfied: Bool
     @Environment(GameStore.self) private var store
     @Environment(ContentStore.self) private var content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulse = false
-    /// Tabs keep hidden screens alive; a popover must only come from what's on screen.
+    /// Tabs keep hidden screens alive; only what's on screen may be marked.
     @State private var onScreen = false
 
     public func body(content view: Content) -> some View {
@@ -76,8 +123,9 @@ public struct TutorialHighlight: ViewModifier {
         view
             .overlay {
                 if active {
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Color.accentColor, lineWidth: 2)
+                    NotchedRect()
+                        .stroke(Palette.energy, lineWidth: 3)
+                        .padding(-3)
                         .opacity(reduceMotion ? 1 : (pulse ? 0.2 : 1))
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.8).repeatForever(), value: pulse)
                         .onAppear { pulse = true }
@@ -85,7 +133,6 @@ public struct TutorialHighlight: ViewModifier {
                         .accessibilityHidden(true)
                 }
             }
-            .popoverTip(active ? step.map(TutorialTip.init) : nil)
             .onAppear { onScreen = true }
             .onDisappear { onScreen = false }
             .task(id: satisfied) {

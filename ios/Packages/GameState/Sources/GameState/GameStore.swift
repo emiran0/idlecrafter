@@ -1,5 +1,6 @@
 import APIClient
 import Core
+import DesignSystem
 import Foundation
 import Observation
 import SwiftUI
@@ -7,6 +8,12 @@ import SwiftUI
 /// `GET /v1/me/state`. The app implements it over the generated client.
 public protocol StateService: Sendable {
     func state() async throws -> GameResponse
+}
+
+/// Items producers made between two syncs; `id` goes up with each batch.
+public struct ProductionBatch: Sendable, Equatable {
+    public let id: Int
+    public let gained: [String: Int64]
 }
 
 /// The latest settled state and what just happened (IOS §5). Every feature reads it; every
@@ -23,6 +30,8 @@ public final class GameStore {
     /// The last sync's error, cleared by the next success.
     public private(set) var syncError: AppError?
     public private(set) var isSyncing = false
+    /// What the latest sync brought in from producers, for the "+n" pops.
+    public private(set) var production = ProductionBatch(id: 0, gained: [:])
 
     @ObservationIgnored private let service: any StateService
     @ObservationIgnored private var seen: [Int64] = []
@@ -195,6 +204,9 @@ public final class GameStore {
         guard !events.isEmpty else { return }
         let lines = GameEvent.lines(events, name: namer)
         recent = Array((lines + recent).prefix(Self.recentLimit))
+        let gained = events.filter { $0.type == "item_produced" }
+            .reduce(into: [String: Int64]()) { sum, e in sum[e.string("item") ?? "", default: 0] += e.int("qty") }
+        if !gained.isEmpty { production = ProductionBatch(id: production.id + 1, gained: gained) }
         for l in listeners { l(events) }
     }
 
@@ -234,7 +246,19 @@ private struct WatchesProduction: ViewModifier {
     }
 }
 
+/// "+n" rising off an item when producers made some.
+private struct ProducedPop: ViewModifier {
+    let item: String
+    @Environment(GameStore.self) private var store
+
+    func body(content: Content) -> some View {
+        content.gainPop(store.production.gained[item] ?? 0, trigger: store.production.id)
+    }
+}
+
 extension View {
+    public func producedPop(_ item: String) -> some View { modifier(ProducedPop(item: item)) }
+
     public func watchesProduction() -> some View {
         modifier(WatchesProduction())
     }

@@ -5,6 +5,8 @@
 key = "caves"
 name = "Echoing Caves"
 description = "Something big moves in the dark."
+scene = "scene.caves"
+ambience = "dust"
 unlock = { level = { combat = 3 }, quest = "main.015_clear_the_forest" }
 difficulties = [
   { key = "normal", energy = 8, stat_mult = 1.0, loot_mult = 1.0, xp_mult = 1.0 },

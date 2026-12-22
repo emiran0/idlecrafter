@@ -5,6 +5,8 @@
 key = "forest"
 name = "Whispering Forest"
 description = "Slimes in the grass, wolves in the shadows."
+scene = "scene.forest"
+ambience = "leaves"
 unlock = { level = { combat = 1 } }
 difficulties = [
   { key = "normal", energy = 5, stat_mult = 1.0, loot_mult = 1.0, xp_mult = 1.0 },

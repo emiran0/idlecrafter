@@ -98,6 +98,9 @@ public final class CombatModel {
     public private(set) var biomes: BiomesView?
     public private(set) var loadError: String?
     public private(set) var lastBattle: BattleReport?
+    /// A fight is being asked for or played back: big announcements wait until it's over, so
+    /// they don't give the result away.
+    public var isReplaying = false
     /// Chosen difficulty per biome.
     public var difficulty: [String: String] = [:]
 
@@ -126,17 +129,21 @@ public final class CombatModel {
 
     /// Fights and returns the report (nil after showing an error).
     public func fight(biome: String, difficulty: String) async -> BattleReport? {
+        isReplaying = true
         guard let r = await runner.run("fight", { try await $0.fight(biome: biome, difficulty: difficulty) }) else {
+            isReplaying = false
             return nil
         }
         // Biomes reload when the state's energy changes (CombatView).
         lastBattle = BattleReport(r.battle)
+        if lastBattle == nil { isReplaying = false }
         return lastBattle
     }
 
     public func reset() {
         biomes = nil
         lastBattle = nil
+        isReplaying = false
         difficulty = [:]
     }
 }

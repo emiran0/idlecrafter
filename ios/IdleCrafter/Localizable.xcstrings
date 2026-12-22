@@ -61,6 +61,9 @@
     "%@ upgraded to +%lld" : {
 
     },
+    "%@, tier %lld" : {
+
+    },
     "%d of %lld tiers" : {
 
     },
@@ -124,6 +127,9 @@
     "Accept" : {
 
     },
+    "Achievement" : {
+
+    },
     "Achievement: %@ (tier %lld)" : {
 
     },
@@ -143,7 +149,7 @@
 
     },
     "Add job" : {
-
+      "extractionState" : "stale"
     },
     "All quests" : {
 
@@ -167,6 +173,9 @@
 
     },
     "Average price by day, with the daily low and high" : {
+
+    },
+    "Back" : {
 
     },
     "Battle" : {
@@ -209,6 +218,9 @@
 
     },
     "Change" : {
+      "extractionState" : "stale"
+    },
+    "Change %@" : {
 
     },
     "Change password" : {
@@ -226,7 +238,13 @@
     "Clear filter" : {
 
     },
+    "Clear search" : {
+
+    },
     "Close" : {
+
+    },
+    "Collapsed" : {
 
     },
     "Combat" : {
@@ -349,6 +367,9 @@
     "Email verified" : {
 
     },
+    "Empty" : {
+
+    },
     "Encyclopaedia" : {
 
     },
@@ -373,6 +394,9 @@
     "Equipped" : {
 
     },
+    "Expanded" : {
+
+    },
     "Fight" : {
 
     },
@@ -385,6 +409,9 @@
     "Found in" : {
 
     },
+    "Free" : {
+
+    },
     "Friends" : {
 
     },
@@ -392,6 +419,9 @@
 
     },
     "Gold" : {
+
+    },
+    "Haptics" : {
 
     },
     "High" : {
@@ -419,7 +449,7 @@
 
     },
     "Kind" : {
-
+      "extractionState" : "stale"
     },
     "Last 90 days" : {
 
@@ -434,6 +464,9 @@
 
     },
     "Level %lld" : {
+
+    },
+    "Level up!" : {
 
     },
     "List" : {
@@ -464,6 +497,9 @@
       "extractionState" : "stale"
     },
     "Load older messages" : {
+
+    },
+    "Loading" : {
 
     },
     "Loadout" : {
@@ -709,6 +745,9 @@
     "Quest" : {
 
     },
+    "Quest complete" : {
+
+    },
     "Quest complete: %@. Claim your reward!" : {
 
     },
@@ -737,7 +776,7 @@
 
     },
     "Reason" : {
-
+      "extractionState" : "stale"
     },
     "Recent" : {
 
@@ -752,13 +791,13 @@
 
     },
     "Remove" : {
-
+      "extractionState" : "stale"
     },
     "Remove %@" : {
 
     },
     "Remove friend" : {
-
+      "extractionState" : "stale"
     },
     "Remove friend?" : {
 
@@ -788,7 +827,7 @@
 
     },
     "Running" : {
-
+      "extractionState" : "stale"
     },
     "Say hello!" : {
 
@@ -800,7 +839,7 @@
 
     },
     "Section" : {
-
+      "extractionState" : "stale"
     },
     "Sell" : {
 
@@ -838,6 +877,9 @@
     "Sent" : {
 
     },
+    "Session" : {
+
+    },
     "Set password" : {
 
     },
@@ -869,6 +911,12 @@
 
     },
     "Something went wrong. Please try again." : {
+
+    },
+    "Sound and touch" : {
+
+    },
+    "Sound effects" : {
 
     },
     "Spam" : {
@@ -1196,7 +1244,7 @@
 
     },
     "vs" : {
-
+      "extractionState" : "stale"
     }
   },
   "version" : "1.0"

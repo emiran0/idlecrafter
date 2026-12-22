@@ -9,7 +9,7 @@ use crate::schema::{
     Achievement, Biome, Category, Config, Consumable, Equipment, FileDoc, Item, LootTable,
     Modifier, Monster, Producer, Quest, QuestGroup, Recipe, UpgradeTable,
 };
-use crate::source::{ICON_DIR, Sources, is_generated};
+use crate::source::{ART_FILE, ICON_DIR, SCENE_DIR, Sources, is_generated};
 
 pub const CONFIG_FILE: &str = "config.toml";
 
@@ -50,6 +50,8 @@ pub struct Content {
     pub modifiers: Map<Modifier>,
     /// Icon key → file path (`assets/icons/<key>.png`).
     pub icons: BTreeMap<String, String>,
+    /// Scene key → file path (`assets/scenes/<key>.png`).
+    pub scenes: BTreeMap<String, String>,
 }
 
 /// What an icon is drawn for (`gen-icons` picks a silhouette from this).
@@ -74,6 +76,15 @@ pub struct IconRef<'a> {
 }
 
 impl Content {
+    /// Every served image, icons and scenes: key → file path. The two never share a key
+    /// (`content check`).
+    pub fn images(&self) -> impl Iterator<Item = (&str, &String)> {
+        self.icons
+            .iter()
+            .chain(&self.scenes)
+            .map(|(k, p)| (k.as_str(), p))
+    }
+
     /// Every entry that has an icon, in a stable order.
     pub fn icon_refs(&self) -> Vec<IconRef<'_>> {
         fn add<'a, T>(
@@ -124,16 +135,17 @@ pub(crate) enum FileKind {
     Config,
     Toml(&'static [&'static str]),
     Icon(String),
+    Scene(String),
     Ignored,
     Stray,
 }
 
-/// Whether a file is content (config, a section file or an icon), i.e. counts for
+/// Whether a file is content (config, a section file, an icon or a scene), i.e. counts for
 /// `content_version`. Docs, generated previews and stray files don't.
 pub(crate) fn is_content_file(path: &str) -> bool {
     matches!(
         classify(path),
-        FileKind::Config | FileKind::Toml(_) | FileKind::Icon(_)
+        FileKind::Config | FileKind::Toml(_) | FileKind::Icon(_) | FileKind::Scene(_)
     )
 }
 
@@ -143,14 +155,18 @@ pub(crate) fn classify(path: &str) -> FileKind {
     if path == CONFIG_FILE {
         return FileKind::Config;
     }
-    if is_generated(path) || path.ends_with(".md") {
+    if is_generated(path) || path == ART_FILE || path.ends_with(".md") {
         return FileKind::Ignored;
     }
+    let image = |name: &str| {
+        let stem = name.strip_suffix(".png")?;
+        (!stem.contains('/')).then(|| stem.to_owned())
+    };
     if let Some(name) = path.strip_prefix(ICON_DIR) {
-        return match name.strip_suffix(".png") {
-            Some(stem) if !stem.contains('/') => FileKind::Icon(stem.to_owned()),
-            _ => FileKind::Stray,
-        };
+        return image(name).map_or(FileKind::Stray, FileKind::Icon);
+    }
+    if let Some(name) = path.strip_prefix(SCENE_DIR) {
+        return image(name).map_or(FileKind::Stray, FileKind::Scene);
     }
     if let Some((dir, name)) = path.split_once('/')
         && name.ends_with(".toml")
@@ -220,6 +236,7 @@ struct Defs {
     achievements: Map<Achievement>,
     modifiers: Map<Modifier>,
     icons: BTreeMap<String, String>,
+    scenes: BTreeMap<String, String>,
 }
 
 /// Parses every file. Returns `None` when `config.toml` is missing or unreadable, because
@@ -241,6 +258,9 @@ pub(crate) fn load(sources: &Sources, diags: &mut Diags) -> Option<Content> {
             ),
             FileKind::Icon(key) => {
                 d.icons.insert(key, path.clone());
+            }
+            FileKind::Scene(key) => {
+                d.scenes.insert(key, path.clone());
             }
             FileKind::Toml(allowed) => {
                 if let Some(doc) = parse::<FileDoc>(path, bytes, diags) {
@@ -273,6 +293,7 @@ pub(crate) fn load(sources: &Sources, diags: &mut Diags) -> Option<Content> {
         achievements: d.achievements,
         modifiers: d.modifiers,
         icons: d.icons,
+        scenes: d.scenes,
     })
 }
 

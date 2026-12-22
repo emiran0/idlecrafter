@@ -1,4 +1,5 @@
 import AuthFeature
+import DesignSystem
 import SwiftUI
 
 /// Signed out → the auth flow; signed in → the game.
@@ -9,6 +10,14 @@ struct RootView: View {
         ProcessInfo.processInfo.arguments.contains("-uitest-no-password-autofill")
 
     var body: some View {
+        screen
+            // One fixed look (D56), whatever the system appearance.
+            .preferredColorScheme(.dark)
+            .tint(Palette.accent)
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         switch app.auth.state {
         case .signedOut:
             AuthFlowView(model: app.authModel)

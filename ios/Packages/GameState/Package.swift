@@ -11,10 +11,11 @@ let package = Package(
     dependencies: [
         .package(path: "../Core"),
         .package(path: "../APIClient"),
+        .package(path: "../DesignSystem"),
         .package(path: "../GameContent"),
     ],
     targets: [
-        .target(name: "GameState", dependencies: ["Core", "APIClient", "GameContent"]),
+        .target(name: "GameState", dependencies: ["Core", "APIClient", "DesignSystem", "GameContent"]),
         .testTarget(name: "GameStateTests", dependencies: ["GameState", "Core", "APIClient", "GameContent"]),
     ]
 )

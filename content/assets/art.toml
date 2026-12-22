@@ -1,0 +1,1222 @@
+# The game's pixel art as text (docs/DESIGN_UI.md §3). `cargo run -p gen-icons -- --redraw`
+# renders it into icons/ and scenes/. Line syntax: tools/gen-icons/src/art.rs.
+#
+# To replace something with hand-drawn art, delete its line under [icons] or [scenes] and save
+# your PNG under the same name: keys that aren't listed here are never overwritten.
+
+# light, base, dark, outline. Light comes from the top-left, warm; shadows lean violet.
+[materials]
+stone    = ["#a89f94", "#7d746d", "#544d4c", "#211c1e"]
+iron     = ["#c4c1c2", "#8f8c93", "#5e5c66", "#1f1e25"]
+rust     = ["#d79a72", "#a35c3c", "#6c3a2a", "#2a1512"]
+copper   = ["#f0a872", "#c26d3c", "#864425", "#2e150e"]
+silver   = ["#f1f3f0", "#b9c3c9", "#7c8693", "#262a35"]
+gold     = ["#ffe08a", "#dfa437", "#9c6420", "#3a200f"]
+titanium = ["#c0dbd6", "#7fa5a4", "#4f7078", "#17262d"]
+emerald  = ["#a5e3a6", "#3f9f68", "#1f6450", "#0c2724"]
+diamond  = ["#f3fbfa", "#a9d6df", "#6399ac", "#1b3542"]
+wood     = ["#bb8752", "#8c5c36", "#5f3b26", "#25140e"]
+darkwood = ["#6f4a32", "#4d3324", "#35221a", "#170e0b"]
+pinewood = ["#d8b07a", "#ab7c4a", "#74502f", "#2d1b10"]
+maple    = ["#d58d5c", "#a75c38", "#713826", "#2b130d"]
+oakleaf  = ["#95aa54", "#66803f", "#41572a", "#18230f"]
+pineleaf = ["#61936f", "#3c6b55", "#254840", "#0d1d1c"]
+redleaf  = ["#e39049", "#bb552d", "#7f3422", "#2b100e"]
+grass    = ["#8aa253", "#637d40", "#43592f", "#1a2412"]
+bone     = ["#f5ead2", "#d0bb98", "#987f62", "#3a2c22"]
+skin     = ["#ebb78b", "#c98a60", "#935a40", "#371b15"]
+meat     = ["#d9756a", "#a94540", "#6e2a33", "#2a0f16"]
+roast    = ["#d98f4e", "#a65b2e", "#6b341f", "#2a130d"]
+greyfur  = ["#aba6a4", "#7a7580", "#524e5c", "#1c1a24"]
+brownfur = ["#ab7a4f", "#7e5236", "#533226", "#20110f"]
+leather  = ["#b87c4b", "#895433", "#5b3423", "#23120d"]
+slime    = ["#c0da7c", "#7bad4a", "#4a7936", "#16290f"]
+rat      = ["#a49188", "#776461", "#4f4040", "#1d161b"]
+goblin   = ["#adbe63", "#768b41", "#4d5d30", "#1a210f"]
+troll    = ["#93a68f", "#66806f", "#445552", "#161f20"]
+bat      = ["#92788e", "#64506d", "#40334b", "#171120"]
+spider   = ["#7d666a", "#50404a", "#33293a", "#120d14"]
+clay     = ["#f0e2c8", "#cbb391", "#947858", "#36261c"]
+water    = ["#93c4c4", "#52909c", "#326274", "#11293a"]
+cloth    = ["#d06c57", "#9d3e39", "#68272d", "#260c12"]
+plum     = ["#ad8cb8", "#7a588c", "#4f3760", "#1c1226"]
+blue     = ["#90b1ca", "#587ea0", "#385574", "#121e33"]
+night    = ["#7d86ad", "#4b5382", "#2f335a", "#12132a"]
+fire     = ["#ffe08a", "#f0913a", "#c34c26", "#4a160e"]
+ink      = ["#4b4149", "#2f2831", "#1d181f", "#0e0b0f"]
+glass    = ["#e4efec", "#aecaca", "#76969e", "#20323a"]
+white    = ["#fffaf0", "#f3e9d8", "#d2c3ab", "#4b3d33"]
+berry    = ["#a9a4dd", "#665fa8", "#413a78", "#191536"]
+wheat    = ["#f4d880", "#cf9f42", "#91672a", "#352210"]
+ember    = ["#f7a25a", "#d35f30", "#8e3420", "#33110d"]
+trout    = ["#b9c28e", "#7f8f63", "#546147", "#1c2318"]
+salmon   = ["#f0a48c", "#cb6c5c", "#8c4146", "#30141a"]
+tuna     = ["#8fb0c4", "#51748f", "#334d69", "#101d30"]
+oil      = ["#5d5966", "#37343f", "#232029", "#0d0b11"]
+# Scene backdrops: low contrast, so objects and text plates stand out.
+cavewall = ["#54474a", "#42373c", "#322a30", "#1a1519"]
+cavefloor = ["#6a5850", "#54453f", "#3e3330", "#1e1817"]
+sky      = ["#e9cfa0", "#d8ae86", "#b98877", "#5c4550"]
+hills    = ["#8d8a78", "#747665", "#5c6255", "#2c3230"]
+dusk     = ["#4f6266", "#3d4f58", "#2e3d49", "#141d25"]
+planks   = ["#6b4a35", "#573b2b", "#432d22", "#1f1410"]
+wallwood = ["#543b2d", "#463025", "#38261e", "#1a110d"]
+
+[shapes]
+# --- raw materials -----------------------------------------------------------------------
+lump = """
+poly $1 5,21 7,13 13,7 21,6 27,12 28,21 23,27 10,27
+poly $1.l 9,14 14,9 19,8 17,12 12,16
+px $1.d 20,14 21,15 21,16 14,22 15,23 24,20
+"""
+ore = """
+use lump $1 @0,0
+poly $2 9,15 13,13 14,17 10,18
+poly $2 18,9 22,10 21,14 17,13
+poly $2 17,19 22,18 23,22 18,24
+px $2 11,23 12,23 12,24 25,16
+px $2.l 10,15 18,10 18,20
+"""
+bar = """
+poly $1.d 3,23 8,14 29,14 29,18 25,26 3,26
+poly $1.b 3,23 25,23 29,14 29,18 25,26 3,26
+poly $1.l 3,23 8,13 29,13 25,23
+poly $1.b 7,21 10,15 26,15 23,21
+px $1.l 11,16 12,16 13,16 10,17 
+"""
+gem = """
+poly $1.b 8,8 24,8 29,14 16,28 3,14
+poly $1.l 8,8 14,8 11,14 3,14
+poly $1.d 21,14 29,14 16,28
+poly $1.l 14,8 20,8 21,14 11,14
+poly $1.b 13,9 19,9 20,13 12,13
+px white.l 9,10 10,9 7,12 13,17 14,19
+"""
+log = """
+rect $1 4,11 25,23
+rect $1.d 6,15 17,16
+rect $1.d 10,19 21,20
+ell $2 25,17 4,6
+ell $2.d 25,17 2.6,4
+ell $2.l 25,17 1.4,2.4
+line $1 9,12 7,7 1.6
+"""
+tree = """
+rect $1 13,18 19,29
+poly $1 13,27 10,30 22,30 19,27
+ell $2 10,15 7,6
+ell $2 22,15 7,6
+ell $2 16,9 8,7
+ell $2.l 13,7 3.5,2.5
+px $2.l 6,13 7,12 20,12 21,12 
+px $2.d 13,17 18,14 23,18 9,18 24,17 17,17
+"""
+pine = """
+rect $1 14,24 18,30
+poly $2 16,13 26,26 6,26
+poly $2 16,7 24,19 8,19
+poly $2 16,1 21,12 11,12
+px $2.l 15,5 14,8 13,14 11,17 11,22 9,24
+"""
+seeds = """
+poly leather 7,13 25,13 28,24 25,29 7,29 4,24
+rect leather.l 6,12 26,15
+ell $1 11,10 3,3.6
+ell $1 21,10 3,3.6
+ell $1 16,9 3,4
+px $1.l 10,8 15,7 20,8
+ell clay 16,22 5,4.4
+line $2 16,25 16,21 0.8
+ell $2 13.8,20.6 2,1.2
+ell $2 18.2,20.2 2,1.2
+"""
+berries = """
+line oakleaf 16,3 16,12 1
+ell oakleaf 22,7 5,2.5
+ell $1 10,16 5,5
+ell $1 21,16 5,5
+ell $1 15.5,23 5,5
+px white.l 8,14 19,14 14,21
+"""
+sheaf = """
+line $1.d 12,29 16,18 1
+line $1.d 16,29 16,18 1
+line $1.d 20,29 16,18 1
+line $1 16,18 7,9 1
+line $1 16,18 25,9 1
+line $1 16,18 16,8 1
+ell $1 6.5,8 2.6,4
+ell $1 25.5,8 2.6,4
+ell $1 16,6 2.8,4.6
+ell $1 11,7 2.4,4.4
+ell $1 21,7 2.4,4.4
+rect cloth 12,18 20,21
+"""
+flower = """
+line oakleaf 16,16 16,29 1
+ell oakleaf 21,25 4,2
+ell $1 16,7 4,5
+ell $1 9,13 5,4
+ell $1 23,13 5,4
+ell $1 12,20 4,4
+ell $1 20,20 4,4
+ell $2 16,14 3.2,3.2
+"""
+blast = """
+line oakleaf 16,20 16,30 1.2
+poly $1 16,1 19,8 26,5 24,12 31,15 24,18 26,25 19,22 16,27 13,22 6,25 8,18 1,15 8,12 6,5 13,8
+ell $2 16,15 4.5,4.5
+px $2.l 14,13 15,13
+"""
+fish = """
+poly $1 2,8 10,16 2,24
+poly $1 13,11 19,5 22,11
+ell $1 18,16 11,6.5
+poly $1.l 10,16 18,17 28,16 26,20 18,22.5 11,20
+poly $1.d 15,18 18,18 16,22
+rect ink.d 24,13 26,15
+px white.l 24,13
+px $1.d 21,14 21,15 21,16 21,17
+"""
+barrel = """
+rect $1 8,4 24,28
+ell $1 16,28 8,2
+ell $1.d 16,5 7,2
+rect iron 8,9 24,11
+rect iron 8,21 24,23
+poly gold 16,12 19,17 16,20 13,17
+"""
+
+# --- monster drops -------------------------------------------------------------------------
+blob = """
+poly $1 6,24 7,15 12,11 14,5 18,9 23,13 26,21 24,27 10,28
+ell $1.l 12,16 2.5,2
+px white.l 11,15 20,17 17,22
+"""
+tail = """
+line $1 6,26 12,25 2.2
+line $1 12,25 17,18 1.9
+line $1 17,18 23,15 1.5
+line $1 23,15 26,8 1
+px $1.l 9,24 14,21 19,16 24,12
+"""
+steak = """
+ell $1 15,15 11,9
+ell bone 15,15 9,7
+ell $1 15.5,15 8,6
+ell bone 12,14 2.5,2
+line bone 23,21 28,26 1.8
+px $1.l 18,12 19,13 17,18
+"""
+pelt = """
+poly $1 4,6 10,9 14,4 18,4 22,9 28,6 25,15 28,27 21,24 16,29 11,24 4,27 7,15
+poly $1.l 13,10 19,10 18,22 16,25 14,22
+"""
+tusk = """
+poly $1 6,8 10,6 13,14 19,20 27,22 27,24 18,26 10,21 
+px $1.l 9,9 10,12 12,16
+rect leather 5,5 11,9
+"""
+wing = """
+poly $1 3,8 14,5 28,4 27,14 22,12 20,20 16,16 13,24 9,17 4,19
+line $1.l 4,8 14,8 0.7
+line $1.l 14,8 26,6 0.7
+line $1.d 14,8 20,18 0.6
+line $1.d 14,8 13,21 0.6
+"""
+spool = """
+rect wood 8,4 24,8
+rect wood 8,24 24,28
+rect $1 10,8 22,24
+line $1.d 10,11 22,13 0.6
+line $1.d 10,15 22,17 0.6
+line $1.d 10,19 22,21 0.6
+line $1 22,21 28,17 0.7
+"""
+core = """
+poly $1 16,3 26,8 28,19 20,28 9,27 4,17 7,8
+ell $2 16,16 6,6
+ell $2.l 16,16 3,3
+line $1.o 21,12 25,9 0.6
+line $1.o 11,20 8,24 0.6
+"""
+whetstone = """
+poly $1 3,20 21,7 29,12 11,26
+poly $1.l 3,20 21,7 23,8 5,22
+poly $1.d 11,26 29,12 29,16 11,29
+line gold 14,12 21,20 1.2
+px gold.l 6,8 5,9 6,9 7,9 6,10 25,24 24,25 25,25 26,25 25,26
+"""
+
+# --- meals and potions ---------------------------------------------------------------------
+plate = """
+ell clay 16,21 14,7
+ell clay.d 16,20.5 11,5
+ell clay.b 16,20 11,5
+"""
+meal_fish = """
+use plate @0,0
+ell $1 17,17 9,5
+poly $1 3,12 10,17 3,22
+px $1.l 13,14 17,14 21,15
+line $1.d 13,14 15,19 0.5
+line $1.d 17,14 19,19 0.5
+px ink.d 23,16
+ell oakleaf 25,21 2.5,1.5
+"""
+meal_fillet = """
+use plate @0,0
+poly $1 6,17 14,10 26,13 26,18 16,23 8,22
+poly $1.l 8,17 14,12 24,14 16,19
+line bone 11,15 14,20 0.5
+line bone 16,13 19,18 0.5
+ell wheat 23,21 3,2
+"""
+meal_steak = """
+use plate @0,0
+ell $1 15,17 9,6
+ell $1.l 14,15 6,3
+line $1.o 10,14 14,19 0.5
+line $1.o 14,13 18,18 0.5
+line $1.o 18,13 21,17 0.5
+ell oakleaf 24,21 3,2
+"""
+meal_roast = """
+use plate @0,0
+ell $1 14,14 9,8
+ell $1.l 11,10 3.5,2.5
+line bone 21,17 27,11 1.6
+ell bone 27.5,10 2,2
+ell cloth 8,21 2.4,2.4
+ell cloth 21,22 2.4,2.4
+"""
+meal_bowl = """
+ell $1 16,14 11,5
+ell $2 12,13 2.4,1.6
+ell $2 19,15 2.6,1.6
+ell oakleaf 17,12 1.6,1
+poly $3 4,15 28,15 25,24 20,28 12,28 7,24
+rect $3.l 4,15 28,17
+"""
+meal_pie = """
+poly clay 4,18 28,18 24,27 8,27
+ell $1 16,16 13,7
+ell $1.l 13,13 5,2.5
+line $1.d 9,14 13,19 0.6
+line $1.d 15,12 19,18 0.6
+line $1.d 21,12 23,16 0.6
+px clay.l 5,17 8,18 12,19 16,20 20,19 24,18 26,17
+"""
+meal_feast = """
+ell wood 16,22 15,7
+ell $1 16,17 11,6
+poly $1 3,11 8,17 3,22
+poly $1 14,12 18,7 21,12
+px ink.d 23,15
+line $1.d 14,15 15,20 0.5
+line $1.d 18,14 19,19 0.5
+ell wheat 9,24 3,2
+ell cloth 23,24 2.4,2
+ell oakleaf 16,25 3,1.6
+"""
+flask = """
+rect glass 13,6 19,14
+rect wood 12,2 20,6
+ell glass 16,20 10,9
+ell $1 16,21 8.4,7
+rect glass 9,13 23,16
+ell glass 16,17 8,2
+ell $1.l 16,17.5 7,1.2
+px white.l 10,17 9,19 9,20 9,21 
+px $1.l 14,23 19,21 17,25
+"""
+bottle = """
+rect glass 13,5 19,11
+rect wood 12,2 20,5
+poly glass 13,10 19,10 24,16 24,29 8,29 8,16
+poly $1 10,18 22,18 22,27 10,27
+rect clay 11,20 21,25
+px $1.d 13,22 14,22 16,22 17,22 18,22 14,23 
+px white.l 10,16 11,15 12,14
+"""
+vial = """
+rect wood 12,2 20,6
+rect glass 12,6 20,25
+ell glass 16,25 4,4
+rect $1 13.5,12 18.5,25
+ell $1 16,25 2.8,2.8
+px white.l 13,8 13,9 13,10 13,11
+px $1.l 15,15 17,19 15,23
+"""
+
+# --- tools and stations --------------------------------------------------------------------
+pick = """
+line $1 7,27 20,12 1.7
+poly $2 4,12 9,6 17,4 25,8 29,15 28,17 22,12 15,9 9,11 5,14
+poly $2.l 7,9 10,6 17,5 21,7 16,7 11,8
+rect $1.d 17,10 22,14
+"""
+axe = """
+line $1 9,28 19,5 1.7
+poly $2 17,5 25,3 29,9 28,17 23,15 16,13
+poly $2.l 26,4 29,9 28,16 26,10
+"""
+rod = """
+line $1 5,28 22,4 1.3
+ell $2 11,21 3,3
+px $2.o 10,20 11,21
+line glass.b 22,4 26,20 0.5
+ell cloth 26,20 2.4,2.4
+rect white 24,20 28,22
+"""
+rake = """
+line $1 9,29 19,11 1.5
+poly $2 10,6 27,13 26,16 9,9
+line $2 11,7 13,2 1
+line $2 16,9 18,4 1
+line $2 21,11 23,6 1
+line $2 26,13 28,8 1
+"""
+drill = """
+rect $1 6,8 21,18
+rect $1.d 8,10 14,16
+rect $1.l 8,10 13,11
+poly $1 8,18 14,18 12,28 7,28
+poly $2 21,8 30,13 21,18
+line $2.d 23,9 23,17 0.6
+line $2.d 26,11 26,15 0.6
+rect ember 14,18 16,21
+"""
+derrick = """
+poly $1 15,3 18,3 26,28 22,28 16.5,9 11,28 7,28
+line $1 11,20 22,20 0.8
+line $1 13,13 20,13 0.8
+line $1 9,27 22,20 0.7
+line $1 24,27 11,20 0.7
+rect wood 3,27 30,30
+ell $2 16.5,24 3,4
+"""
+hands = """
+poly $1 8,15 24,15 23,27 20,30 11,30
+rect $1 8,6 12,17
+rect $1 12,3 16,17
+rect $1 16,4 20,17
+rect $1 20,7 24,17
+line $1 9,21 4,15 2
+rect cloth 9,26 23,30
+px $1.d 12,16 16,16 20,16
+"""
+mortar = """
+line clay 17,16 25,3 2
+poly $1 5,13 27,13 25,22 21,26 11,26 7,22
+ell $1.d 16,13 11,3
+ell $2 15,13 6,1.8
+rect $1 10,26 22,29
+px $1.l 8,16 9,18 9,20
+"""
+stove = """
+rect iron 20,2 25,10
+rect $1 4,10 28,28
+rect iron 3,8 29,11
+rect ink.d 8,15 20,25
+ell fire 14,23 5,4
+ell fire.l 14,24 2.4,2.4
+rect $1.d 22,14 26,16
+rect $1.d 22,18 26,20
+rect iron 5,28 9,30
+rect iron 23,28 27,30
+ell copper 12,6 6,3
+"""
+field = """
+poly $1 2,13 24,9 30,23 8,29
+line $1.o 5,18 26,14 0.5
+line $1.o 6,23 28,19 0.5
+use sprout @-4,-6
+use sprout @5,-8
+use sprout @-2,0
+use sprout @8,-2
+"""
+sprout = """
+line oakleaf 14,20 14,15 0.7
+poly oakleaf 14,16 9,14 8,11 13,12
+poly oakleaf 14,15 19,13 20,10 15,11
+"""
+furnace = """
+rect $1 19,2 26,12
+poly $1 6,12 11,7 27,7 28,12 29,29 4,29
+rect $1.d 6,14 12,16
+rect $1.d 20,13 26,15
+rect $1.d 23,24 28,26
+ell ink.d 16,21 6,6
+rect ink.d 10,21 22,27
+ell fire 16,24 4.5,4
+ell fire.l 16,25 2.4,2.4
+rect iron 9,27 23,29
+"""
+stump_axe = """
+ell wood 14,24 12,5
+rect wood 2,18 26,25
+ell pinewood 14,18 12,5
+ell pinewood.d 14,18 7,3
+ell pinewood.l 14,18 4,1.6
+line wood 29,4 20,13 1.4
+poly iron 14,9 20,7 24,13 18,18 13,16
+poly iron.l 14,9 15,9 15,16 13,16
+"""
+
+# --- gear -----------------------------------------------------------------------------------
+sword = """
+poly $1 25,3 29,3 29,7 14,22 10,18
+poly $1.l 25,3 27,3 12,18.5 10,18
+line $2 7,16 16,25 1.6
+line leather 5,27 10,22 1.6
+ell $2 4.5,27.5 2.2,2.2
+"""
+rapier = """
+line $1 28,4 12,20 1
+line $1.l 28,4 12,20 0.5
+ell $2 11,21 5,5
+ell $2.d 11,21 2.6,2.6
+line leather 9,23 4,28 1.4
+ell $2 4,28 1.8,1.8
+"""
+helm = """
+poly $1 5,28 5,14 8,7 13,3 19,3 24,7 27,14 27,28 21,28 21,18 11,18 11,28
+rect $2 14.5,2 17.5,22
+rect $2 5,14 27,17
+rect $1.o 12,18 14,21
+rect $1.o 18,18 20,21
+px $1.l 10,7 9,8 8,10
+"""
+hood = """
+ell $1 16,15 12,12
+poly $1 4,15 28,15 26,28 6,28
+ell $1.o 16,18 7,8
+rect $1.o 9,20 23,26
+poly $1 5,7 9,2 12,8
+poly $1 20,8 23,2 27,7
+line bone 12,27 20,27 1
+"""
+vest = """
+poly $1 5,7 11,4 21,4 27,7 26,13 23,13 23,28 9,28 9,13 6,13
+poly $1.o 12,4 20,4 16,11
+line $2 16,11 16,27 0.6
+rect $2 9,20 23,23
+px gold.l 15,21 16,21
+"""
+plate_armour = """
+poly $1 3,9 9,4 23,4 29,9 27,15 23,13 23,24 20,28 12,28 9,24 9,13 5,15
+poly $1.o 12,4 20,4 16,8
+poly $2 11,11 21,11 19,18 16,20 13,18
+line $1.d 10,22 22,22 0.7
+px bone.l 5,8 6,7 26,7 27,8
+"""
+boots = """
+poly $1 3,5 11,5 11,18 16,21 16,26 3,26
+poly $1 17,8 24,8 24,20 30,23 30,29 17,29
+rect $2 2,4 12,8
+rect $2 16,7 25,11
+rect leather.d 3,25 16,27
+rect leather.d 17,28 30,30
+"""
+gloves = """
+poly $1 6,15 7,5 10,4 12,5 15,4 18,5 20,6 21,16 20,25 8,25
+line $1 21,17 25,11 1.9
+rect $2 6,23 22,29
+line $1.d 11,6 11,13 0.5
+line $1.d 15,6 15,13 0.5
+px $1.l 9,6 9,7 13,6
+px gold.l 13,26 14,26
+"""
+
+# --- monsters (drawn facing left, towards the player) ----------------------------------------
+m_slime = """
+poly $1 2,27 4,18 9,12 16,9 23,12 28,18 30,27 27,29 5,29
+ell $1.l 11,15 3.5,2
+ell ink.d 10,20 1.6,2.4
+ell ink.d 18,20 1.6,2.4
+px white.l 9,19 17,19
+rect $1.d 11,25 18,26
+px $1.l 24,18 25,22 6,22
+"""
+m_rat = """
+line meat.l 25,23 30,14 1
+line meat.l 30,14 27,8 0.8
+ell $1 18,20 9,7
+ell $1 8,18 5.5,4.5
+poly $1 1,20 6,15 9,21
+ell meat.l 10,12 3,3
+ell $1.d 10,12.4 1.6,1.6
+px gold.l 6,16 7,16
+px ink.d 6,17 1,19 2,19
+rect bone 3,21 5,24
+rect $1.d 11,25 14,29
+rect $1.d 21,25 24,29
+"""
+m_wolf = """
+poly $1 22,13 30,6 30,14 26,19
+ell $1 18,17 9,6
+poly $1 12,12 16,10 18,22 12,22
+poly $1 1,14 7,8 14,9 15,17 9,19 3,18
+poly $1 8,9 9,3 13,9
+poly $1.d 12,9 14,4 16,10
+rect $1 10,20 13,29
+rect $1.d 15,21 18,28
+rect $1 23,20 26,29
+rect $1.d 20,21 22,28
+px gold.l 7,11 8,11
+px ink.d 1,14 2,14 1,15 8,12
+px bone.l 4,18 6,18 5,18
+"""
+m_boar = """
+ell $1 18,16 12,9
+poly ink 9,9 14,3 22,4 26,9 18,8
+ell $1 8,18 7,6
+ell $1.d 2.5,19 2,3
+line bone 5,23 3,16 1.1
+line bone 9,23 7,17 1
+px gold.l 7,14 8,14
+px ink.d 7,15 2,18 2,20
+poly $1.d 10,11 13,8 14,14
+rect $1.d 10,24 14,29
+rect $1.d 16,24 18,28
+rect $1.d 23,23 27,29
+"""
+m_treant = """
+line wood 10,16 3,9 1.6
+line wood 22,16 29,10 1.6
+poly wood 10,10 22,10 21,22 26,29 19,27 16,30 13,27 6,29 11,22
+ell $1 8,6 6,4.5
+ell $1 24,7 6,4.5
+ell $1 16,5 8,5
+ell $1 4,9 3,2.4
+rect ink.d 12,14 15,17
+rect ink.d 18,14 21,17
+px fire.l 13,15 19,15
+poly ink.d 12,20 20,20 18,24 16,22 14,24
+"""
+m_bat = """
+poly $1 12,14 5,5 0,9 1,19 4,16 7,21 10,17 13,21
+flip batwing $1 @0,0
+ell $1 16,16 5,7
+poly $1 11,11 11,4 15,10
+poly $1 17,10 21,4 21,11
+rect gold.l 13,13 15,15
+rect gold.l 18,13 20,15
+px ink.d 14,14 18,14
+px white.l 14,19 18,19 14,18 18,18
+ell $1.l 16,20 2,2
+px white.l 14,18 18,18
+"""
+batwing = """
+poly $1 12,14 5,5 0,9 1,19 4,16 7,21 10,17 13,21
+"""
+m_spider = """
+line $1.b 12,16 5,9 1
+line $1.b 5,9 1,17 0.9
+line $1.b 12,19 5,16 1
+line $1.b 5,16 2,25 0.9
+line $1.b 20,16 27,9 1
+line $1.b 27,9 31,17 0.9
+line $1.b 20,19 27,16 1
+line $1.b 27,16 30,25 0.9
+line $1.b 13,21 8,24 1
+line $1.b 8,24 8,29 0.9
+line $1.b 19,21 24,24 1
+line $1.b 24,24 24,29 0.9
+ell $1 16,12 8,7.5
+poly $2.l 16,7 18,10 16,12 14,10
+poly $2.b 16,12 18,15 16,17 14,15
+ell $1 16,21 5.5,4.5
+px meat.l 13,20 14,19 18,19 19,20 15,21 17,21
+px white.l 14,24 14,25 18,24 18,25
+"""
+m_goblin = """
+poly $1 9,14 1,9 8,8
+poly $1 21,14 31,9 23,8
+rect $1 10,25 14,30
+rect $1 18,25 22,30
+poly leather 8,19 24,19 24,27 8,27
+line $1 8,20 4,26 1.6
+line $1 24,20 27,24 1.6
+ell $1 16,13 8,7
+ell iron 16,7 8.5,5
+rect iron.d 7,7 25,9
+rect fire.l 14,3 18,6
+rect gold.l 11,11 14,14
+rect gold.l 18,11 21,14
+px ink.d 12,12 12,13 19,12 19,13
+rect ink.d 12,17 20,18
+px white.l 13,17 18,17
+poly $1.l 15,13 17,13 16,16
+"""
+m_golem = """
+poly $1 9,8 23,8 27,16 23,24 9,24 5,16
+rect $1 11,2 21,9
+ell $1 4,17 4,6
+ell $1 28,17 4,6
+rect $1 8,23 14,30
+rect $1 18,23 24,30
+rect $2.l 13,5 15,7
+rect $2.l 17,5 19,7
+ell $2 16,16 3.4,3.4
+line $1.o 20,10 23,14 0.6
+line $1.o 10,20 13,22 0.6
+px oakleaf.l 9,8 10,8 11,8 10,9 26,12 27,12
+"""
+m_troll = """
+rect $1.d 8,24 14,30
+rect $1.d 18,24 24,30
+ell $1 16,18 12,9
+ell $1.l 14,19 6,5
+line $1 5,15 3,26 2.6
+line $1 27,15 29,26 2.6
+ell $1 15,8 7,6
+poly bone 9,5 6,0 12,3
+poly bone 18,3 24,0 21,5
+rect fire.l 11,7 13,9
+rect fire.l 17,7 19,9
+rect $1.o 10,11 20,12
+rect bone 11,9 12,12
+rect bone 18,9 19,12
+rect leather 7,23 25,26
+"""
+
+mini_bottle = """
+rect glass 14,20 17,23
+rect wood 14,18 17,20
+poly $1 13,23 18,23 20,26 20,31 11,31 11,26
+px white.l 12,27 12,28
+"""
+
+mini_flask = """
+rect glass 14,18 17,25
+rect wood 14,17 17,19
+ell $1 15.5,27 5,4.4
+px white.l 13,26 12,27
+"""
+
+rack = """
+rect darkwood 2,14 30,17
+rect darkwood 3,14 6,31
+rect darkwood 26,14 29,31
+poly iron 10,5 12,2 14,5 14,20 10,20
+rect gold 8,20 16,22
+rect leather 11,22 13,27
+line wood 20,28 20,6 0.9
+poly iron 20,5 25,3 26,11 20,10
+"""
+
+# --- skill emblems, medals, biome tiles -------------------------------------------------------
+e_mining = """
+use lump stone @0,5
+use pick wood iron @0,-3
+"""
+e_wood = "use stump_axe @1,0"
+e_farming = "use sheaf wheat @0,0"
+e_fishing = """
+line glass.b 24,0 24,9 0.5
+use fish water @-1,1
+line iron 24,8 28,12 0.8
+"""
+e_cooking = """
+line wood 4,29 28,24 1.6
+line wood 4,24 28,29 1.6
+ell fire 16,24 6,4
+ell fire.l 16,25 3,2
+poly iron 6,9 26,9 25,18 20,22 12,22 7,18
+ell iron.d 16,9 10,2.6
+ell ember 16,9 8,1.6
+line iron 4,8 28,8 0.8
+px white.l 12,3 13,2 13,4 19,2 18,3 19,4
+"""
+e_alchemy = """
+use flask plum @0,0
+"""
+e_combat = """
+use sword iron gold @0,0
+flip sword iron gold @0,0
+"""
+medal = """
+poly $1 7,1 14,1 17,14 12,15
+poly $1.d 25,1 18,1 15,14 20,15
+ell gold 16,20 10,10
+ell gold.d 16,20 7.5,7.5
+ell gold.b 16.3,20.3 7,7
+use $2 @0,0
+"""
+g_pot = "poly iron 11,18 21,18 20,24 12,24"
+g_fork = """
+line white 13,16 13,25 0.8
+line white 19,16 19,25 0.8
+rect white 11,15 15,19
+"""
+g_flask = """
+rect glass 15,15 17,18
+ell plum 16,22 4,3.4
+"""
+g_sword = """
+line iron 20,16 14,22 1
+line leather 12,20 16,24 0.8
+"""
+g_paw = """
+ell greyfur 16,22 3.4,2.6
+ell greyfur 12,18 1.4,1.6
+ell greyfur 16,16.5 1.4,1.6
+ell greyfur 20,18 1.4,1.6
+"""
+g_ore = """
+poly stone 11,22 13,17 18,16 21,19 20,24 13,24
+px copper.l 14,20 15,20 18,19 17,22
+"""
+g_block = """
+rect stone 11,20 16,24
+rect stone 16.5,20 21,24
+rect stone 13,16 19,19.5
+"""
+g_axe = """
+line wood 13,25 18,15 0.9
+poly iron 16,15 21,14 22,20 17,19
+"""
+g_leaf = """
+ell oakleaf 13,19 3,2
+ell oakleaf 19,18 3,2
+line oakleaf 16,25 16,18 0.8
+"""
+g_fish = """
+ell water 17,20 4.5,2.8
+poly water 10,17 14,20 10,23
+px ink.d 19,19
+"""
+tile_forest = """
+rect dusk 2,2 30,30
+rect grass 2,22 30,30
+use pine wood pineleaf @-9,-3
+use pine wood pineleaf @9,-3
+use pine wood pineleaf @0,1
+"""
+tile_caves = """
+rect stone 2,2 30,30
+ell ink.d 16,19 10,11
+rect ink.d 6,19 26,30
+poly stone.d 9,8 13,8 11,15
+poly stone.d 19,8 23,8 21,16
+px gold.l 13,20 14,20 18,20 19,20
+"""
+
+# --- scenes (96×48) ---------------------------------------------------------------------------
+lantern = """
+line iron.d 16,0 16,10 0.6
+rect iron 13,10 19,12
+rect fire.l 13,12 19,17
+rect fire.b 14,15 18,17
+rect iron 13,17 19,19
+"""
+torch = """
+line wood 16,20 16,29 1.3
+ell fire 16,16 3,4.4
+ell fire.l 16,17.5 1.6,2.4
+"""
+crate = """
+rect wood 6,14 26,30
+rect wood.d 8,16 24,28
+line wood 8,28 24,16 1.2
+rect wood.l 6,14 26,16
+"""
+anvil = """
+poly iron 3,13 9,11 28,11 28,16 21,18 20,23 24,27 24,29 8,29 8,27 12,23 11,18 6,16
+rect iron.l 9,11 28,13
+"""
+beam = """
+rect darkwood 4,0 9,32
+rect darkwood.l 4,0 5,32
+"""
+shelf = """
+rect darkwood 0,20 32,23
+"""
+cart = """
+poly iron 4,12 28,12 25,23 7,23
+rect iron.l 4,12 28,14
+poly copper 6,12 10,7 15,10 19,6 26,12
+ell darkwood 10,25 3,3
+ell darkwood 22,25 3,3
+px iron.l 10,24 22,24
+"""
+s_workshop = """
+rect wallwood.b 0,0 96,36
+rect wallwood.d 0,8 96,9
+rect wallwood.d 0,17 96,18
+rect wallwood.d 0,26 96,27
+rect planks.b 0,36 96,48
+rect planks.l 0,36 96,37
+rect planks.d 0,41 96,42
+px planks.d 12,37 12,38 12,39 12,40 44,37 44,38 44,39 44,40 70,42 70,43 70,44 70,45 28,43 28,44 28,45 28,46
+rect darkwood.d 0,0 96,3
+rect stone.d 60,0 78,14
+poly stone.b 56,14 82,14 86,20 86,41 52,41 52,20
+rect stone.d 54,19 60,20
+rect stone.d 78,19 84,20
+rect stone.d 66,16 72,17
+rect stone.d 53,27 57,28
+rect stone.d 81,27 85,28
+rect stone.d 53,35 57,36
+rect stone.d 81,35 85,36
+ell ink.d 69,30 10,10
+rect ink.d 59,30 79,39
+ell fire.d 69,35 9,5
+ell fire.b 69,36 7,4
+ell fire.l 69,37 4,2.4
+rect iron.d 58,38 80,41
+use anvil @22,14
+use lantern @-6,0
+rect darkwood.l 22,9 50,11
+use hammer_wall @6,-8
+use tongs @18,-8
+use crate @-3,15
+"""
+tongs = """
+line iron 14,18 18,28 0.8
+line iron 18,18 14,28 0.8
+"""
+hammer_wall = """
+line wood 20,18 20,28 1
+rect iron 16,16 24,20
+"""
+s_mine = """
+rect cavewall.b 0,0 96,48
+dust cavewall.d 0,0 96,34 4
+dust cavewall.l 0,0 96,34 4
+poly cavewall.d 0,0 96,0 96,6 84,9 70,5 58,10 44,6 30,10 16,5 6,9 0,7
+ell ink.d 48,30 15,16
+rect ink.d 33,30 63,38
+poly cavefloor.b 0,38 24,35 52,37 96,34 96,48 0,48
+dust cavefloor.d 0,37 96,48 4
+rect darkwood.b 31,13 35,38
+rect darkwood.b 61,13 65,37
+rect darkwood.l 28,11 68,15
+line iron.d 6,46 48,33 0.6
+line iron.d 22,47 52,33 0.6
+line darkwood.l 9,43 24,45 0.9
+line darkwood.l 20,40 33,42 0.9
+line darkwood.l 30,37 41,39 0.9
+use cart @60,17
+use torch @-6,2
+use torch @70,-2
+px copper.l 8,28 9,28 9,29 76,12 77,12 77,13 88,20
+px gold.l 20,18 21,18 14,12 82,18
+use lump stone @-14,20
+"""
+s_grove = """
+rect sky.b 0,0 96,30
+rect sky.l 0,14 96,24
+ell fire.l 70,14 5,5
+poly hills.l 0,24 14,16 30,23 46,15 64,23 80,17 96,23 96,36 0,36
+poly hills.b 0,28 20,23 44,29 70,24 96,28 96,38 0,38
+rect grass.b 0,33 96,48
+dust grass.l 0,33 96,48 4
+dust grass.d 0,36 96,48 4
+use pine wood pineleaf @-10,6
+use pine wood pineleaf @8,3
+use tree wood oakleaf @70,5
+use tree maple redleaf @52,3
+use stump_axe @28,17
+use log wood pinewood @58,20
+"""
+s_field = """
+rect sky.l 0,0 96,26
+ell white.l 22,8 9,2.6
+ell white.l 28,6 6,2.6
+ell white.l 72,11 10,2.4
+poly hills.b 0,22 22,14 48,21 74,15 96,21 96,30 0,30
+rect cloth.b 72,14 88,27
+poly cloth.d 69,14 80,7 91,14
+rect darkwood.d 77,19 83,27
+rect white.l 77,16 83,17
+rect grass.b 0,26 96,32
+poly leather.b 0,31 96,31 96,48 0,48
+line leather.d 0,35 96,35 0.7
+line leather.d 0,40 96,40 0.7
+line leather.d 0,45 96,45 0.7
+use sprout @-6,13
+use sprout @6,13
+use sprout @18,13
+use sprout @30,13
+use sheaf wheat @44,14
+use sheaf wheat @60,16
+use sheaf wheat @28,18
+use sprout @2,22
+use sprout @14,24
+"""
+s_dock = """
+rect sky.b 0,0 96,24
+rect sky.l 0,12 96,20
+ell fire.l 24,18 6,6
+poly hills.b 0,20 12,14 28,20 60,20 78,12 96,19 96,24 0,24
+rect water.b 0,22 96,48
+rect water.d 0,36 96,48
+rect fire.l 18,24 30,25
+rect fire.l 21,27 27,28
+rect fire.b 22,30 26,31
+rect water.l 4,27 11,28
+rect water.l 36,26 43,27
+rect water.l 9,34 18,35
+rect water.l 34,38 44,39
+rect water.b 6,43 16,44
+rect water.b 28,45 38,46
+rect wood.l 52,31 96,33
+rect wood.b 52,33 96,36
+rect darkwood.b 56,36 59,48
+rect darkwood.b 74,36 77,48
+rect darkwood.b 90,36 93,48
+px darkwood.b 60,31 60,32 68,31 68,32 76,31 76,32 84,31 84,32 92,31 92,32
+line wood 58,32 37,10 1
+line white.b 37,10 34,32 0.4
+ell cloth 34,33 2,2
+use barrel wood @58,2
+use crate @70,1
+"""
+s_kitchen = """
+rect clay.d 0,0 96,34
+rect clay.b 6,22 12,23
+rect clay.b 30,7 37,8
+rect clay.b 58,12 64,13
+rect clay.b 90,26 95,27
+rect clay.b 38,20 43,21
+rect planks.b 0,34 96,48
+rect planks.l 0,34 96,35
+rect planks.d 0,40 96,41
+rect darkwood.d 0,0 96,3
+rect darkwood.b 4,14 34,16
+use pot_small @-6,-10
+use g_pot @8,-10
+rect cloth.b 24,9 29,14
+rect sky.l 74,6 90,20
+rect darkwood.b 81,6 83,20
+rect darkwood.b 74,12 90,14
+rect darkwood.l 72,20 92,22
+use stove iron @38,13
+use lantern @46,2
+use barrel wood @2,14
+use e_cooking @62,14
+"""
+pot_small = "poly copper 11,18 21,18 20,24 12,24"
+s_lab = """
+rect night.d 0,0 96,36
+rect night.o 0,9 96,10
+rect night.o 0,20 96,21
+rect night.o 0,30 96,31
+px night.o 10,10 10,11 10,12 30,14 30,15 30,16 52,11 52,12 52,13 70,22 70,23 22,24 22,25 88,12 88,13 44,32 44,33
+rect stone.d 0,36 96,48
+rect stone.b 0,36 96,37
+rect stone.o 0,42 96,43
+rect darkwood.l 4,17 50,19
+rect darkwood.d 4,31 50,33
+rect darkwood.l 4,30 50,32
+use mini_bottle emerald @-6,-14
+use mini_flask plum @7,-14
+use mini_bottle ember @20,-14
+use mini_flask blue @31,-14
+rect cloth.b 8,22 11,30
+rect gold.b 11,23 14,30
+rect pineleaf.b 14,21 17,30
+rect plum.b 17,23 20,30
+use g_ore @16,6
+use mini_bottle wheat @29,-1
+poly iron.b 60,20 90,20 88,34 82,39 68,39 62,34
+rect iron.d 64,34 86,36
+rect iron.l 58,18 92,21
+ell slime.b 75,19 14,2.2
+ell slime.l 72,19 6,1.2
+line darkwood.l 62,45 90,42 1.4
+line darkwood.l 62,42 90,45 1.4
+ell fire.b 76,43 7,3
+ell fire.l 76,44 4,1.6
+"""
+s_yard = """
+rect sky.b 0,0 96,24
+rect sky.d 0,0 96,8
+poly hills.b 0,24 18,15 40,22 66,14 96,22 96,32 0,32
+poly stone.d 0,20 6,20 6,17 12,17 12,20 18,20 18,17 24,17 24,20 30,20 30,34 0,34
+rect stone.b 3,23 9,25
+rect stone.b 13,27 19,29
+rect stone.b 21,22 27,24
+rect stone.b 5,30 10,32
+rect leather.b 0,32 96,48
+dust leather.d 0,33 96,48 4
+dust leather.l 0,33 96,48 4
+use dummy @38,10
+use rack @8,13
+use banner @66,3
+use crate @70,17
+"""
+dummy = """
+rect wood 14,16 18,31
+line wood 5,14 27,14 1.4
+ell wheat 16,16 6,7
+ell wheat 16,6 4.4,4.4
+ell cloth 16,16 3.6,3.6
+ell white 16,16 2,2
+"""
+banner = """
+rect wood 14,1 16,32
+poly cloth 16,3 28,3 28,17 22,13 16,17
+poly gold 22,5 25,8 22,11 19,8
+"""
+s_forest = """
+rect dusk.b 0,0 96,48
+ell dusk.l 50,10 11,9
+ell white.l 50,10 4,4
+rect pineleaf.o 0,32 96,48
+rect pineleaf.d 0,36 96,48
+dust pineleaf.b 0,36 96,48 4
+use pine darkwood pineleaf @22,8
+use pine darkwood pineleaf @44,9
+use tree darkwood pineleaf @-8,4
+use tree darkwood pineleaf @8,10
+use tree darkwood pineleaf @74,4
+use tree darkwood pineleaf @60,9
+px gold.l 26,30 28,30 70,27 72,27 
+px slime.l 40,40 41,40 12,44 80,43 58,42
+"""
+s_caves = """
+rect cavewall.d 0,0 96,48
+dust cavewall.b 0,0 96,40 4
+ell night.o 48,26 34,20
+ell night.d 48,28 24,14
+poly cavewall.b 10,0 18,0 14,16
+poly cavewall.b 28,0 34,0 31,10
+poly cavewall.b 58,0 68,0 62,18
+poly cavewall.b 80,0 88,0 85,13
+poly cavefloor.d 0,40 30,37 60,39 96,36 96,48 0,48
+dust cavefloor.b 0,38 96,48 4
+poly cavewall.l 6,40 12,24 18,40
+poly cavewall.l 82,38 87,26 92,38
+poly plum.b 24,38 27,28 31,38
+poly plum.l 24,38 27,28 27,38
+poly blue.b 66,38 70,25 75,38
+poly blue.l 66,38 70,25 70,38
+px gold.l 44,30 46,30 52,27 54,27
+"""
+
+[icons]
+"category.mining" = "e_mining"
+"category.woodcutting" = "e_wood"
+"category.farming" = "e_farming"
+"category.fishing" = "e_fishing"
+"category.cooking" = "e_cooking"
+"category.alchemy" = "e_alchemy"
+"category.combat" = "e_combat"
+
+"mining.stone" = "lump stone"
+"mining.copper_ore" = "ore stone copper"
+"mining.iron_ore" = "ore rust iron"
+"mining.silver_ore" = "ore stone silver"
+"mining.gold_ore" = "ore stone gold"
+"mining.titanium_ore" = "ore stone titanium"
+"mining.copper_bar" = "bar copper"
+"mining.iron_bar" = "bar iron"
+"mining.silver_bar" = "bar silver"
+"mining.gold_bar" = "bar gold"
+"mining.titanium_bar" = "bar titanium"
+"mining.emerald" = "gem emerald"
+"mining.diamond" = "gem diamond"
+"mining.oil" = "barrel oil"
+"woodcutting.oak_tree" = "tree wood oakleaf"
+"woodcutting.pine_tree" = "pine wood pineleaf"
+"woodcutting.maple_tree" = "tree maple redleaf"
+"woodcutting.oak_log" = "log wood pinewood"
+"woodcutting.pine_log" = "log pinewood bone"
+"woodcutting.maple_log" = "log maple salmon"
+"farming.moonberry_seed" = "seeds berry oakleaf"
+"farming.sungrain_seed" = "seeds wheat oakleaf"
+"farming.fireleaf_seed" = "seeds ember redleaf"
+"farming.aquasprout_seed" = "seeds water pineleaf"
+"farming.nightshade_seed" = "seeds night pineleaf"
+"farming.lunar_berries" = "berries berry"
+"farming.golden_sheaf" = "sheaf wheat"
+"farming.blazeboom" = "blast ember gold"
+"farming.tidefruits" = "berries water"
+"farming.midnight_petals" = "flower night gold"
+"fishing.trout" = "fish trout"
+"fishing.salmon" = "fish salmon"
+"fishing.tuna" = "fish tuna"
+"alchemy.enhanced_yield" = "flask emerald"
+"alchemy.miners_brew" = "bottle copper"
+"alchemy.lumberjacks_strength" = "bottle oakleaf"
+"alchemy.fishermans_elixir" = "vial water"
+"alchemy.smelters_draught" = "flask ember"
+"combat.slime_gel" = "blob slime"
+"combat.rat_tail" = "tail salmon"
+"combat.wolf_meat" = "steak meat"
+"combat.boar_meat" = "steak salmon"
+"combat.wolf_pelt" = "pelt greyfur"
+"combat.troll_hide" = "pelt troll"
+"combat.boar_tusk" = "tusk bone"
+"combat.bat_wing" = "wing bat"
+"combat.spider_silk" = "spool white"
+"combat.golem_core" = "core stone fire"
+"quest.ancient_whetstone" = "whetstone blue"
+"cooking.grilled_trout" = "meal_fish roast"
+"cooking.berry_mash" = "meal_bowl berry plum clay"
+"cooking.wolf_steak" = "meal_steak roast"
+"cooking.fish_stew" = "meal_bowl ember trout wood"
+"cooking.salmon_fillet" = "meal_fillet salmon"
+"cooking.boar_roast" = "meal_roast roast"
+"cooking.hearty_pie" = "meal_pie wheat"
+"cooking.tuna_feast" = "meal_feast tuna"
+
+"core.player_hands" = "hands skin"
+"mining.pickaxe" = "pick wood iron"
+"mining.drill" = "drill ember iron"
+"mining.oil_extractor" = "derrick iron oil"
+"mining.furnace" = "furnace stone"
+"woodcutting.axe" = "axe wood iron"
+"farming.rake" = "rake wood iron"
+"farming.field" = "field leather"
+"fishing.rod" = "rod wood iron"
+"cooking.stove" = "stove iron"
+"alchemy.mortar_and_pestle" = "mortar stone slime"
+"combat.copper_sword" = "sword copper leather"
+"combat.iron_sword" = "sword iron gold"
+"combat.silver_rapier" = "rapier silver gold"
+"combat.pelt_hood" = "hood greyfur"
+"combat.pelt_vest" = "vest greyfur leather"
+"combat.pelt_boots" = "boots brownfur greyfur"
+"combat.copper_helm" = "helm copper gold"
+"combat.silk_gloves" = "gloves white plum"
+"combat.troll_plate" = "plate_armour troll iron"
+
+"forest.slime" = "m_slime slime"
+"forest.rat" = "m_rat rat"
+"forest.wolf" = "m_wolf greyfur"
+"forest.boar" = "m_boar brownfur"
+"forest.treant" = "m_treant oakleaf"
+"caves.bat" = "m_bat bat"
+"caves.spider" = "m_spider spider slime"
+"caves.goblin" = "m_goblin goblin"
+"caves.golem" = "m_golem stone fire"
+"caves.troll" = "m_troll troll"
+"forest" = "tile_forest"
+"caves" = "tile_caves"
+
+"cooking.chef" = "medal cloth g_pot"
+"cooking.big_eater" = "medal cloth g_fork"
+"alchemy.brewer" = "medal plum g_flask"
+"combat.monster_slayer" = "medal ink g_sword"
+"combat.wolf_hunter" = "medal ink g_paw"
+"mining.ore_hoarder" = "medal rust g_ore"
+"mining.stone_mason" = "medal rust g_block"
+"woodcutting.lumberjack" = "medal pineleaf g_axe"
+"farming.green_thumb" = "medal oakleaf g_leaf"
+"fishing.angler" = "medal blue g_fish"
+
+[scenes]
+"scene.mine" = "s_mine"
+"scene.grove" = "s_grove"
+"scene.field" = "s_field"
+"scene.dock" = "s_dock"
+"scene.kitchen" = "s_kitchen"
+"scene.lab" = "s_lab"
+"scene.yard" = "s_yard"
+"scene.forest" = "s_forest"
+"scene.caves" = "s_caves"

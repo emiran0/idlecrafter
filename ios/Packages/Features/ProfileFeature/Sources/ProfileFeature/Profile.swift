@@ -123,14 +123,13 @@ public struct Avatar: View {
     }
 
     public var body: some View {
-        Circle()
-            .fill(CategoryColor.color(for: username))
-            .overlay {
-                Text(verbatim: String(username.prefix(1)).uppercased())
-                    .font(Typography.display(size * 0.45))
-                    .foregroundStyle(.white)
-            }
+        Text(verbatim: String(username.prefix(1)).uppercased())
+            .font(.custom(Typography.displayFontName, fixedSize: size * 0.6))
+            .foregroundStyle(Palette.textOnBright)
             .frame(width: size, height: size)
+            .background(NotchedRect(step: 2).fill(CategoryColor.color(for: username)))
+            .background(NotchedRect(step: 2).fill(Palette.outline).padding(-3))
+            .padding(3)
             .accessibilityHidden(true)
     }
 }
@@ -152,47 +151,25 @@ public struct ProfileView: View {
 
     public var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    if let me = model.me {
-                        HStack(spacing: 16) {
-                            Avatar(username: me.username, size: 56)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(verbatim: me.username).font(Typography.display(20, relativeTo: .title3))
-                                    .accessibilityIdentifier("me.username")
-                                if let snap = store.snapshot {
-                                    Text("Total level \(snap.totalLevel)").font(.caption).foregroundStyle(Palette.textSecondary)
-                                }
-                            }
-                        }
-                        LabeledContent("Email") { Text(verbatim: me.email) }
-                        if me.emailVerified {
-                            Label("Email verified", systemImage: "checkmark.seal.fill").foregroundStyle(Palette.success)
-                        } else {
-                            Button("Verify your email", action: actions.verifyEmail)
-                                .accessibilityIdentifier("profile.verify")
-                        }
-                        LabeledContent("Playing since") { Text(me.createdAt, style: .date) }
-                    } else if model.error == nil {
-                        ProgressView()
-                    }
-                    if let e = model.error { ErrorBanner(e) }
-                    if let n = model.notice {
-                        Label { Text(verbatim: n) } icon: { Image(systemName: "checkmark.circle") }.foregroundStyle(Palette.success)
-                    }
-                }
-                Section("Game") {
-                    NavigationLink { actions.inventory } label: { Label("Inventory", systemImage: "bag") }
-                    NavigationLink { actions.achievements } label: { Label("Achievements", systemImage: "trophy") }
+            GameScreen(Text("Profile")) {
+                Button("Done") { dismiss() }.buttonStyle(.game())
+            } content: {
+                account
+                GameSection("Game") {
+                    link("Inventory", .bag) { actions.inventory }
+                    link("Achievements", .trophy) { actions.achievements }
                         .accessibilityIdentifier("profile.achievements")
-                    NavigationLink { actions.encyclopedia } label: { Label("Encyclopaedia", systemImage: "book") }
+                    link("Encyclopaedia", .book) { actions.encyclopedia }
                         .accessibilityIdentifier("profile.encyclopedia")
                 }
-                Section("Change password") {
-                    SecureField("Current password", text: $model.currentPassword)
+                SettingsSection()
+                GameSection("Change password") {
+                    SecureField("Current password", text: $model.currentPassword, prompt: Text("Current password").foregroundStyle(Palette.placeholder))
                         .textContentType(.password)
-                    SecureField("New password (10+ characters)", text: $model.newPassword)
+                        .fieldStyle()
+                    SecureField("New password (10+ characters)", text: $model.newPassword, prompt: Text("New password (10+ characters)").foregroundStyle(Palette.placeholder))
                         .textContentType(.newPassword)
+                        .fieldStyle()
                     Button("Change password") {
                         Task {
                             if let c = await model.changePassword() {
@@ -200,35 +177,34 @@ public struct ProfileView: View {
                             }
                         }
                     }
+                    .buttonStyle(.game(wide: true))
                     .disabled(!model.canChangePassword)
                 }
-                Section {
-                    if let privacyPolicy {
-                        Link(destination: privacyPolicy) { Label("Privacy policy", systemImage: "hand.raised") }
-                    }
-                    Link(destination: URL(string: UIApplication.openSettingsURLString)!) {
-                        Label("App settings", systemImage: "gearshape")
-                    }
-                }
-                Section {
-                    Button("Log out") { Task { await actions.logOut(false) } }
+                GameSection("Session") {
+                    Button { Task { await actions.logOut(false) } } label: { GlyphLabel("Log out", .exit) }
+                        .buttonStyle(.game(wide: true))
                         .accessibilityIdentifier("logout")
                     Button("Log out on all devices", role: .destructive) { confirmLogoutAll = true }
+                        .buttonStyle(.game(wide: true))
                 }
-                Section {
-                    SecureField("Password", text: $model.deletePassword)
-                        .textContentType(.password)
-                    Button("Delete account", role: .destructive) { confirmDelete = true }
-                        .disabled(model.deletePassword.isEmpty || model.isBusy)
-                } header: {
-                    Text("Delete account")
-                } footer: {
+                GameSection("Delete account") {
                     Text("Deletes your account and game data for good. Chat messages you sent are removed.")
+                        .font(.game(.callout)).foregroundStyle(Palette.textSecondary)
+                    SecureField("Password", text: $model.deletePassword, prompt: Text("Password").foregroundStyle(Palette.placeholder))
+                        .textContentType(.password)
+                        .fieldStyle()
+                    Button("Delete account", role: .destructive) { confirmDelete = true }
+                        .buttonStyle(.game(.danger, wide: true))
+                        .disabled(model.deletePassword.isEmpty || model.isBusy)
                 }
+                if let privacyPolicy {
+                    Link(destination: privacyPolicy) { Text("Privacy policy") }.buttonStyle(.game(wide: true))
+                }
+                Link(destination: URL(string: UIApplication.openSettingsURLString)!) {
+                    GlyphLabel("App settings", .gear)
+                }
+                .buttonStyle(.game(wide: true))
             }
-            .navigationTitle(Text("Profile"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .task { await model.load() }
             .refreshable { await model.load() }
             .confirmationDialog(Text("Log out on all devices?"), isPresented: $confirmLogoutAll, titleVisibility: .visible) {
@@ -241,6 +217,70 @@ public struct ProfileView: View {
             } message: {
                 Text("This can't be undone.")
             }
+        }
+    }
+
+    @ViewBuilder
+    private var account: some View {
+        GameSection {
+            if let me = model.me {
+                HStack(spacing: 14) {
+                    Avatar(username: me.username, size: 52)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: me.username).font(Typography.display(22, relativeTo: .title3))
+                            .accessibilityIdentifier("me.username")
+                        if let snap = store.snapshot {
+                            Text("Total level \(snap.totalLevel)").font(.game(.callout)).foregroundStyle(Palette.textSecondary)
+                        }
+                    }
+                }
+                Groove()
+                StatRow(label: String(localized: "Email"), value: me.email, plain: true)
+                if me.emailVerified {
+                    GlyphLabel("Email verified", .check, size: 18).foregroundStyle(Palette.success)
+                } else {
+                    Button("Verify your email", action: actions.verifyEmail)
+                        .buttonStyle(.game(.primary, wide: true))
+                        .accessibilityIdentifier("profile.verify")
+                }
+                StatRow(label: String(localized: "Playing since"), value: me.createdAt.formatted(date: .abbreviated, time: .omitted))
+            } else if model.error == nil {
+                WorkingDots(color: Palette.accent)
+            }
+            if let e = model.error { ErrorBanner(e) }
+            if let n = model.notice { NoticeBanner(verbatim: n) }
+        }
+    }
+
+    private func link(_ title: LocalizedStringKey, _ glyph: Glyph, @ViewBuilder to destination: @escaping () -> some View) -> some View {
+        NavigationLink(destination: destination) {
+            HStack {
+                GlyphLabel(title, glyph, size: 24)
+                Spacer(minLength: 0)
+                GlyphIcon(.right, size: 14)
+            }
+            .frame(minHeight: 44)
+        }
+        .buttonStyle(.card)
+    }
+}
+
+/// Sound and haptics, kept on this device.
+struct SettingsSection: View {
+    @Bindable private var feedback = Feedback.shared
+
+    var body: some View {
+        GameSection("Sound and touch") {
+            row("Sound effects", .sound, $feedback.soundOn).accessibilityIdentifier("settings.sound")
+            row("Haptics", .haptics, $feedback.hapticsOn).accessibilityIdentifier("settings.haptics")
+        }
+    }
+
+    private func row(_ title: LocalizedStringKey, _ glyph: Glyph, _ on: Binding<Bool>) -> some View {
+        HStack {
+            GlyphLabel(title, glyph, size: 24).accessibilityHidden(true)
+            Spacer(minLength: 0)
+            Toggle(title, isOn: on).toggleStyle(.lever)
         }
     }
 }

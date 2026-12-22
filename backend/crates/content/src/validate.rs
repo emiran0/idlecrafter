@@ -34,6 +34,7 @@ pub(crate) fn validate(c: &Content, sources: &Sources, strict: bool, d: &mut Dia
     v.deprecated_produced();
     v.reachability();
     v.icons(sources, strict);
+    v.scenes(sources, strict);
 }
 
 struct V<'a> {
@@ -1477,7 +1478,7 @@ impl V<'_> {
                     }
                 }
                 Some(path) => {
-                    if let Err(msg) = check_png(&sources.files[path]) {
+                    if let Err(msg) = check_png(&sources.files[path], (32, 32)) {
                         self.err("bad-icon", path, key, msg);
                     }
                 }
@@ -1497,6 +1498,48 @@ impl V<'_> {
                     path,
                     Some(icon),
                     "no content entry uses this icon",
+                );
+            }
+        }
+    }
+
+    fn scenes(&mut self, sources: &Sources, strict: bool) {
+        let c = self.c;
+        let categories = c.categories.iter().map(|(k, e)| (k, &e.file, &e.def.scene));
+        let biomes = c.biomes.iter().map(|(k, e)| (k, &e.file, &e.def.scene));
+        let mut used = BTreeSet::new();
+        for (key, file, scene) in categories.chain(biomes) {
+            let Some(scene) = scene.as_ref().map(ContentKey::as_str) else {
+                continue;
+            };
+            used.insert(scene);
+            if !c.scenes.contains_key(scene) {
+                let msg = format!("scene `assets/scenes/{scene}.png` is missing");
+                if strict {
+                    self.err("missing-scene", file, key.as_str(), msg);
+                } else {
+                    self.d.warn("missing-scene", file, Some(key.as_str()), msg);
+                }
+            }
+        }
+        for (scene, path) in &c.scenes {
+            if ContentKey::new(scene.clone()).is_err() {
+                self.err(
+                    "bad-scene",
+                    path,
+                    scene,
+                    "scene file name must be a valid content key",
+                );
+            } else if c.icons.contains_key(scene) {
+                self.err("bad-scene", path, scene, "an icon already uses this key");
+            } else if let Err(msg) = check_png(&sources.files[path], (96, 48)) {
+                self.err("bad-scene", path, scene, msg);
+            } else if !used.contains(scene.as_str()) {
+                self.d.warn(
+                    "unused-scene",
+                    path,
+                    Some(scene),
+                    "no category or biome uses this scene",
                 );
             }
         }
@@ -1580,18 +1623,21 @@ fn check_stat(c: &Content, tags: &BTreeSet<&str>, stat: &str) -> Result<(), Stri
     }
 }
 
-/// A 32×32 PNG, checked from the signature and the IHDR chunk header.
-fn check_png(bytes: &[u8]) -> Result<(), String> {
+/// A PNG of exactly `size`, checked from the signature and the IHDR chunk header.
+fn check_png(bytes: &[u8], size: (u32, u32)) -> Result<(), String> {
     const SIG: &[u8] = b"\x89PNG\r\n\x1a\n";
     if bytes.len() < 24 || &bytes[..8] != SIG || &bytes[12..16] != b"IHDR" {
         return Err("not a PNG file".into());
     }
     let w = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
     let h = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);
-    if (w, h) == (32, 32) {
+    if (w, h) == size {
         Ok(())
     } else {
-        Err(format!("icons must be 32×32 pixels (this one is {w}×{h})"))
+        Err(format!(
+            "must be {}×{} pixels (this one is {w}×{h})",
+            size.0, size.1
+        ))
     }
 }
 

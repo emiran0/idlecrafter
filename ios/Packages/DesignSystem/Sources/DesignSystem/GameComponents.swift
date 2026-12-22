@@ -35,15 +35,19 @@ public enum Format {
     }
 }
 
-/// A stable hue per category key (DESIGN_UI §2 `category.<key>`): content can add
-/// categories without code changes.
+/// A stable, muted colour per category key (DESIGN_UI §2): content can add categories without
+/// code changes. Dyes that sit on dark wood; light enough for text and bars.
 public enum CategoryColor {
+    private static let dyes: [UInt32] = [
+        0xC9A06A, 0x9DB56B, 0x7FB0A6, 0x8FA9C9, 0xB79AC2, 0xD08C7A, 0xD6B45E, 0xA8A59B,
+    ]
+
     public static func color(for key: String) -> Color {
         var h: UInt64 = 1469598103934665603
         for b in key.utf8 {
             h = (h ^ UInt64(b)) &* 1099511628211
         }
-        return Color(hue: Double(h % 360) / 360, saturation: 0.55, brightness: 0.75)
+        return Color(rgb: dyes[Int(h % UInt64(dyes.count))])
     }
 }
 
@@ -68,7 +72,7 @@ public struct AdaptiveStack<Content: View>: View {
     }
 }
 
-/// Gold with its coin symbol.
+/// Gold with its coin.
 public struct GoldLabel: View {
     let amount: Int64
     let compact: Bool
@@ -79,17 +83,21 @@ public struct GoldLabel: View {
     }
 
     public var body: some View {
-        Label {
-            Text(verbatim: Format.number(amount, compact: compact)).monospacedDigit()
-        } icon: {
-            Image(systemName: "circle.circle.fill").foregroundStyle(Palette.energy)
+        HStack(spacing: 6) {
+            GlyphIcon(.coin, size: 18)
+            Text(verbatim: Format.number(amount, compact: compact))
+                .font(.digits(.body))
+                .foregroundStyle(Palette.energy)
+                .contentTransition(.numericText(value: Double(amount)))
+                .animation(.easeOut(duration: 0.5), value: amount)
         }
+        .fixedSize()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(Format.number(amount)) gold", bundle: .module))
     }
 }
 
-/// An item's icon with its quantity badge.
+/// An item in its slot, with its quantity.
 public struct ItemTile: View {
     let key: String
     let qty: Int64?
@@ -104,16 +112,16 @@ public struct ItemTile: View {
 
     public var body: some View {
         PixelIcon(key: key, size: size)
-            .padding(4)
-            .background(Palette.surfaceRaised, in: .rect(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.textSecondary.opacity(0.2)))
+            .padding(6)
+            .plate(.well)
             .overlay(alignment: .bottomTrailing) {
                 if let qty {
                     Text(verbatim: Format.number(qty, compact: true))
-                        .font(.caption2.weight(.bold)).monospacedDigit()
+                        .font(.digits(.caption2))
+                        .foregroundStyle(Palette.textPrimary)
                         .padding(.horizontal, 4)
-                        .background(.thinMaterial, in: .capsule)
-                        .offset(x: 4, y: 4)
+                        .background(Palette.outline.opacity(0.85))
+                        .padding(3)
                 }
             }
             .accessibilityElement(children: .ignore)
@@ -122,26 +130,39 @@ public struct ItemTile: View {
     }
 }
 
-/// A plain progress bar.
+/// A progress bar of blocks in a sunken track.
 public struct ProgressBar: View {
     let value: Double
     let tint: Color
+    let height: CGFloat
 
-    public init(value: Double, tint: Color = Palette.accent) {
+    public init(value: Double, tint: Color = Palette.accent, height: CGFloat = 14) {
         self.value = value
         self.tint = tint
+        self.height = height
     }
 
     public var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Palette.textSecondary.opacity(0.18))
-                Capsule().fill(tint).frame(width: g.size.width * min(max(value, 0), 1))
+        let v = min(max(value, 0), 1)
+        Canvas { g, size in
+            // Track, then the lit part with a highlight and a tick every few pixels.
+            let track = CGRect(origin: .zero, size: size)
+            g.fill(NotchedRect(step: 1.5).path(in: track), with: .color(Palette.outline))
+            let inner = track.insetBy(dx: 2, dy: 2)
+            g.fill(Path(inner), with: .color(Palette.well))
+            let lit = CGRect(x: inner.minX, y: inner.minY, width: inner.width * v, height: inner.height)
+            g.fill(Path(lit), with: .color(tint))
+            g.fill(Path(CGRect(x: lit.minX, y: lit.minY, width: lit.width, height: 2)), with: .color(.white.opacity(0.35)))
+            g.fill(Path(CGRect(x: lit.minX, y: lit.maxY - 2, width: lit.width, height: 2)), with: .color(.black.opacity(0.25)))
+            var x = inner.minX + 10
+            while x < inner.maxX {
+                g.fill(Path(CGRect(x: x, y: inner.minY, width: 2, height: inner.height)), with: .color(Palette.outline.opacity(0.45)))
+                x += 12
             }
         }
-        .frame(height: 8)
+        .frame(height: height)
         .accessibilityElement()
-        .accessibilityValue(Text(verbatim: Format.percent(min(max(value, 0), 1))))
+        .accessibilityValue(Text(verbatim: Format.percent(v)))
     }
 }
 
@@ -172,7 +193,7 @@ public struct TimedProgressBar: View {
                 ProgressBar(value: value, tint: tint)
                 if showsRemaining {
                     Text(verbatim: Format.duration(remaining))
-                        .font(.caption.monospacedDigit())
+                        .font(.digits(.caption))
                         .foregroundStyle(Palette.textSecondary)
                         .frame(minWidth: 40, alignment: .trailing)
                 }
@@ -203,7 +224,7 @@ public struct XPBar: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             AdaptiveStack {
-                Text("Level \(level)", bundle: .module).font(.subheadline.weight(.semibold))
+                Text("Level \(level)", bundle: .module).font(Typography.display(15, relativeTo: .subheadline))
                 Spacer(minLength: 0)
                 Group {
                     if let next {
@@ -212,7 +233,7 @@ public struct XPBar: View {
                         Text("Max level", bundle: .module)
                     }
                 }
-                .font(.caption.monospacedDigit())
+                .font(.digits(.caption))
                 .foregroundStyle(Palette.textSecondary)
             }
             ProgressBar(value: progress, tint: tint)
@@ -235,8 +256,8 @@ public struct EnergyBar: View {
 
     public var body: some View {
         let ratio = max > 0 ? Double(energy) / Double(max) : 0
-        let icon = Image(systemName: "bolt.fill").foregroundStyle(Palette.energy)
-        let value = Text(verbatim: "\(energy)/\(max)").font(.caption.monospacedDigit()).fixedSize()
+        let icon = GlyphIcon(.energy, size: 18)
+        let value = Text(verbatim: "\(energy)/\(max)").font(.digits(.caption)).fixedSize()
         let bar = ProgressBar(value: ratio, tint: ratio < 0.15 ? Palette.danger : Palette.energy)
         Group {
             if size.isAccessibilitySize {
@@ -259,20 +280,23 @@ public struct StatRow: View {
     let label: String
     let value: String
     let delta: String?
+    /// For addresses and other text that must be read letter by letter.
+    let plain: Bool
 
-    public init(label: String, value: String, delta: String? = nil) {
+    public init(label: String, value: String, delta: String? = nil, plain: Bool = false) {
         self.label = label
         self.value = value
         self.delta = delta
+        self.plain = plain
     }
 
     public var body: some View {
         AdaptiveStack {
-            Text(verbatim: label)
+            Text(verbatim: label).foregroundStyle(Palette.textSecondary)
             Spacer(minLength: 0)
-            Text(verbatim: value).monospacedDigit().fontWeight(.semibold)
+            Text(verbatim: value).font(plain ? .game(.callout) : .digits(.callout))
             if let delta {
-                Text(verbatim: delta).font(.caption).foregroundStyle(Palette.success)
+                Text(verbatim: delta).font(.digits(.caption)).foregroundStyle(Palette.success)
             }
         }
         .accessibilityElement(children: .combine)
@@ -307,12 +331,12 @@ public struct CostView: View {
             ForEach(lines) { l in
                 AdaptiveStack(spacing: 8) {
                     HStack(spacing: 8) {
-                        PixelIcon(key: l.key, size: 24)
-                        Text(verbatim: icons.label(for: l.key)).font(.callout)
+                        PixelIcon(key: l.key, size: 28)
+                        Text(verbatim: icons.label(for: l.key)).font(.game(.callout))
                     }
                     Spacer(minLength: 0)
                     Text(verbatim: "\(Format.number(l.have, compact: true)) / \(Format.number(l.need))")
-                        .font(.callout.monospacedDigit())
+                        .font(.digits(.callout))
                         .foregroundStyle(l.have >= l.need ? Palette.success : Palette.danger)
                 }
                 .accessibilityElement(children: .ignore)
@@ -322,9 +346,9 @@ public struct CostView: View {
             if let gold, gold.need > 0 {
                 HStack {
                     GoldLabel(gold.need)
-                    Spacer()
+                    Spacer(minLength: 0)
                     Text(verbatim: Format.number(gold.have, compact: true))
-                        .font(.callout.monospacedDigit())
+                        .font(.digits(.callout))
                         .foregroundStyle(gold.have >= gold.need ? Palette.success : Palette.danger)
                 }
             }
@@ -367,52 +391,58 @@ public struct QuestCard: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: title).font(Typography.display(17, relativeTo: .headline))
             if !text.isEmpty {
-                Text(verbatim: text).font(.callout).foregroundStyle(Palette.textSecondary)
+                Text(verbatim: text).font(.game(.callout)).foregroundStyle(Palette.textSecondary)
             }
             ForEach(goals) { g in
                 VStack(alignment: .leading, spacing: 2) {
                     AdaptiveStack {
-                        Text(verbatim: g.label).font(.caption)
+                        Text(verbatim: g.label).font(.game(.caption))
                         Spacer(minLength: 0)
                         Text(verbatim: "\(Format.number(min(g.current, g.target), compact: true))/\(Format.number(g.target, compact: true))")
-                            .font(.caption.monospacedDigit())
+                            .font(.digits(.caption))
                     }
                     ProgressBar(value: g.target > 0 ? Double(g.current) / Double(g.target) : 1, tint: Palette.success)
                 }
                 .accessibilityElement(children: .combine)
             }
             if ready, let onClaim {
-                PrimaryButton("Claim reward", isLoading: isClaiming, action: onClaim)
+                PrimaryButton("Claim reward", glyph: .coin, isLoading: isClaiming, action: onClaim)
                     .accessibilityIdentifier("quest.claim")
             }
         }
-        .padding()
-        .background(Palette.surfaceRaised, in: .rect(cornerRadius: 16))
+        .panel(ready ? .lit : .wood)
     }
 }
 
 /// Empty lists (DESIGN_UI §5).
 public struct EmptyState: View {
     let title: LocalizedStringKey
-    let systemImage: String
+    let glyph: Glyph
     let message: LocalizedStringKey?
 
-    public init(_ title: LocalizedStringKey, systemImage: String, message: LocalizedStringKey? = nil) {
+    public init(_ title: LocalizedStringKey, glyph: Glyph, message: LocalizedStringKey? = nil) {
         self.title = title
-        self.systemImage = systemImage
+        self.glyph = glyph
         self.message = message
     }
 
     public var body: some View {
-        ContentUnavailableView {
-            Label(title, systemImage: systemImage)
-        } description: {
-            if let message { Text(message) }
+        VStack(spacing: 10) {
+            GlyphIcon(glyph, size: 48).opacity(0.8)
+            Text(title).font(Typography.display(18, relativeTo: .headline))
+            if let message {
+                Text(message).font(.game(.callout)).foregroundStyle(Palette.textSecondary)
+            }
         }
+        .multilineTextAlignment(.center)
+        .padding(.vertical, 20)
+        .frame(maxWidth: .infinity)
+        .panel(.well)
+        .accessibilityElement(children: .combine)
     }
 }
 
-/// Skeleton rows while a list loads (DESIGN_UI §5).
+/// Empty shelves while a list loads (DESIGN_UI §5).
 public struct LoadingRows: View {
     let count: Int
 
@@ -421,37 +451,19 @@ public struct LoadingRows: View {
     }
 
     public var body: some View {
-        ForEach(0..<count, id: \.self) { _ in
-            HStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 8).frame(width: 40, height: 40)
-                VStack(alignment: .leading, spacing: 6) {
-                    RoundedRectangle(cornerRadius: 4).frame(width: 140, height: 12)
-                    RoundedRectangle(cornerRadius: 4).frame(width: 90, height: 10)
+        VStack(spacing: 10) {
+            ForEach(0..<count, id: \.self) { i in
+                HStack(spacing: 12) {
+                    Color.clear.frame(width: 40, height: 40).plate(.well)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Rectangle().frame(width: 120 + CGFloat(i % 3) * 24, height: 10)
+                        Rectangle().frame(width: 84, height: 8)
+                    }
+                    .foregroundStyle(Palette.woodLight.opacity(0.5))
                 }
+                .panel(padding: 10)
             }
-            .foregroundStyle(Palette.textSecondary.opacity(0.15))
-            .redacted(reason: .placeholder)
-            .accessibilityHidden(true)
         }
-    }
-}
-
-/// A short-lived notice at the top of the screen (level up, quest ready).
-public struct ToastView: View {
-    let text: String
-    let highlight: Bool
-
-    public init(_ text: String, highlight: Bool = false) {
-        self.text = text
-        self.highlight = highlight
-    }
-
-    public var body: some View {
-        Text(verbatim: text)
-            .font(.callout.weight(.semibold))
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .glassEffect(highlight ? .regular.tint(Palette.accent.opacity(0.35)) : .regular, in: .capsule)
-            .accessibilityAddTraits(.isStaticText)
+        .accessibilityHidden(true)
     }
 }

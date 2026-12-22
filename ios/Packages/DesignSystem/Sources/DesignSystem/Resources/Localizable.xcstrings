@@ -10,7 +10,13 @@
     "%@ of %@" : {
 
     },
+    "Back" : {
+
+    },
     "Claim reward" : {
+
+    },
+    "Clear search" : {
 
     },
     "Decrease" : {
@@ -26,6 +32,9 @@
 
     },
     "Level %lld" : {
+
+    },
+    "Loading" : {
 
     },
     "Max" : {

@@ -41,7 +41,7 @@ final class GameFlowUITests: XCTestCase {
         claimWithResyncs(app, timeout: 180)
 
         // 3. First Sale: quick-sell 10 stone.
-        app.tabBars.buttons["Home"].tap()
+        UITest.tab("home", app).tap()
         app.buttons["home.inventory"].tap()
         let stone = app.buttons["inventory.item.mining.stone"]
         UITest.scrollTo(stone, in: app)
@@ -80,7 +80,7 @@ final class GameFlowUITests: XCTestCase {
         app.buttons["recipe.queue"].tap()
 
         // Eat: Home offers the best meal once one is cooked (the job finishes on its own).
-        app.tabBars.buttons["Home"].tap()
+        UITest.tab("home", app).tap()
         let eat = app.buttons["home.eat"]
         let appeared = XCTWaiter().wait(
             for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: eat)], timeout: 60)
@@ -91,7 +91,7 @@ final class GameFlowUITests: XCTestCase {
         UITest.tapWhenReady(eat, timeout: 30)
 
         // Fight in the forest and skip to the result.
-        app.tabBars.buttons["Combat"].tap()
+        UITest.tab("combat", app).tap()
         let forest = app.buttons["combat.biome.forest"]
         UITest.tapWhenReady(forest, timeout: 15)
         let fight = app.buttons["combat.fight"]
@@ -109,7 +109,7 @@ final class GameFlowUITests: XCTestCase {
     /// returning to the foreground syncs (IOS §5).
     @MainActor
     private func claimWithResyncs(_ app: XCUIApplication, timeout: TimeInterval) {
-        app.tabBars.buttons["Home"].tap()
+        UITest.tab("home", app).tap()
         let claim = app.buttons["quest.claim"]
         let deadline = Date().addingTimeInterval(timeout)
         while !claim.waitForExistence(timeout: 10) && Date() < deadline {

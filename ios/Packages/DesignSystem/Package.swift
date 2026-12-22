@@ -7,7 +7,7 @@ let package = Package(
     platforms: [.iOS(.v26)],
     products: [.library(name: "DesignSystem", targets: ["DesignSystem"])],
     targets: [
-        // Audiowide (SIL Open Font License 1.1, see Resources/Fonts/Audiowide-OFL.txt).
+        // Pixelify Sans and Alegreya Sans (SIL Open Font License 1.1, see Resources/Fonts).
         .target(name: "DesignSystem", resources: [.process("Resources")]),
         .testTarget(name: "DesignSystemTests", dependencies: ["DesignSystem"]),
     ]

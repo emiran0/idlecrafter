@@ -18,8 +18,8 @@ use std::path::{Path, PathBuf};
 pub use diag::{Diagnostic, ERROR_CODES, Severity, WARNING_CODES};
 pub use load::{CONFIG_FILE, Content, Entry, IconOwner, IconRef, Map};
 pub use raw::{RawEntry, raw_entries};
-pub use source::{ICON_DIR, Sources};
-pub use version::{content_version, icon_manifest};
+pub use source::{ART_FILE, ICON_DIR, SCENE_DIR, Sources};
+pub use version::{content_version, image_manifest};
 
 /// Result of loading and validating a content tree.
 #[derive(Debug)]

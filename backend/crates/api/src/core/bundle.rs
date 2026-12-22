@@ -37,7 +37,7 @@ pub fn table_to_json(t: &toml::Table) -> Value {
 }
 
 impl ContentBundle {
-    /// `{ version, config, entries: { <kind>: [...] }, icons: { <icon key>: <url> } }`.
+    /// `{ version, config, entries: { <kind>: [...] }, icons: { <icon or scene key>: <url> } }`.
     pub fn build(
         content: &content::Content,
         sources: &content::Sources,
@@ -54,14 +54,14 @@ impl ContentBundle {
                 entries.entry(e.kind).or_default().push(data);
             }
         }
-        let manifest = content::icon_manifest(content, sources);
+        let manifest = content::image_manifest(content, sources);
         let base = asset_base_url.trim_end_matches('/');
         let icons: Map<String, Value> = manifest
             .iter()
             .map(|(key, hash)| (key.clone(), Value::String(format!("{base}/{hash}.png"))))
             .collect();
         let mut icon_bytes = HashMap::new();
-        for (key, path) in &content.icons {
+        for (key, path) in content.images() {
             if let (Some(hash), Some(bytes)) = (manifest.get(key), sources.files.get(path)) {
                 icon_bytes.insert(format!("{hash}.png"), bytes.clone());
             }

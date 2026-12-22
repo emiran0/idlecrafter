@@ -20,6 +20,10 @@ enum UITest {
         return app
     }
 
+    /// A button of the game's own tab bar.
+    @MainActor
+    static func tab(_ name: String, _ app: XCUIApplication) -> XCUIElement { app.buttons["tab.\(name)"] }
+
     /// Registers a fresh player and lands on Home. Returns the username.
     @MainActor
     @discardableResult
@@ -38,7 +42,7 @@ enum UITest {
         password.typeText(Self.password)
         app.buttons["register.submit"].tap()
         // New accounts are unverified, but `-uitest-no-verify-offer` keeps the verify sheet away.
-        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 15))
+        XCTAssertTrue(tab("home", app).waitForExistence(timeout: 15))
         return name
     }
 
@@ -64,7 +68,7 @@ enum UITest {
     /// Home's quest card shows "Claim reward" once the goals are met.
     @MainActor
     static func claimQuest(_ app: XCUIApplication, timeout: TimeInterval) {
-        app.tabBars.buttons["Home"].tap()
+        tab("home", app).tap()
         let claim = app.buttons["quest.claim"]
         tapWhenReady(claim, timeout: timeout)
         // The card moves on to the next quest.
@@ -75,7 +79,7 @@ enum UITest {
     /// Opens a category in the Skills tab (from its root).
     @MainActor
     static func openSkill(_ key: String, app: XCUIApplication) {
-        let tab = app.tabBars.buttons["Skills"]
+        let tab = tab("skills", app)
         tab.tap()
         tab.tap()  // a second tap pops to the root
         let row = app.buttons["skills.category.\(key)"]

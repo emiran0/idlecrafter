@@ -5,6 +5,11 @@ use std::path::Path;
 
 /// Directory for icon files, relative to the content root.
 pub const ICON_DIR: &str = "assets/icons/";
+/// Directory for scene banners (D57), relative to the content root.
+pub const SCENE_DIR: &str = "assets/scenes/";
+/// The text source `tools/gen-icons` draws icons and scenes from. Not served, not versioned:
+/// the rendered files are the content.
+pub const ART_FILE: &str = "assets/art.toml";
 
 /// All files of a content tree, in memory: relative path (`/`-separated) → bytes.
 ///
@@ -33,10 +38,11 @@ impl Sources {
     }
 }
 
-/// Generated files: `assets/icons/_*.png` (e.g. `_preview.png`). Not content, not versioned.
-/// Only the icon directory has generated files; a `_name.toml` elsewhere is ordinary content.
+/// Generated files: `_*.png` next to icons and scenes (e.g. `_preview.png`). Not content, not
+/// versioned. Only the image directories have generated files; a `_name.toml` elsewhere is ordinary content.
 pub(crate) fn is_generated(path: &str) -> bool {
     path.strip_prefix(ICON_DIR)
+        .or_else(|| path.strip_prefix(SCENE_DIR))
         .is_some_and(|name| name.starts_with('_') && !name.contains('/'))
 }
 

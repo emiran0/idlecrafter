@@ -7,7 +7,7 @@
 ```
 content/
 ├── config.toml                 # global constants (starting kit, energy, market, combat, caps)
-├── categories/*.toml           # one file per category (XP curve, display, icon)
+├── categories/*.toml           # one file per category (XP curve, display, icon, scene)
 ├── items/<category>.toml       # stackable items
 ├── equipment/<group>.toml      # tools, stations, weapons, armour (instances)
 ├── producers/<category>.toml   # passive production per tool/tier
@@ -18,7 +18,10 @@ content/
 ├── quests/{main,<category>}.toml
 ├── achievements/*.toml
 ├── modifiers/*.toml            # buffs/nerfs/events
-└── assets/icons/<key>.png      # 32×32 pixel art, filename = icon key
+└── assets/
+    ├── art.toml                # the pixel art as text; gen-icons renders it (DESIGN_UI §3)
+    ├── icons/<key>.png         # 32×32 pixel art, filename = icon key
+    └── scenes/<key>.png        # 96×48 backdrops, filename = scene key
 ```
 
 ## 2. Keys and conventions
@@ -78,6 +81,8 @@ equipment = ["core.player_hands"]
 key = "mining"
 name = "Mining"
 icon = "category.mining"
+scene = "scene.mine"          # optional backdrop (assets/scenes/)
+ambience = "dust"             # optional effect over it
 level_curve = { kind = "table", xp = [0, 5000, 12000, 25000, 50000, 90000, 150000, 240000, 370000, 550000] }
 ```
 
@@ -269,6 +274,7 @@ The Rust structs in `backend/crates/content/src/schema.rs` are the exact schema;
 |---|---|---|
 | every entry with an icon | `description` (default `""`), `icon` (default = key), `deprecated` | Icons: categories, items, equipment, monsters, biomes, achievements |
 | `categories/` | `level_curve` | `{ kind = "table", xp = [0, …] }` (starts at 0, strictly increasing) or `{ kind = "geometric", first, ratio, max_level }` (level 2 needs `first`, ×`ratio` per level) |
+| `categories/`, biomes | `scene`, `ambience` | Both optional (D57). `scene` is the key of a 96×48 image in `assets/scenes/`; without one the app shows its own workshop scene. `ambience` is one of `embers`, `leaves`, `bubbles`, `dust`, `steam` |
 | `items/` | `xp`, `tags`, `untradable` | Tags are snake_case. Special tags: `quest_material` (must be untradable, gold 0), `meal` (needs a `restore_energy` consumable). Other tags pick the placeholder icon (`ore`, `bar`, `gem`, `rock`, `log`, `tree`, `seed`, `crop`, `fish`, `meal`, `potion`, `fuel`, `meat`, `pelt`) |
 | `equipment/` | `category` | Required, except for `core.*` |
 | | `slot` | Weapons and armour only, from `config.equipment_slots` |
@@ -297,7 +303,7 @@ The directory is `--dir`, else `$CONTENT_DIR`, else `./content`. Output lines lo
 | Code | Fails when |
 |---|---|
 | `parse` | TOML syntax error, unknown field, wrong type, invalid key, or `config.toml` missing |
-| `stray-file` | A file outside the layout in §1 (`*.md` docs and generated `assets/icons/_*.png` files are allowed) |
+| `stray-file` | A file outside the layout in §1 (`*.md` docs and generated `_*.png` previews are allowed) |
 | `wrong-section` | A section in the wrong directory (e.g. `[[monster]]` in `items/`) |
 | `duplicate-key` | A key defined twice (items and equipment share one namespace), or a repeated slot, stat or difficulty |
 | `bad-key` | A tag that isn't snake_case |
@@ -320,14 +326,16 @@ The directory is `--dir`, else `$CONTENT_DIR`, else `./content`. Output lines lo
 | `modifier-window` | `from` not before `until`, or not a full UTC timestamp |
 | `missing-icon` | No `assets/icons/<icon>.png`. **Warning** locally, **error** with `--strict` (CI) |
 | `bad-icon` | Not a 32×32 PNG, or a file name that isn't a valid key |
+| `missing-scene` | No `assets/scenes/<scene>.png`. **Warning** locally, **error** with `--strict` (CI) |
+| `bad-scene` | Not a 96×48 PNG, a file name that isn't a valid key, or a key an icon already uses |
 
-Warnings: `never-produced` (an item or equipment nothing gives), `unused-icon` (an icon no entry uses).
+Warnings: `never-produced` (an item or equipment nothing gives), `unused-icon` (an icon no entry uses), `unused-scene`.
 
 Every error code has a broken fixture in `backend/crates/content/tests/fixtures/broken/<case>/`: files overlaid on the valid fixture plus `expect.toml` (`code`, `contains`, optional `strict`, `delete`). A test fails if a code has no fixture.
 
 ## 4b. iOS icon seed (`cargo run -p content -- seed-icons --out ios/IdleCrafter/Resources/IconSeed`)
 
-Writes every icon as `<hash>.png` (the names the API serves) and removes stale ones. The app ships this set so the first launch shows icons offline (IOS §6). Rerun it after adding or replacing icons; a stale seed only means a few extra downloads.
+Writes every icon and scene as `<hash>.png` (the names the API serves) and removes stale ones. The app ships this set so the first launch shows icons offline (IOS §6). Rerun it after adding or replacing icons; a stale seed only means a few extra downloads.
 
 ## 5. Balance simulator (`cargo run -p content -- simulate [--days 7] [--seed 1] [--step-secs 60] [--dir <path>]`)
 
@@ -354,12 +362,14 @@ Writes every icon as `<hash>.png` (the names the API serves) and removes stale o
 5. Patch notes: run `cargo run -p content -- changelog <old_tag> <new_tag>`.
 6. To remove something, set `deprecated = true`, never delete it. Players keep the item and can sell it, but nothing new produces it.
 
-## 7. Icons
+## 7. Icons and scenes
 
 - `content/assets/icons/<icon_key>.png`, 32×32 PNG, transparent background. The style rules are in `DESIGN_UI.md`.
-- `cargo run -p gen-icons` creates deterministic placeholder pixel icons for every key that doesn't have one yet. It never overwrites an existing file, so your own art always wins. The silhouette comes from the entry type (equipment kind and slot, tool name, item tags, monster, biome, category, achievement) and the colour from a stable hash of the key. It also rewrites `_preview.png`, a contact sheet of every icon.
-- The build hashes each file and serves it at `/assets/<sha256-16>.png`. The content bundle maps `icon_key → hash` (`content::icon_manifest`).
-- `content_version` is the SHA-256 of every content file and icon (sorted by path). Docs (`*.md`), generated previews and stray files don't count, so editing a README never forces clients to re-download content.
+- Scenes are 96×48 PNGs in `content/assets/scenes/<scene_key>.png`.
+- The art is described as text in `content/assets/art.toml`: materials, shapes, and which key uses which (DESIGN_UI §3). `cargo run -p gen-icons -- --redraw` renders every key listed there again; without `--redraw` only missing files are drawn. A key that is not listed is never overwritten, so hand-drawn art always wins.
+- A key with neither a file nor a line in `art.toml` gets a deterministic placeholder. Its silhouette comes from the entry type (equipment kind and slot, tool name, item tags, monster, biome, category, achievement) and the colour from a stable hash of the key. It also rewrites the `_preview.png` contact sheets.
+- The build hashes each file and serves it at `/assets/<sha256-16>.png`. The content bundle's `icons` maps every icon and scene key to its URL (`content::image_manifest`).
+- `content_version` is the SHA-256 of every content file, icon and scene (sorted by path). Docs (`*.md`), `art.toml`, generated previews and stray files don't count, so editing a README never forces clients to re-download content.
 
 ## 8. Legacy conversion (`cargo run -p csv2toml`)
 

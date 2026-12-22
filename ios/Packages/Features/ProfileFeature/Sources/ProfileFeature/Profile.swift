@@ -153,6 +153,10 @@ public struct Avatar: View {
     }
 }
 
+/// Pages pushed from the profile. Always by value: a page pushed with `NavigationLink(destination:)`
+/// breaks the value links inside it (the encyclopaedia's entries opened the list again).
+private enum ProfileRoute: Hashable { case inventory, achievements, encyclopedia }
+
 public struct ProfileView: View {
     @Bindable var model: ProfileModel
     let actions: ProfileActions
@@ -176,10 +180,10 @@ public struct ProfileView: View {
             } content: {
                 account
                 GameSection("Game") {
-                    link("Inventory", .bag) { actions.inventory }
-                    link("Achievements", .trophy) { actions.achievements }
+                    link("Inventory", .bag, .inventory)
+                    link("Achievements", .trophy, .achievements)
                         .accessibilityIdentifier("profile.achievements")
-                    link("Encyclopaedia", .book) { actions.encyclopedia }
+                    link("Encyclopaedia", .book, .encyclopedia)
                         .accessibilityIdentifier("profile.encyclopedia")
                 }
                 SettingsSection()
@@ -232,6 +236,13 @@ public struct ProfileView: View {
                     GlyphLabel("App settings", .gear)
                 }
                 .buttonStyle(.game(wide: true))
+            }
+            .navigationDestination(for: ProfileRoute.self) { route in
+                switch route {
+                case .inventory: actions.inventory
+                case .achievements: actions.achievements
+                case .encyclopedia: actions.encyclopedia
+                }
             }
             .task { await model.load() }
             .refreshable { await model.load() }
@@ -293,8 +304,8 @@ public struct ProfileView: View {
         }
     }
 
-    private func link(_ title: LocalizedStringKey, _ glyph: Glyph, @ViewBuilder to destination: @escaping () -> some View) -> some View {
-        NavigationLink(destination: destination) {
+    private func link(_ title: LocalizedStringKey, _ glyph: Glyph, _ route: ProfileRoute) -> some View {
+        NavigationLink(value: route) {
             HStack {
                 GlyphLabel(title, glyph, size: 24)
                 Spacer(minLength: 0)

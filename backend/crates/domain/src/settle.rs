@@ -17,7 +17,7 @@ use crate::num;
 use crate::progression::grant_xp;
 use crate::rng::GameRng;
 use crate::rules::{ModifierStat, Rules};
-use crate::state::{PlayerState, ProducerClock};
+use crate::state::{ActiveEffect, PlayerState, ProducerClock};
 use crate::types::{InstanceId, QtyMap, Quantity, Timestamp};
 
 #[derive(Default)]
@@ -218,19 +218,33 @@ fn tick(state: &mut PlayerState, rules: &Rules, id: InstanceId, t: Timestamp, to
         }
     }
 
-    let ctx = Ctx {
-        categories: [eq.category.as_ref(), None],
-        equipment: Some(&key),
-        ..Ctx::default()
-    };
-    let speed = factor(rules, &state.effects, ModifierStat::TickSpeed, &ctx, t);
-    let dur = tick_duration(producer.tick_seconds, speed);
+    let dur = roll_seconds(rules, &state.effects, &key, tier, t).unwrap_or(1);
     if let Some(i) = state.equipment.get_mut(&id) {
         i.clock = Some(ProducerClock {
             next_tick_at: t.plus(dur),
             tick_index: clock.tick_index.saturating_add(1),
         });
     }
+}
+
+/// Seconds from a producer's roll at `t` to its next one, boosts included. `None` when the
+/// equipment produces nothing at this tier.
+pub fn roll_seconds(
+    rules: &Rules,
+    effects: &[ActiveEffect],
+    key: &ContentKey,
+    tier: u32,
+    t: Timestamp,
+) -> Option<u64> {
+    let producer = rules.producers.get(&(key.clone(), tier))?;
+    let eq = rules.equipment.get(key)?;
+    let ctx = Ctx {
+        categories: [eq.category.as_ref(), None],
+        equipment: Some(key),
+        ..Ctx::default()
+    };
+    let speed = factor(rules, effects, ModifierStat::TickSpeed, &ctx, t);
+    Some(tick_duration(producer.tick_seconds, speed))
 }
 
 /// `tick_seconds / speed`, rounded up, at least 1 s. A speed of 0 stops nothing: it falls back
@@ -377,6 +391,39 @@ mod tests {
         assert!(s.xp.get(&k("mining")).copied().unwrap_or(0) > 0);
         assert_eq!(settle(&mut s, &r, ts(3_600)), vec![]);
         assert_eq!(settle(&mut s, &r, ts(10)), vec![]);
+    }
+
+    #[test]
+    fn roll_seconds_is_the_gap_between_rolls() {
+        let mut r = rules();
+        let mut s = PlayerState::new(&r, 42, ts(0)).unwrap();
+        let next = |s: &PlayerState| s.equipment.values().next().unwrap().clock.unwrap();
+        let length = |r: &Rules, s: &PlayerState, t| {
+            let tool = s.equipment.values().next().unwrap();
+            roll_seconds(r, &s.effects, &tool.key, tool.tier, t)
+        };
+        let first = next(&s).next_tick_at;
+        assert_eq!(length(&r, &s, first), Some(10));
+        settle(&mut s, &r, first);
+        assert_eq!(next(&s).next_tick_at, first.plus(10));
+
+        // Boosted from here on: the roll at `second` starts a shorter one.
+        let second = next(&s).next_tick_at;
+        r.modifiers.push(Modifier {
+            key: k("fast"),
+            target: Target::Global,
+            stat: ModifierStat::TickSpeed,
+            op: Op::Mul,
+            value: 2.0,
+            from: second,
+            until: second.plus(1_000),
+        });
+        assert_eq!(length(&r, &s, first), Some(10));
+        assert_eq!(length(&r, &s, second), Some(5));
+        settle(&mut s, &r, second);
+        assert_eq!(next(&s).next_tick_at, second.plus(5));
+
+        assert_eq!(roll_seconds(&r, &[], &k("ore"), 1, second), None);
     }
 
     #[test]

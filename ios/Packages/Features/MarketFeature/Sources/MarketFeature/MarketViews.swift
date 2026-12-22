@@ -132,8 +132,17 @@ public struct MarketView: View {
                     ItemTile(key: l.item, size: 36)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: content.name(l.item))
-                        Text("\(l.qtyRemaining)/\(l.qtyTotal) left · ends \(l.expiresAt, style: .relative)")
+                        // The relative time would count up again once the listing has ended.
+                        TimelineView(TurnoverSchedule(next: l.expiresAt)) { ctx in
+                            Group {
+                                if l.expiresAt > ctx.date {
+                                    Text("\(l.qtyRemaining)/\(l.qtyTotal) left · ends \(l.expiresAt, style: .relative)")
+                                } else {
+                                    Text("\(l.qtyRemaining)/\(l.qtyTotal) left · ended")
+                                }
+                            }
                             .font(.game(.caption)).foregroundStyle(Palette.textSecondary)
+                        }
                         GoldLabel(l.unitPrice, compact: true)
                     }
                     .accessibilityElement(children: .combine)

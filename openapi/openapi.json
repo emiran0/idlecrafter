@@ -796,6 +796,15 @@
             "format": "date-time",
             "type": "string"
           },
+          "tick_seconds": {
+            "description": "Seconds from that roll to the one after, boosts included (D60), so the app can keep its\ncountdown going between syncs. Left out while disabled.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "tier": {
             "format": "int32",
             "minimum": 0,

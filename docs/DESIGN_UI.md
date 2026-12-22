@@ -58,7 +58,7 @@ cargo run -p content -- seed-icons --out ios/IdleCrafter/Resources/IconSeed   # 
 
 | Tab | Contents |
 |---|---|
-| **Home** | Workshop scene with gold, total level and energy; the current quest; running producers as working tools; what is being crafted; recent events |
+| **Home** | Workshop scene with gold, total level and energy; the current quest; running producers as working tools (the first 4, then "Show all"; a tap opens the skill); what is being crafted; the 8 biggest stacks and "Open inventory". The clock button at the top left opens recent events |
 | **Skills** | A door per skill (scene, level plate, XP bar) → scene header with level and XP; producers (lever, rate, storage, next roll); stations (queue); recipes (sheet: list → detail with inputs, outputs, time, count and a pinned Queue button); equipment; the bag button opens that skill's items |
 | **Combat** | Energy and loadout; biome cards with their scene (locked ones are grey with the reason) → difficulty, costs, monsters, Fight → battle → loot |
 | **Market** | Browse and search, item detail with price history, new listing (**+**, or from an inventory item), my listings |
@@ -69,9 +69,9 @@ Inventory opens from Home and Profile; quests from Home. Tapping the selected ta
 
 ## 5. Components (`DesignSystem`)
 
-- **Structure**: `GameScreen` (iron header + scroll, replaces `List`/`Form`/navigation bars), `GameTabBar`, `.gameSheet()`, `.bottomShelf()` for a pinned action, `PlankWall`.
+- **Structure** (no scroll bars): `GameScreen` (iron header + scroll, replaces `List`/`Form`/navigation bars), `GameTabBar`, `.gameSheet()`, `.bottomShelf()` for a pinned action, `PlankWall`.
 - **Surfaces**: `.panel(.wood/.iron/.well/.lit)`, `.plate()`, `SectionPlate`, `GameSection`, `NotchedRect`.
-- **Controls**: `.buttonStyle(.game(.primary/.secondary/.danger))` (the face sinks onto its lip), `.card` for tappable panels, `GlyphButton`, `PrimaryButton`, `.toggleStyle(.lever)`, `NotchedPicker`, `SearchField`, `.fieldStyle()`, `QuantityField` (− / typed number / + / Max, clamped; every quantity input).
+- **Controls**: `.buttonStyle(.game(.primary/.secondary/.danger))` (the face sinks onto its lip), `.card` for tappable panels, `GlyphButton`, `PrimaryButton`, `.toggleStyle(.lever)`, `NotchedPicker`, `SearchField`, `.fieldStyle()`, `QuantityField` (− / typed number / + / Max, clamped; every quantity input; holding − or + keeps stepping by 1, then 10, 100… up to a tenth of the range).
 - **Game**: `PixelIcon`, `GlyphIcon`, `ItemTile`, `ProgressBar` (segmented), `TimedProgressBar` (server timestamps), `XPBar`, `EnergyBar`, `GoldLabel`, `StatRow`, `CostView` (have/need), `QuestCard`, `SceneView`, `SceneHeader`, `EmptyState`, `LoadingRows`, `ErrorBanner`, `NoticeBanner`.
 - **Feature-owned**: the battle arena (CombatFeature), `PriceChart` (MarketFeature, Swift Charts).
 
@@ -93,12 +93,14 @@ Effects answer **real events**, never idle time:
 | Event | What happens | Sound (`Feedback.Cue`) |
 |---|---|---|
 | Reward claimed, item sold | Coins fly to the gold counter, the number rolls | `claim`, `coin` |
-| Item produced | Its icon pops with "+n" | `produce` (quiet) |
-| Craft finished, upgrade | Sparks | `hammer`, `upgrade` |
+| Item produced | Its icon pops with "+n" | `produce` (quiet; only on that skill's page) |
+| Craft finished, upgrade | Sparks | `hammer` (stations: only on that skill's page), `upgrade` |
 | Level up, achievement, quest ready | A plaque drops in from the top; waits for battles and sheets to end | `levelUp`, `quest` |
 | Battle turn | Lunge, hit flash, damage number; a critical hit shakes the arena and throws sparks; the loser falls | `hit`, `crit`, `hurt`, `victory`, `defeat` |
 | Action refused | Error banner | `refuse` |
 
+- **Quiet by default**: the sounds of made items belong to the page of the skill that makes them (`.hearsSkill`). Home has no button clicks either (`quietTaps`; haptics stay): only big moments are heard there (claims, plaques, meals, sales, refusals).
+- **Countdowns** open on their full length and end on 0:00, each for half a second (`Format.countdown`).
 - **Battle** replays the server's log at about 0.4 s a turn; tap to skip.
 - **Ambience**: scenes have embers, leaves, bubbles, dust or steam at 12 fps, and working tools rock. It stops off screen, in the background, in Low Power Mode and with Reduce Motion, and never causes a request.
 - **Reduce Motion**: no particles, flights, lunges or shakes; fades only, and battles show the outcome at once.

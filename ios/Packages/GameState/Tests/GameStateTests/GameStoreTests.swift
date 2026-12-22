@@ -17,6 +17,10 @@ private final class CountingService: StateService {
     }
 }
 
+private struct FailingService: StateService {
+    func state() async throws -> GameResponse { throw URLError(.notConnectedToInternet) }
+}
+
 private func later(_ settled: String) -> String {
     StateFixture.json.replacingOccurrences(
         of: #""settled_at":"2027-01-01T12:00:00Z""#, with: #""settled_at":"\#(settled)""#)
@@ -101,25 +105,154 @@ struct GameStoreTests {
 
     private static let noon = ISO8601DateFormatter().date(from: "2027-01-01T12:00:00Z")!
 
-    @Test func productionSyncsOnlyWhileWatchedAndAtMostEvery10s() {
+    @Test func productionSyncsOnlyWhileWatchedAndAtMostEvery5s() {
         let store = GameStore(service: CountingService())
         let t = Self.noon
         store.apply(state: StateFixture.state(), events: [], at: t)
         // Not watching: only the forge's whole job (12:00:06) counts.
         #expect(store.resyncDelay(now: t) == 6.5)
         store.watchProduction(true)
-        // Watching: the next roll (12:00:03) and unit end (12:00:02) are due, but the last
-        // sync was just now, so the 10 s floor wins over them; the job still ends first.
-        #expect(store.resyncDelay(now: t) == 6.5)
-        // 8 s later the job has ended; production is due, 2 s left of the floor.
-        #expect(store.resyncDelay(now: t.addingTimeInterval(8)) == 2)
+        // Watching: the unit end (12:00:02) and next roll (12:00:03) are due sooner than the
+        // floor allows, so it wins.
+        #expect(store.resyncDelay(now: t) == 4.75)
+        // 4 s later: what is left of the floor.
+        #expect(store.resyncDelay(now: t.addingTimeInterval(4)) == 0.75)
         store.watchProduction(false)
-        #expect(store.resyncDelay(now: t.addingTimeInterval(8)) == nil)
+        #expect(store.resyncDelay(now: t.addingTimeInterval(4)) == 2.5)
         store.watchProduction(true)
         store.setActive(false)
         #expect(store.resyncDelay(now: t) == nil, "no timers in the background")
         store.setActive(true)
-        #expect(store.resyncDelay(now: t) == 6.5)
+        #expect(store.resyncDelay(now: t) == 4.75)
+    }
+
+    @Test func aSlowRequestDoesNotPushTheNextOnePastARoll() {
+        let store = GameStore(service: CountingService())
+        store.watchProduction(true)
+        // Asked at 12:00:00, answered 2 s later: the floor counts from the question.
+        store.apply(state: Self.state(at: 2, producers: [5]), events: [], at: Self.noon.addingTimeInterval(2), requestedAt: Self.noon)
+        #expect(store.resyncDelay(now: Self.noon.addingTimeInterval(2)) == 3.5, "half a second after the roll at 12:00:05")
+    }
+
+    /// A state at `second` past noon: a producer per phase, rolling every 5 s, and a station job
+    /// per future end.
+    private static func state(at second: Double, producers phases: [Double], jobEnds: [Double] = []) -> StateView {
+        var state = StateFixture.state()
+        state.serverTime = noon.addingTimeInterval(second)
+        state.settledAt = state.serverTime
+        let producer = state.instances[0]
+        var station = state.instances[1]
+        state.instances = phases.map { phase in
+            var i = producer
+            i.nextTickAt = noon.addingTimeInterval(phase + ((second - phase) / 5).rounded(.down) * 5 + 5)
+            return i
+        }
+        for end in jobEnds where end > second {
+            var job = station.queue[0]
+            job.count = 1
+            job.done = 0
+            job.unitSeconds = 60
+            job.unitStartedAt = noon.addingTimeInterval(end - 60)
+            station.queue = [job]
+            state.instances.append(station)
+        }
+        return state
+    }
+
+    /// Requests the timer makes in a minute, each answered after `latency`.
+    private func requestsInAMinute(producers: [Double], jobEnds: [Double] = [], latency: Double = 0.2) -> [Double] {
+        let store = GameStore(service: CountingService())
+        store.watchProduction(true)
+        var asked: [Double] = []
+        var t = 0.0
+        while true {
+            let arrived = t + latency
+            store.apply(
+                state: Self.state(at: arrived, producers: producers, jobEnds: jobEnds), events: [],
+                at: Self.noon.addingTimeInterval(arrived), requestedAt: Self.noon.addingTimeInterval(t))
+            guard let wait = store.resyncDelay(now: Self.noon.addingTimeInterval(arrived)) else { return asked }
+            t = arrived + wait
+            if t > 60 { return asked }
+            asked.append(t)
+        }
+    }
+
+    @Test func manyProducersShareOneTimer() {
+        // One producer: half a second after each of its rolls, none skipped.
+        let single = requestsInAMinute(producers: [0])
+        #expect(single.map { ($0 * 100).rounded() / 100 } == stride(from: 5.5, to: 60, by: 5).map { $0 })
+        let phases = [0, 0.7, 1.9, 2.4, 3.3, 4.6]
+        #expect(requestsInAMinute(producers: phases).count <= 13)
+        #expect(requestsInAMinute(producers: (0..<60).map { Double($0) / 12 }).count <= 13)
+        #expect(requestsInAMinute(producers: phases, latency: 3).count <= 13, "slow network")
+
+        // Crafts ending at their own moments: fetched right away, still far below one each.
+        let ends = [3.1, 7.4, 7.9, 21, 33.3, 48.2]
+        let mixed = requestsInAMinute(producers: phases, jobEnds: ends)
+        #expect(mixed.count <= 13 + ends.count)
+        for end in ends {
+            // Answered after 0.2 s: a craft that ends meanwhile is already in the answer.
+            #expect(mixed.contains { $0 + 0.2 >= end && $0 <= end + GameStore.syncGap + 0.5 }, "\(end) shows up at once")
+        }
+        // Something ending every half second: the firm limit holds.
+        let storm = requestsInAMinute(producers: phases, jobEnds: (1..<120).map { Double($0) / 2 })
+        #expect(storm.count <= 30)
+        #expect(zip(storm, storm.dropFirst()).allSatisfy { $1 - $0 >= GameStore.syncGap - 0.001 })
+    }
+
+    @Test func anEndedTimerIsRetriedOnAnyScreen() async {
+        let store = GameStore(service: FailingService())
+        // A state from a minute ago: its craft has ended since. No production on screen.
+        let at = Date().addingTimeInterval(-60)
+        var state = Self.state(at: 0, producers: [], jobEnds: [10])
+        state.serverTime = at
+        state.instances[0].queue[0].unitStartedAt = at.addingTimeInterval(-50)
+        store.apply(state: state, events: [], at: at)
+        #expect(store.resyncDelay() == 0.5, "overdue: ask now")
+        await store.sync()
+        let wait = store.resyncDelay() ?? 0
+        #expect(wait > GameStore.retryDelay - 1 && wait <= GameStore.retryDelay, "failed: try again later")
+    }
+
+    @Test func aSuccessfulActionEndsTheRetryWait() async {
+        let store = GameStore(service: FailingService())
+        store.watchProduction(true)
+        await store.sync()
+        #expect((store.resyncDelay() ?? 0) > GameStore.retryDelay - 1)
+        var state = StateFixture.state()
+        state.serverTime = Date()
+        state.instances = [state.instances[0]]
+        state.instances[0].nextTickAt = Date().addingTimeInterval(3)
+        store.apply(state: state, events: [])
+        #expect((store.resyncDelay() ?? 99) <= GameStore.productionFloor)
+    }
+
+    @Test func aFailedFirstSyncIsRetriedWhileWatched() async {
+        let store = GameStore(service: FailingService())
+        await store.sync()
+        #expect(store.resyncDelay() == nil)
+        store.watchProduction(true)
+        #expect((store.resyncDelay() ?? 0) > GameStore.retryDelay - 1)
+        store.reset()
+        #expect(store.resyncDelay() == nil, "signed out")
+    }
+
+    @Test func rollsKeepTheirRhythmBetweenSyncs() throws {
+        let snap = PlayerSnapshot(StateFixture.state())
+        var pick = try #require(snap.instance(1))
+        let at = { Self.noon.addingTimeInterval($0) }
+        // First roll at 12:00:03, then every 5 s.
+        #expect(pick.nextRoll(at: at(0)) == at(3))
+        #expect(pick.nextRoll(at: at(2.9)) == at(3))
+        #expect(pick.nextRoll(at: at(3)) == at(8), "over at the roll itself")
+        #expect(pick.nextRoll(at: at(9)) == at(13))
+        #expect(pick.nextRoll(at: at(3_600)) == at(3_603), "a long time later")
+        // An older server doesn't say how long a roll takes.
+        pick.tickSeconds = nil
+        #expect(pick.nextRoll(at: at(2)) == at(3))
+        #expect(pick.nextRoll(at: at(3)) == nil)
+        pick.enabled = false
+        #expect(pick.nextRoll(at: at(0)) == nil)
     }
 
     @Test func echoesOfOurOwnEventsAreNotFetchedAgain() async {

@@ -70,6 +70,10 @@ pub struct InstanceView {
     #[serde(with = "time::serde::rfc3339::option")]
     #[schema(value_type = Option<String>, format = DateTime)]
     pub next_tick_at: Option<OffsetDateTime>,
+    /// Seconds from that roll to the one after, boosts included (D60), so the app can keep its
+    /// countdown going between syncs. Left out while disabled.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tick_seconds: Option<u64>,
     /// Station jobs, head first.
     pub queue: Vec<JobView>,
     /// Cost of the next upgrade level; absent at the maximum level or when the equipment has
@@ -189,6 +193,9 @@ impl StateView {
                     .clock
                     .filter(|_| i.enabled)
                     .map(|c| to_datetime(c.next_tick_at)),
+                tick_seconds: i.clock.filter(|_| i.enabled).and_then(|c| {
+                    domain::settle::roll_seconds(rules, &s.effects, &i.key, i.tier, c.next_tick_at)
+                }),
                 queue: i
                     .queue
                     .iter()

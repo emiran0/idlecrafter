@@ -44,3 +44,35 @@ struct WorkshopTests {
         #expect(!second.soundOn && second.hapticsOn, "the choice is kept")
     }
 }
+
+struct CountdownTests {
+    /// D60: a timer opens on its full length and ends on 0:00.
+    @Test func roundsToTheNearestSecond() {
+        #expect(Format.countdown(5) == "0:05")
+        #expect(Format.countdown(4.4) == "0:04")
+        #expect(Format.countdown(0.6) == "0:01")
+        #expect(Format.countdown(0.4) == "0:00")
+        #expect(Format.countdown(-3) == "0:00")
+    }
+}
+
+struct TurnoverScheduleTests {
+    private let start = Date(timeIntervalSinceReferenceDate: 1_000)
+
+    private func offsets(_ s: TurnoverSchedule, _ n: Int = 4) -> [Double] {
+        s.entries(from: start, mode: .normal).prefix(n).map { ($0.timeIntervalSince(start) * 100).rounded() / 100 }
+    }
+
+    @Test func redrawsOncePerTurnover() {
+        #expect(offsets(TurnoverSchedule(next: start.addingTimeInterval(3), every: 5)) == [0, 3.02, 8.02, 13.02])
+        // Opened long after the last known turnover: same rhythm.
+        #expect(offsets(TurnoverSchedule(next: start.addingTimeInterval(-12), every: 5)) == [0, 3.02, 8.02, 13.02])
+    }
+
+    @Test func endsWithItsTimer() {
+        #expect(offsets(TurnoverSchedule(next: start.addingTimeInterval(3))) == [0, 3.02])
+        #expect(offsets(TurnoverSchedule(next: start.addingTimeInterval(-3))) == [0])
+        #expect(offsets(TurnoverSchedule(next: start.addingTimeInterval(3), every: 0)) == [0, 3.02])
+        #expect(offsets(TurnoverSchedule(next: start.addingTimeInterval(4), every: 4, until: start.addingTimeInterval(8))) == [0, 4.02, 8.02])
+    }
+}

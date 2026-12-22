@@ -26,7 +26,7 @@ public struct PixelIcon: View {
     let key: String
     let size: CGFloat
     @Environment(\.iconProvider) private var provider
-    @State private var loaded: UIImage?
+    @State private var loaded: (key: String, image: UIImage)?
 
     public init(key: String, size: CGFloat = 64) {
         self.key = key
@@ -34,7 +34,7 @@ public struct PixelIcon: View {
     }
 
     public var body: some View {
-        let image = loaded ?? provider.cachedIcon(for: key)
+        let image = loaded.flatMap { $0.key == key ? $0.image : nil } ?? provider.cachedIcon(for: key)
         Group {
             if let image {
                 Image(uiImage: image).resizable().interpolation(.none)
@@ -47,8 +47,13 @@ public struct PixelIcon: View {
         .accessibilityElement()
         .accessibilityLabel(Text(verbatim: provider.label(for: key)))
         .task(id: key) {
-            if loaded == nil, provider.cachedIcon(for: key) == nil {
-                loaded = await provider.icon(for: key)
+            guard loaded?.key != key else { return }
+            // Also when it is cached by now: another icon with the same key may have loaded it
+            // after this one was drawn as a placeholder, and nothing else would redraw it.
+            if let image = provider.cachedIcon(for: key) {
+                loaded = (key, image)
+            } else if let image = await provider.icon(for: key), !Task.isCancelled {
+                loaded = (key, image)
             }
         }
     }

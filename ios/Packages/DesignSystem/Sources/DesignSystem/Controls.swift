@@ -21,6 +21,7 @@ public struct GameButtonStyle: ButtonStyle {
         let wide: Bool
         let configuration: Configuration
         @Environment(\.isEnabled) private var enabled
+        @Environment(\.quietTaps) private var quiet
 
         var body: some View {
             let c = colors
@@ -54,7 +55,7 @@ public struct GameButtonStyle: ButtonStyle {
                 .opacity(enabled ? 1 : 0.65)
                 .animation(.linear(duration: 0.05), value: configuration.isPressed)
                 .onChange(of: configuration.isPressed) { _, down in
-                    if down { Feedback.shared.play(.tap) }
+                    if down { Feedback.shared.play(.tap, audible: !quiet) }
                 }
         }
 
@@ -79,14 +80,23 @@ public struct CardButtonStyle: ButtonStyle {
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .contentShape(Rectangle())
-            .offset(y: configuration.isPressed ? 2 : 0)
-            .brightness(configuration.isPressed ? -0.06 : 0)
-            .animation(.linear(duration: 0.05), value: configuration.isPressed)
-            .onChange(of: configuration.isPressed) { _, down in
-                if down { Feedback.shared.play(.tap) }
-            }
+        Card(configuration: configuration)
+    }
+
+    private struct Card: View {
+        let configuration: Configuration
+        @Environment(\.quietTaps) private var quiet
+
+        var body: some View {
+            configuration.label
+                .contentShape(Rectangle())
+                .offset(y: configuration.isPressed ? 2 : 0)
+                .brightness(configuration.isPressed ? -0.06 : 0)
+                .animation(.linear(duration: 0.05), value: configuration.isPressed)
+                .onChange(of: configuration.isPressed) { _, down in
+                    if down { Feedback.shared.play(.tap, audible: !quiet) }
+                }
+        }
     }
 }
 
@@ -204,7 +214,29 @@ public struct LeverToggleStyle: ToggleStyle {
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
-            ZStack {
+            ZStack(alignment: .bottom) {
+                // The stick turns around a point behind the middle of the slot, so its foot
+                // never shows.
+                VStack(spacing: 0) {
+                    ZStack(alignment: .top) {
+                        Rectangle().fill(isOn ? Palette.energy : Palette.ironLight)
+                        Rectangle().fill(.white.opacity(0.3)).frame(height: 3)
+                    }
+                    .frame(width: 14, height: 12)
+                    .padding(2)
+                    .background(Palette.outline)
+                    HStack(spacing: 0) {
+                        Rectangle().fill(Color(rgb: 0xA9ABB3))
+                        Rectangle().fill(Color(rgb: 0x73757D))
+                    }
+                    .frame(width: 6, height: 20)
+                    .padding(.horizontal, 2)
+                    .background(Palette.outline)
+                }
+                .rotationEffect(.degrees(isOn ? 32 : -32), anchor: .bottom)
+                .animation(reduceMotion ? nil : .spring(duration: 0.22, bounce: 0.4), value: isOn)
+                .padding(.bottom, 9)
+                // The slot, in front of the stick.
                 HStack(spacing: 0) {
                     Rectangle().fill(isOn ? Palette.success : Palette.successDark.opacity(0.4))
                     Rectangle().fill(isOn ? Palette.accentDark.opacity(0.3) : Color(rgb: 0x5C2A20))
@@ -212,16 +244,8 @@ public struct LeverToggleStyle: ToggleStyle {
                 .frame(width: 40, height: 10)
                 .padding(4)
                 .plate(.well)
-                // The handle.
-                VStack(spacing: 0) {
-                    Rectangle().fill(isOn ? Palette.energy : Palette.ironLight).frame(width: 14, height: 12)
-                    Rectangle().fill(Color(rgb: 0x8C8E96)).frame(width: 6, height: 16)
-                }
-                .background(Rectangle().fill(Palette.outline).padding(-2))
-                .offset(y: -8)
-                .rotationEffect(.degrees(isOn ? 32 : -32), anchor: .bottom)
-                .animation(reduceMotion ? nil : .spring(duration: 0.22, bounce: 0.4), value: isOn)
             }
+            .padding(.bottom, 4)
             .frame(width: 60, height: 48)
             .contentShape(Rectangle())
             .opacity(enabled ? 1 : 0.5)

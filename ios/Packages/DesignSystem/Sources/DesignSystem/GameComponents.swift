@@ -21,6 +21,15 @@ public enum Format {
             : String(format: "%d:%02d", m, sec)
     }
 
+    /// Time left on a running timer, to the nearest second: it opens on the full length and
+    /// ends on 0:00, each for half a second (D60).
+    public static func countdown(_ seconds: TimeInterval) -> String {
+        duration(seconds - countdownShift)
+    }
+
+    /// Ending a text that rounds up this much early makes it round to the nearest second.
+    public static let countdownShift: TimeInterval = 0.5
+
     /// Long, spoken form for VoiceOver ("1 minute, 15 seconds").
     public static func spokenDuration(_ seconds: TimeInterval) -> String {
         Duration.seconds(max(seconds.rounded(.up), 0)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
@@ -166,6 +175,43 @@ public struct ProgressBar: View {
     }
 }
 
+/// Redraws a `TimelineView` only when a timer turns over: at `next`, then every `length` seconds
+/// up to `end`. Far cheaper than redrawing on a fixed beat (D60). Dates are device time.
+public struct TurnoverSchedule: TimelineSchedule {
+    let next: Date
+    let length: TimeInterval?
+    let end: Date
+    /// Just past the turnover, so rounding never shows the old value once more.
+    static let nudge: TimeInterval = 0.02
+
+    /// `length`: seconds between turnovers; without it `next` is the only one.
+    public init(next: Date, every length: TimeInterval? = nil, until end: Date = .distantFuture) {
+        self.next = next
+        self.length = length.flatMap { $0 > 0 ? $0 : nil }
+        self.end = end
+    }
+
+    public func entries(from startDate: Date, mode: TimelineScheduleMode) -> AnyIterator<Date> {
+        var first = true
+        var due: Date? = next
+        // Turnovers that already passed are covered by the first entry.
+        if next <= startDate {
+            due = length.map { l in
+                next.addingTimeInterval(((startDate.timeIntervalSince(next) / l).rounded(.down) + 1) * l)
+            }
+        }
+        return AnyIterator {
+            if first {
+                first = false
+                return startDate
+            }
+            guard let d = due, d <= end else { return nil }
+            due = length.map { d.addingTimeInterval($0) }
+            return d.addingTimeInterval(Self.nudge)
+        }
+    }
+}
+
 /// Progress from `start` to `end` on the server's clock, redrawn locally with `TimelineView`
 /// (no polling, IOS §5). `skew` is server minus device time.
 public struct TimedProgressBar: View {
@@ -184,7 +230,8 @@ public struct TimedProgressBar: View {
     }
 
     public var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
+        // In step with `end`, so the text changes on time.
+        TimelineView(.periodic(from: start.addingTimeInterval(TurnoverSchedule.nudge - skew), by: 0.25)) { ctx in
             let now = ctx.date.addingTimeInterval(skew)
             let total = max(end.timeIntervalSince(start), 0.001)
             let value = now.timeIntervalSince(start) / total
@@ -192,7 +239,7 @@ public struct TimedProgressBar: View {
             HStack(spacing: 8) {
                 ProgressBar(value: value, tint: tint)
                 if showsRemaining {
-                    Text(verbatim: Format.duration(remaining))
+                    Text(verbatim: Format.countdown(remaining))
                         .font(.digits(.caption))
                         .foregroundStyle(Palette.textSecondary)
                         .frame(minWidth: 40, alignment: .trailing)

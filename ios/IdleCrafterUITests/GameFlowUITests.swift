@@ -42,13 +42,41 @@ final class GameFlowUITests: XCTestCase {
 
         // 3. First Sale: quick-sell 10 stone.
         UITest.tab("home", app).tap()
-        app.buttons["home.inventory"].tap()
+        // Tapping a running producer opens its skill.
+        let bench = app.buttons["home.producer.mining.pickaxe"]
+        UITest.scrollTo(bench, in: app)
+        bench.tap()
+        XCTAssertTrue(app.switches["producer.toggle.mining.pickaxe"].waitForExistence(timeout: 10))
+        // Another one replaces that page.
+        UITest.tab("home", app).tap()
+        let hands = app.buttons["home.producer.core.player_hands"]
+        UITest.scrollTo(hands, in: app)
+        hands.tap()
+        XCTAssertTrue(app.switches["producer.toggle.core.player_hands"].waitForExistence(timeout: 10))
+        UITest.tab("home", app).tap()
+        let bag = app.buttons["home.inventory"]
+        UITest.scrollTo(bag, in: app)
+        bag.tap()
         let stone = app.buttons["inventory.item.mining.stone"]
         UITest.scrollTo(stone, in: app)
         stone.tap()
         // Typed, not stepped: the quantity field takes a number (device-check follow-up).
         let qty = app.descendants(matching: .any)["item.sellQty"].textFields.firstMatch
         XCTAssertTrue(qty.waitForExistence(timeout: 5))
+        // Holding + keeps counting.
+        let plus = app.descendants(matching: .any)["item.sellQty"].buttons["Increase"]
+        plus.press(forDuration: 1.5)
+        let held = Int(qty.value as? String ?? "") ?? 0
+        XCTAssertGreaterThan(held, 3)
+        plus.tap()
+        XCTAssertEqual(qty.value as? String, String(held + 1), "a tap is one step")
+        // Holding up to the maximum disables the button under the finger: it must not carry on
+        // by itself once it is enabled again (new stone arrives, or −).
+        plus.press(forDuration: 6)
+        let most = Int(qty.value as? String ?? "") ?? 0
+        app.descendants(matching: .any)["item.sellQty"].buttons["Decrease"].tap()
+        sleep(2)
+        XCTAssertEqual(qty.value as? String, String(most - 1))
         qty.tap()
         // Focusing selects the number, so typing replaces it.
         qty.typeText("10")
@@ -61,6 +89,9 @@ final class GameFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Sold 10."].waitForExistence(timeout: 10))
         app.buttons["Close"].tap()
         app.buttons["Done"].tap()
+        // The quest is at the top of Home, the inventory at the bottom.
+        app.swipeDown()
+        app.swipeDown()
         claimWithResyncs(app, timeout: 30)
     }
 

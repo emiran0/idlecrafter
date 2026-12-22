@@ -50,6 +50,8 @@ struct MainTabView: View {
     @State private var nextSheet: AppSheet?
     @State private var nextDraft: ListingDraft?
     @State private var offeredVerify = false
+    /// The skill page a tap on Home asked for.
+    @State private var requestedSkill: String?
 
     /// Second taps on each tab, so its stack goes back to the root.
     @State private var taps: [AppTab: Int] = [:]
@@ -65,10 +67,14 @@ struct MainTabView: View {
                         routes: HomeRoutes(
                             openQuests: { sheet = .quests },
                             openInventory: { sheet = .inventory },
-                            openSkills: { tab = .skills }),
+                            openSkills: { tab = .skills },
+                            openSkill: { key in
+                                requestedSkill = key
+                                tab = .skills
+                            }),
                         toolbar: AnyView(profileButton))
                 }
-                tabContent(.skills) { SkillsView(runner: app.runner) }
+                tabContent(.skills) { SkillsView(runner: app.runner, requested: $requestedSkill) }
                 tabContent(.combat) { CombatView(model: app.combat) }
                 tabContent(.market) { MarketView(model: app.market, onVerifyEmail: openVerify) }
                 tabContent(.social) { SocialView(app: app, onVerifyEmail: openVerify) }
@@ -90,6 +96,7 @@ struct MainTabView: View {
                 ) { t in
                     if t == tab { taps[t, default: 0] += 1 } else { tab = t }
                 }
+                .environment(\.quietTaps, tab == .home)
             }
         }
         .background { PlankWall() }

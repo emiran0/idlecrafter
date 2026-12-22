@@ -1,4 +1,5 @@
 import APIClient
+import AuthenticationServices
 import Core
 import DesignSystem
 import GameState
@@ -7,12 +8,18 @@ import SwiftUI
 
 public typealias Me = Components.Schemas.Me
 
+/// How the player confirms a deletion: accounts connected to Apple use a fresh Apple sign-in.
+public enum DeletionProof: Equatable, Sendable {
+    case password(String)
+    case apple(AppleCredential)
+}
+
 /// Account endpoints (BACKEND §4). A password change revokes every session and returns new
 /// tokens for this device; deletion ends every session.
 public protocol ProfileService: Sendable {
     func me() async throws -> Me
     func changePassword(current: String, new: String) async throws -> Credentials
-    func deleteAccount(password: String) async throws
+    func deleteAccount(_ proof: DeletionProof) async throws
 }
 
 /// What the profile can ask the app to do (session and navigation are the app's).
@@ -88,14 +95,26 @@ public final class ProfileModel {
         }
     }
 
-    public func deleteAccount() async -> Bool {
-        guard !deletePassword.isEmpty, !isBusy else { return false }
+    /// Whether "Delete account" can be tapped. With Apple, its sheet follows the confirmation.
+    public var canDelete: Bool {
+        guard let me, !isBusy else { return false }
+        return me.appleConnected || !deletePassword.isEmpty
+    }
+
+    /// `apple` runs Apple's sheet; only accounts connected to Apple need it.
+    public func deleteAccount(apple: () async throws -> AppleCredential) async -> Bool {
+        guard canDelete, let me else { return false }
+        error = nil
         isBusy = true
         defer { isBusy = false }
         do {
-            try await service.deleteAccount(password: deletePassword)
+            let proof: DeletionProof = me.appleConnected ? .apple(try await apple()) : .password(deletePassword)
+            try await service.deleteAccount(proof)
             deletePassword = ""
             return true
+        } catch let e as ASAuthorizationError {
+            self.error = AppleSignIn.error(e)?.message
+            return false
         } catch {
             self.error = AppError(error).message
             return false
@@ -140,6 +159,7 @@ public struct ProfileView: View {
     let privacyPolicy: URL?
     @Environment(GameStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.authorizationController) private var authorization
     @State private var confirmDelete = false
     @State private var confirmLogoutAll = false
 
@@ -163,22 +183,24 @@ public struct ProfileView: View {
                         .accessibilityIdentifier("profile.encyclopedia")
                 }
                 SettingsSection()
-                GameSection("Change password") {
-                    SecureField("Current password", text: $model.currentPassword, prompt: Text("Current password").foregroundStyle(Palette.placeholder))
-                        .textContentType(.password)
-                        .fieldStyle()
-                    SecureField("New password (10+ characters)", text: $model.newPassword, prompt: Text("New password (10+ characters)").foregroundStyle(Palette.placeholder))
-                        .textContentType(.newPassword)
-                        .fieldStyle()
-                    Button("Change password") {
-                        Task {
-                            if let c = await model.changePassword() {
-                                do { try actions.signIn(c) } catch { model.error = AppError(error).message }
+                if model.me?.hasPassword != false {
+                    GameSection("Change password") {
+                        SecureField("Current password", text: $model.currentPassword, prompt: Text("Current password").foregroundStyle(Palette.placeholder))
+                            .textContentType(.password)
+                            .fieldStyle()
+                        SecureField("New password (10+ characters)", text: $model.newPassword, prompt: Text("New password (10+ characters)").foregroundStyle(Palette.placeholder))
+                            .textContentType(.newPassword)
+                            .fieldStyle()
+                        Button("Change password") {
+                            Task {
+                                if let c = await model.changePassword() {
+                                    do { try actions.signIn(c) } catch { model.error = AppError(error).message }
+                                }
                             }
                         }
+                        .buttonStyle(.game(wide: true))
+                        .disabled(!model.canChangePassword)
                     }
-                    .buttonStyle(.game(wide: true))
-                    .disabled(!model.canChangePassword)
                 }
                 GameSection("Session") {
                     Button { Task { await actions.logOut(false) } } label: { GlyphLabel("Log out", .exit) }
@@ -190,12 +212,18 @@ public struct ProfileView: View {
                 GameSection("Delete account") {
                     Text("Deletes your account and game data for good. Chat messages you sent are removed.")
                         .font(.game(.callout)).foregroundStyle(Palette.textSecondary)
-                    SecureField("Password", text: $model.deletePassword, prompt: Text("Password").foregroundStyle(Palette.placeholder))
-                        .textContentType(.password)
-                        .fieldStyle()
+                    if model.me?.appleConnected == true {
+                        Text("You'll confirm it with Apple.")
+                            .font(.game(.callout)).foregroundStyle(Palette.textSecondary)
+                    } else {
+                        SecureField("Password", text: $model.deletePassword, prompt: Text("Password").foregroundStyle(Palette.placeholder))
+                            .textContentType(.password)
+                            .fieldStyle()
+                    }
                     Button("Delete account", role: .destructive) { confirmDelete = true }
                         .buttonStyle(.game(.danger, wide: true))
-                        .disabled(model.deletePassword.isEmpty || model.isBusy)
+                        .disabled(!model.canDelete)
+                        .accessibilityIdentifier("profile.delete")
                 }
                 if let privacyPolicy {
                     Link(destination: privacyPolicy) { Text("Privacy policy") }.buttonStyle(.game(wide: true))
@@ -212,12 +240,22 @@ public struct ProfileView: View {
             }
             .confirmationDialog(Text("Delete your account?"), isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete for good", role: .destructive) {
-                    Task { if await model.deleteAccount() { actions.deleted() } }
+                    Task { if await model.deleteAccount(apple: confirmWithApple) { actions.deleted() } }
                 }
             } message: {
                 Text("This can't be undone.")
             }
         }
+    }
+
+    private func confirmWithApple() async throws -> AppleCredential {
+        let signIn = AppleSignIn()
+        let request = ASAuthorizationAppleIDProvider().createRequest()
+        signIn.prepare(request)
+        guard case .appleID(let apple) = try await authorization.performRequest(request) else {
+            throw ASAuthorizationError(.invalidResponse)
+        }
+        return try signIn.credential(from: apple)
     }
 
     @ViewBuilder
@@ -242,6 +280,9 @@ public struct ProfileView: View {
                     Button("Verify your email", action: actions.verifyEmail)
                         .buttonStyle(.game(.primary, wide: true))
                         .accessibilityIdentifier("profile.verify")
+                }
+                if me.appleConnected {
+                    StatRow(label: String(localized: "Sign in with Apple"), value: String(localized: "Connected"), plain: true)
                 }
                 StatRow(label: String(localized: "Playing since"), value: me.createdAt.formatted(date: .abbreviated, time: .omitted))
             } else if model.error == nil {

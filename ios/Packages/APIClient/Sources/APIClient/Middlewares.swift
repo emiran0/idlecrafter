@@ -19,7 +19,7 @@ public struct AuthMiddleware: ClientMiddleware {
     /// Operations that don't take a token. Login answering `401 invalid_credentials` must not
     /// trigger a refresh.
     public static let publicOperations: Set<String> = [
-        "auth_register", "auth_login", "auth_refresh", "auth_forgot_password", "auth_reset_password",
+        "auth_register", "auth_login", "auth_apple", "auth_refresh", "auth_forgot_password", "auth_reset_password",
         "ops_healthz", "ops_readyz",
     ]
 

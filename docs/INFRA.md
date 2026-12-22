@@ -87,7 +87,7 @@ GitHub environments (`staging`, `production`: tag rule `v*`, required reviewer o
 - **Logs**: JSON to stdout, rotated by Docker, read in **Dozzle** on the home Docker LXC, which also shows the VPS through a Dozzle agent bound to the VPS's tailnet address (Docker socket read-only).
 - **Metrics**: deferred (D52). There is no Prometheus; `METRICS_ADDR` is parsed but nothing listens on it yet. Add a `/metrics` endpoint and a scraper when there is a need for request-level dashboards.
 
-## 7. Domain (temporary, D54) and email (Resend, D51)
+## 7. Domain (temporary, D54), email (Resend, D51) and Sign in with Apple (D59)
 
 Built so that connecting them is configuration only:
 1. **Domain**: `idlecrafter.rezflixtv.com` until the game has its own (D54). Cloudflare A record to the VPS, **DNS only** (proxied, the API would see Cloudflare's IPs and the per-IP limits would lump players together); the Caddy block (`caddy/idlecrafter.caddy`) gets its certificate by Cloudflare DNS-01 like the owner's other sites; prod `.env` `PUBLIC_BASE_URL` (`ASSET_BASE_URL` follows it); `Prod.xcconfig`. Moving to another domain repeats these four steps (runbook 6.6).
@@ -106,6 +106,7 @@ Built so that connecting them is configuration only:
    - Check: `admin-cli --operator <you> --reason "mail check" mail test <address>` waits for the relay and prints its status code on failure. Code mails are sent in the background; failures are logged as `sending code failed` with the user id and the relay's status code (never the address).
    - Free tier limits (3,000 a month, 100 a day): watch the Resend dashboard; moving to another provider is a change of the `SMTP_*` values only.
    - Local check without sending real mail: run a mail catcher (e.g. Mailpit) on localhost and set `SMTP_HOST=localhost`, its port, and `SMTP_TLS=none`.
+3. **Sign in with Apple** (D59): `APPLE_CLIENT_ID` (the app's bundle id), `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` (the `.p8` text) in each host's `.env`; all four or none. Portal steps: runbook 6.7. The API calls `https://appleid.apple.com` (public keys about once a day, two calls when a connected account is deleted), so outgoing 443 must be open. The mail sender must be registered with Apple, or mails to players who hide their address are dropped.
 
 ## 8. Operator CLI (`admin-cli`)
 

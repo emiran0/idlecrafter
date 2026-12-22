@@ -63,7 +63,7 @@ cargo run -p content -- seed-icons --out ios/IdleCrafter/Resources/IconSeed   # 
 | **Combat** | Energy and loadout; biome cards with their scene (locked ones are grey with the reason) → difficulty, costs, monsters, Fight → battle → loot |
 | **Market** | Browse and search, item detail with price history, new listing (**+**, or from an inventory item), my listings |
 | **Social** | Chat (long-press a message: Copy, Add as a friend, Mute, Report), friends (requests and list), leaderboard (refreshes on appear after 30 s) |
-| **Profile** (avatar on Home) | Account, inventory, achievements, encyclopaedia, sound and haptics, password, log out, delete account, privacy policy |
+| **Profile** (avatar on Home) | Account, inventory, achievements, encyclopaedia, sound and haptics, password (if there is one), log out, delete account, privacy policy |
 
 Inventory opens from Home and Profile; quests from Home. Tapping the selected tab again goes back to its first screen, and swiping from the left edge goes back one screen. The tab bar hides while the keyboard is up.
 

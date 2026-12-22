@@ -1,11 +1,14 @@
 // Copy to Overrides.xcconfig (git-ignored) for machine-specific settings only. It is included
 // by every configuration, so the server URLs stay in Local/Staging/Prod.xcconfig (D54).
 
-// Your personal team id (Xcode → Settings → Accounts) to run on your own iPhone (D14).
+// Your team id (Xcode → Settings → Accounts) to run on your own iPhone (D59).
 // DEVELOPMENT_TEAM = ABCDE12345
 
-// Free teams need a globally unique bundle id.
+// Bundle ids are globally unique: use a prefix your team owns.
 // IC_BUNDLE_ID_PREFIX = com.yourname
+
+// Only for a free team, which can't use Sign in with Apple (its button then shows an error).
+// IC_ENTITLEMENTS =
 
 // Local backend from a device: your Mac's LAN address (the simulator uses localhost).
 // Keep the [config=Local] condition, or Staging and Prod builds would use it too.

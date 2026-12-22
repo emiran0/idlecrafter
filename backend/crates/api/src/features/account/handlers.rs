@@ -41,8 +41,8 @@ pub async fn change_password(
     request_body = DeleteAccountRequest,
     responses(
         (status = 204),
-        (status = 401, description = "`apple_invalid`, or no valid session", body = Problem),
-        (status = 403, description = "`wrong_password`, `apple_required`, `apple_mismatch` (another Apple account)", body = Problem),
+        (status = 401, body = Problem),
+        (status = 403, description = "`wrong_password`, `apple_required`, `apple_invalid`, `apple_mismatch` (another Apple account)", body = Problem),
         (status = 429, body = Problem),
         (status = 503, description = "`apple_unavailable`", body = Problem),
     ))]

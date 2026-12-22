@@ -10,6 +10,15 @@
     "An account with that email already exists." : {
 
     },
+    "Apple didn't share a verified email. Create an account with an email instead." : {
+
+    },
+    "Apple sign-in didn't work. Please start it again." : {
+
+    },
+    "Confirm this with Sign in with Apple." : {
+
+    },
     "Enter a valid email address." : {
 
     },
@@ -26,6 +35,9 @@
 
     },
     "Not that many are left." : {
+
+    },
+    "Sign in with Apple isn't available right now." : {
 
     },
     "Something went wrong. Please try again." : {
@@ -92,6 +104,9 @@
 
     },
     "That username isn't available." : {
+
+    },
+    "That's a different Apple account from the one you play with." : {
 
     },
     "That's still locked." : {

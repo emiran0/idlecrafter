@@ -166,6 +166,12 @@
     "App settings" : {
 
     },
+    "Apple didn't share a verified email. Create an account with an email instead." : {
+
+    },
+    "Apple sign-in didn't work. Please start it again." : {
+
+    },
     "At least 10 characters" : {
 
     },
@@ -232,6 +238,9 @@
     "Cheapest listings" : {
 
     },
+    "Choose your name" : {
+
+    },
     "Claim reward" : {
 
     },
@@ -256,8 +265,11 @@
     "Completed (%lld)" : {
 
     },
+    "Confirm this with Sign in with Apple." : {
+
+    },
     "Connected" : {
-      "extractionState" : "stale"
+
     },
     "Content" : {
       "extractionState" : "stale"
@@ -688,6 +700,9 @@
     "Other" : {
 
     },
+    "Other players see this name in chat, the market and the rankings." : {
+
+    },
     "Owned %lld/%lld" : {
 
     },
@@ -883,6 +898,12 @@
     "Set password" : {
 
     },
+    "Sign in with Apple" : {
+
+    },
+    "Sign in with Apple isn't available right now." : {
+
+    },
     "Skills" : {
 
     },
@@ -926,6 +947,9 @@
 
     },
     "Start a producer in Skills." : {
+
+    },
+    "Start playing" : {
 
     },
     "Stations" : {
@@ -1004,6 +1028,9 @@
 
     },
     "That username isn't available." : {
+
+    },
+    "That's a different Apple account from the one you play with." : {
 
     },
     "That's still locked." : {
@@ -1162,6 +1189,9 @@
     "You already claimed that reward." : {
 
     },
+    "You already have an account with this email, but the email isn't verified. Log in and verify it, or reset your password; then Apple works too." : {
+
+    },
     "You already have as many of those as you can." : {
 
     },
@@ -1208,6 +1238,9 @@
 
     },
     "You need" : {
+
+    },
+    "You'll confirm it with Apple." : {
 
     },
     "You're already friends." : {

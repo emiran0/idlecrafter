@@ -75,7 +75,7 @@ async fn a_new_player_picks_a_name_then_returns(pool: db::PgPool) {
     assert_eq!(me.body["apple_connected"], true);
     sign_in(&app, first)
         .await
-        .assert_problem(StatusCode::UNAUTHORIZED, "apple_invalid");
+        .assert_problem(StatusCode::FORBIDDEN, "apple_invalid");
 
     // Coming back needs no name, and the address may have changed.
     let r = sign_in(&app, tap(&app, SUB, "other@example.com", |_| {})).await;
@@ -113,14 +113,14 @@ async fn refuses_bad_tokens(pool: db::PgPool) {
             named(tap(&app, SUB, "a@example.com", change), "alice"),
         )
         .await
-        .assert_problem(StatusCode::UNAUTHORIZED, "apple_invalid");
+        .assert_problem(StatusCode::FORBIDDEN, "apple_invalid");
     }
     let mut forged = named(alice(&app), "alice");
     let token = forged["identity_token"].as_str().unwrap().to_owned();
     forged["identity_token"] = json!(token[..token.len() - 8]);
     sign_in(&app, forged)
         .await
-        .assert_problem(StatusCode::UNAUTHORIZED, "apple_invalid");
+        .assert_problem(StatusCode::FORBIDDEN, "apple_invalid");
 }
 
 #[sqlx::test(migrator = "MIGRATOR")]
@@ -229,7 +229,7 @@ async fn deleting_needs_the_same_apple_account_and_ends_its_access(pool: db::PgP
     sign_in(&app, used.clone()).await.assert(StatusCode::OK);
     delete(&app, &token, confirmation(used))
         .await
-        .assert_problem(StatusCode::UNAUTHORIZED, "apple_invalid");
+        .assert_problem(StatusCode::FORBIDDEN, "apple_invalid");
 
     delete(&app, &token, confirmation(alice(&app)))
         .await

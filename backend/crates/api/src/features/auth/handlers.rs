@@ -54,8 +54,7 @@ pub async fn login(
     request_body = AppleRequest,
     responses(
         (status = 200, body = TokenPair),
-        (status = 401, description = "`apple_invalid` (bad, old or already used Apple sign-in)", body = Problem),
-        (status = 403, description = "`account_suspended`", body = Problem),
+        (status = 403, description = "`apple_invalid` (bad, old or already used Apple sign-in), `account_suspended`", body = Problem),
         (status = 409, description = "`username_required` (new player: repeat with a username, the Apple sign-in stays valid), `username_taken`, `email_taken` (that account's email isn't verified, or it has another Apple identity)", body = Problem),
         (status = 422, description = "`invalid_username`, `reserved_username`, `invalid_email`, `apple_email_missing`", body = Problem),
         (status = 429, description = "`rate_limited` (class `auth`)", body = Problem),

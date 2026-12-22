@@ -153,6 +153,16 @@ public enum AppError: Error, Equatable, Sendable {
             String(localized: "You already reported that message.", bundle: .module)
         case "note_too_long":
             String(localized: "That note is too long.", bundle: .module)
+        case "apple_invalid":
+            String(localized: "Apple sign-in didn't work. Please start it again.", bundle: .module)
+        case "apple_unavailable":
+            String(localized: "Sign in with Apple isn't available right now.", bundle: .module)
+        case "apple_email_missing":
+            String(localized: "Apple didn't share a verified email. Create an account with an email instead.", bundle: .module)
+        case "apple_required":
+            String(localized: "Confirm this with Sign in with Apple.", bundle: .module)
+        case "apple_mismatch":
+            String(localized: "That's a different Apple account from the one you play with.", bundle: .module)
         case "wrong_password":
             String(localized: "That password is wrong.", bundle: .module)
         default:

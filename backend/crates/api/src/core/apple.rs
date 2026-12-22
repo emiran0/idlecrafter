@@ -105,9 +105,11 @@ fn unavailable() -> ApiError {
     )
 }
 
+/// `403`, not `401`: the session of a player who confirms a deletion is fine, and the app would
+/// end it on a `401`.
 fn invalid() -> ApiError {
     ApiError::new(
-        StatusCode::UNAUTHORIZED,
+        StatusCode::FORBIDDEN,
         "apple_invalid",
         "Apple sign-in could not be confirmed",
     )

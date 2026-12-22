@@ -708,7 +708,17 @@ At [developer.apple.com/account](https://developer.apple.com/account) → **Cert
 2. **Keys** → **+** → name it, tick **Sign in with Apple** → **Configure** → choose that App ID → **Register** →
    **Download**. The `.p8` file can be downloaded **once**: keep it in your password manager. Note the **Key ID**.
 3. Your **Team ID** is under **Membership details**.
-4. Put the four values in `/opt/idlecrafter/.env` on each host (`sudo -u deploy nano /opt/idlecrafter/.env`):
+4. **Update the compose file on both hosts first**: releases never copy it, and the old one doesn't pass the
+   `APPLE_` values to the server. On your Mac, from the repository folder on an up-to-date `main`:
+   ```bash
+   scp deploy/compose.staging.yml you@docker-lxc:/tmp/
+   scp deploy/compose.prod.yml you@rezflix-relay:/tmp/
+   ```
+   On the Docker LXC, then on the VPS (with `compose.prod.yml`):
+   ```bash
+   sudo install -o deploy -g deploy -m 640 /tmp/compose.staging.yml /opt/idlecrafter/compose.yml
+   ```
+5. Put the four values in `/opt/idlecrafter/.env` on each host (`sudo -u deploy nano /opt/idlecrafter/.env`):
    ```
    APPLE_CLIENT_ID=<bundle id>
    APPLE_TEAM_ID=<team id>
@@ -718,9 +728,9 @@ At [developer.apple.com/account](https://developer.apple.com/account) → **Cert
    This prints the key on one line (on your Mac): `grep -v -- ----- AuthKey_*.p8 | tr -d '\n'`.
    Then `cd /opt/idlecrafter && sudo -u deploy docker compose up -d`. A wrong key stops the server at start
    with `config: APPLE_PRIVATE_KEY`, so check `docker compose logs api`.
-5. **Services** → **Sign in with Apple for Email Communication** → **Configure**: add the domain `rezflixtv.com` and the
+6. **Services** → **Sign in with Apple for Email Communication** → **Configure**: add the domain `rezflixtv.com` and the
    sender `noreply@rezflixtv.com`. Without it, code mails to players who hide their email never arrive.
-6. **Check** on your iPhone: sign in with Apple, pick a name, log out, sign in again. Then delete that account in
+7. **Check** on your iPhone: sign in with Apple, pick a name, log out, sign in again. Then delete that account in
    Profile; IdleCrafter should be gone from Settings → your name → Sign in with Apple.
 
 ## 7. Reference: what lives where

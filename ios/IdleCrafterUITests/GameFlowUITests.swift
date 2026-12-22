@@ -47,6 +47,12 @@ final class GameFlowUITests: XCTestCase {
         UITest.scrollTo(bench, in: app)
         bench.tap()
         XCTAssertTrue(app.switches["producer.toggle.mining.pickaxe"].waitForExistence(timeout: 10))
+        // Another one replaces that page.
+        UITest.tab("home", app).tap()
+        let hands = app.buttons["home.producer.core.player_hands"]
+        UITest.scrollTo(hands, in: app)
+        hands.tap()
+        XCTAssertTrue(app.switches["producer.toggle.core.player_hands"].waitForExistence(timeout: 10))
         UITest.tab("home", app).tap()
         let bag = app.buttons["home.inventory"]
         UITest.scrollTo(bag, in: app)
@@ -64,6 +70,13 @@ final class GameFlowUITests: XCTestCase {
         XCTAssertGreaterThan(held, 3)
         plus.tap()
         XCTAssertEqual(qty.value as? String, String(held + 1), "a tap is one step")
+        // Holding up to the maximum disables the button under the finger: it must not carry on
+        // by itself once it is enabled again (new stone arrives, or −).
+        plus.press(forDuration: 6)
+        let most = Int(qty.value as? String ?? "") ?? 0
+        app.descendants(matching: .any)["item.sellQty"].buttons["Decrease"].tap()
+        sleep(2)
+        XCTAssertEqual(qty.value as? String, String(most - 1))
         qty.tap()
         // Focusing selects the number, so typing replaces it.
         qty.typeText("10")

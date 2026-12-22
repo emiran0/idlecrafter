@@ -273,6 +273,8 @@ private struct HearsSkill: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onAppear { store.openSkill = category }
+            // A page can be reused for another skill without appearing again.
+            .onChange(of: category) { old, new in if store.openSkill == old { store.openSkill = new } }
             .onDisappear { if store.openSkill == category { store.openSkill = nil } }
     }
 }

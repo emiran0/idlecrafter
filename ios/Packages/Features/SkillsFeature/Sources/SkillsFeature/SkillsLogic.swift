@@ -98,9 +98,7 @@ public enum SkillsLogic {
     public static func producers(category: String, snapshot: PlayerSnapshot, content: ContentStore) -> [(InstanceView, ProducerDef)] {
         snapshot.instances.compactMap { i in
             guard let p = content.producer(equipment: i.key, tier: Int(i.tier)) else { return nil }
-            let own = content.categoryOf(i.key)
-            let home = own.isEmpty ? content.categoryOf(p.outputs.first?.item ?? "") : own
-            return home == category ? (i, p) : nil
+            return content.skillOf(equipment: i.key, tier: Int(i.tier)) == category ? (i, p) : nil
         }
         .sorted { ($0.0.key, $0.0.id) < ($1.0.key, $1.0.id) }
     }

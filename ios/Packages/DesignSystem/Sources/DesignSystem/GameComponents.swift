@@ -21,6 +21,15 @@ public enum Format {
             : String(format: "%d:%02d", m, sec)
     }
 
+    /// Time left on a running timer, to the nearest second: it opens on the full length and
+    /// ends on 0:00, each for half a second (D60).
+    public static func countdown(_ seconds: TimeInterval) -> String {
+        duration(seconds - countdownShift)
+    }
+
+    /// Ending a text that rounds up this much early makes it round to the nearest second.
+    public static let countdownShift: TimeInterval = 0.5
+
     /// Long, spoken form for VoiceOver ("1 minute, 15 seconds").
     public static func spokenDuration(_ seconds: TimeInterval) -> String {
         Duration.seconds(max(seconds.rounded(.up), 0)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
@@ -221,7 +230,8 @@ public struct TimedProgressBar: View {
     }
 
     public var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
+        // In step with `end`, so the text changes on time.
+        TimelineView(.periodic(from: start.addingTimeInterval(TurnoverSchedule.nudge - skew), by: 0.25)) { ctx in
             let now = ctx.date.addingTimeInterval(skew)
             let total = max(end.timeIntervalSince(start), 0.001)
             let value = now.timeIntervalSince(start) / total
@@ -229,7 +239,7 @@ public struct TimedProgressBar: View {
             HStack(spacing: 8) {
                 ProgressBar(value: value, tint: tint)
                 if showsRemaining {
-                    Text(verbatim: Format.duration(remaining))
+                    Text(verbatim: Format.countdown(remaining))
                         .font(.digits(.caption))
                         .foregroundStyle(Palette.textSecondary)
                         .frame(minWidth: 40, alignment: .trailing)

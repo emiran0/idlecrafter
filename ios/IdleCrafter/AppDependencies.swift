@@ -249,7 +249,13 @@ final class AppDependencies {
         moments.removeAll { $0.quest.map(claimed.contains) ?? false }
         // A long absence can bring a pile of these: the first few say enough.
         moments = Array((moments + events.compactMap { Moment($0, content: content) }).prefix(4))
-        if !combat.isReplaying, let cue = Self.cue(for: events) { Feedback.shared.play(cue) }
+        let cue = Self.cue(for: events) { [store, content] e in
+            guard let open = store.openSkill,
+                  let inst = store.snapshot?.instance(e.int(e.type == "item_crafted" ? "station" : "instance"))
+            else { return false }
+            return content.skillOf(equipment: inst.key, tier: Int(inst.tier)) == open
+        }
+        if !combat.isReplaying, let cue { Feedback.shared.play(cue) }
     }
 
     func dismiss(_ m: Moment) {
@@ -257,9 +263,11 @@ final class AppDependencies {
     }
 
     /// The one sound for a batch of events, the most telling first. Plaques, crafting and
-    /// battles play their own.
-    static func cue(for events: [GameEvent]) -> Feedback.Cue? {
-        let types = Set(events.map(\.type))
+    /// battles play their own. `hears`: whether an item made by this event's producer or station
+    /// is heard (only on its skill's page, DESIGN_UI §7).
+    static func cue(for events: [GameEvent], hears: (GameEvent) -> Bool) -> Feedback.Cue? {
+        let making: Set = ["item_produced", "item_crafted"]
+        let types = Set(events.filter { !making.contains($0.type) || hears($0) }.map(\.type))
         let order: [(String, Feedback.Cue)] = [
             ("quest_completed", .claim), ("equipment_upgraded", .upgrade), ("item_sold", .coin),
             ("market_sold", .coin), ("item_crafted", .hammer), ("item_produced", .produce),

@@ -7,11 +7,17 @@ public struct HomeRoutes {
     public var openQuests: () -> Void
     public var openInventory: () -> Void
     public var openSkills: () -> Void
+    /// Opens one skill's page (by category key).
+    public var openSkill: (String) -> Void
 
-    public init(openQuests: @escaping () -> Void, openInventory: @escaping () -> Void, openSkills: @escaping () -> Void) {
+    public init(
+        openQuests: @escaping () -> Void, openInventory: @escaping () -> Void,
+        openSkills: @escaping () -> Void, openSkill: @escaping (String) -> Void
+    ) {
         self.openQuests = openQuests
         self.openInventory = openInventory
         self.openSkills = openSkills
+        self.openSkill = openSkill
     }
 }
 
@@ -35,6 +41,17 @@ public enum HomeLogic {
             .max { ($0.energy, $1.item) < ($1.energy, $0.item) }
     }
 
+    /// Producers shown before "Show all".
+    public static let benchLimit = 4
+
+    /// The largest stacks, biggest first.
+    public static func topItems(_ snapshot: PlayerSnapshot, limit: Int = 8) -> [(key: String, qty: Int64)] {
+        snapshot.inventory.filter { $0.value > 0 }
+            .sorted { ($1.value, $0.key) < ($0.value, $1.key) }
+            .prefix(limit)
+            .map { (key: $0.key, qty: $0.value) }
+    }
+
     public struct RunningJob: Identifiable {
         public let station: InstanceView
         public let job: JobView
@@ -54,6 +71,7 @@ public struct HomeView: View {
     let runner: ActionRunner
     let routes: HomeRoutes
     let toolbar: AnyView
+    @State private var showRecent = false
     @Environment(GameStore.self) private var store
     @Environment(ContentStore.self) private var content
 
@@ -67,9 +85,8 @@ public struct HomeView: View {
     public var body: some View {
         NavigationStack {
             GameScreen(Text("IdleCrafter")) {
-                GlyphButton("Inventory", .bag, action: routes.openInventory)
-                    .accessibilityIdentifier("home.inventory")
-                    .tutorialHighlight("sell_items", "use_items")
+                GlyphButton("Recent", .clock) { showRecent = true }
+                    .accessibilityIdentifier("home.recent")
             } trailing: {
                 toolbar
             } content: {
@@ -77,9 +94,9 @@ public struct HomeView: View {
                 if let snap = store.snapshot {
                     StatusHeader(snapshot: snap, runner: runner)
                     FeaturedQuest(snapshot: snap, runner: runner, openQuests: routes.openQuests)
-                    BenchesSection(snapshot: snap, openSkills: routes.openSkills)
+                    BenchesSection(snapshot: snap, routes: routes)
                     AnvilSection(snapshot: snap)
-                    RecentSection()
+                    InventorySection(snapshot: snap, open: routes.openInventory)
                 } else if let e = store.syncError {
                     ErrorBanner(e.message)
                 } else {
@@ -88,7 +105,10 @@ public struct HomeView: View {
             }
             .refreshable { await store.sync() }
             .watchesProduction()
+            .sheet(isPresented: $showRecent) { RecentView().gameSheet([.medium, .large]) }
         }
+        // Home is where the app rests: only big moments make a sound (DESIGN_UI §7).
+        .environment(\.quietTaps, true)
     }
 }
 
@@ -171,22 +191,33 @@ private struct FeaturedQuest: View {
     }
 }
 
-/// Running producers, each a bench with its tool at work.
+/// Running producers, each a bench with its tool at work that opens its skill.
 private struct BenchesSection: View {
     let snapshot: PlayerSnapshot
-    let openSkills: () -> Void
+    let routes: HomeRoutes
+    @State private var showsAll = false
     @Environment(ContentStore.self) private var content
 
     var body: some View {
         let running = snapshot.instances.filter(\.enabled)
         GameSection("Producers") {
             if running.isEmpty {
-                Button("Start a producer in Skills", action: openSkills)
+                Button("Start a producer in Skills", action: routes.openSkills)
                     .buttonStyle(.game(wide: true))
                     .tutorialHighlight("produce_items")
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
-                    ForEach(running, id: \.id) { bench($0) }
+                    ForEach(showsAll ? running : Array(running.prefix(HomeLogic.benchLimit)), id: \.id) { bench($0) }
+                }
+                if running.count > HomeLogic.benchLimit {
+                    Button { showsAll.toggle() } label: {
+                        HStack(spacing: 8) {
+                            if showsAll { Text("Show less") } else { Text("Show all \(running.count)") }
+                            GlyphIcon(showsAll ? .up : .down, size: 14)
+                        }
+                    }
+                    .buttonStyle(.game(wide: true))
+                    .accessibilityIdentifier("home.producers.all")
                 }
             }
         }
@@ -194,21 +225,28 @@ private struct BenchesSection: View {
 
     private func bench(_ i: InstanceView) -> some View {
         let outputs = content.producer(equipment: i.key, tier: Int(i.tier))?.outputs ?? []
-        return VStack(spacing: 8) {
-            PixelIcon(key: i.key, size: 52).working(true)
-            Text(verbatim: content.name(i.key))
-                .font(Typography.display(14, relativeTo: .subheadline))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            HStack(spacing: 6) {
-                ForEach(outputs.prefix(4), id: \.item) { o in
-                    PixelIcon(key: o.item, size: 22).producedPop(o.item)
+        let skill = content.skillOf(equipment: i.key, tier: Int(i.tier))
+        return Button {
+            if skill.isEmpty { routes.openSkills() } else { routes.openSkill(skill) }
+        } label: {
+            VStack(spacing: 8) {
+                PixelIcon(key: i.key, size: 52).working(true)
+                Text(verbatim: content.name(i.key))
+                    .font(Typography.display(14, relativeTo: .subheadline))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                HStack(spacing: 6) {
+                    ForEach(outputs.prefix(4), id: \.item) { o in
+                        PixelIcon(key: o.item, size: 22).producedPop(o.item)
+                    }
                 }
             }
+            .frame(maxWidth: .infinity)
+            .panel(.well, padding: 10)
         }
-        .frame(maxWidth: .infinity)
-        .panel(.well, padding: 10)
+        .buttonStyle(.card)
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("home.producer.\(i.key)")
     }
 }
 
@@ -240,29 +278,76 @@ private struct AnvilSection: View {
     }
 }
 
-private struct RecentSection: View {
-    @Environment(GameStore.self) private var store
+/// The biggest stacks and the way into the bag.
+private struct InventorySection: View {
+    let snapshot: PlayerSnapshot
+    let open: () -> Void
+    @Environment(ContentStore.self) private var content
 
     var body: some View {
-        GameSection("Recent") {
-            if store.recent.isEmpty {
-                Text("Nothing yet. Things you make, sell and win show up here.")
-                    .font(.game(.callout)).foregroundStyle(Palette.textSecondary)
-            }
-            ForEach(store.recent.prefix(10)) { line in
-                HStack(spacing: 10) {
-                    Group {
-                        if let icon = line.icon { PixelIcon(key: icon, size: 22) } else { GlyphIcon(.star, size: 18) }
+        let items = HomeLogic.topItems(snapshot)
+        GameSection("Inventory") {
+            if !items.isEmpty {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 4), spacing: 10) {
+                    ForEach(items, id: \.key) { item in
+                        Button(action: open) {
+                            VStack(spacing: 4) {
+                                ItemTile(key: item.key, qty: item.qty)
+                                Text(verbatim: content.name(item.key))
+                                    .font(.game(.caption))
+                                    .foregroundStyle(Palette.textSecondary)
+                                    .multilineTextAlignment(.center)
+                                    .lineLimit(2)
+                                    .accessibilityHidden(true)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.card)
                     }
-                    .frame(width: 24)
-                    .accessibilityHidden(true)
-                    Text(verbatim: line.text)
-                        .font(.game(.callout))
-                        .foregroundStyle(line.tone == .great ? Palette.accentLight : Palette.textPrimary)
-                    Spacer(minLength: 0)
-                    Text(line.at, style: .relative).font(.game(.caption)).foregroundStyle(Palette.textSecondary)
                 }
-                .accessibilityElement(children: .combine)
+            }
+            Button(action: open) {
+                HStack(spacing: 8) {
+                    GlyphIcon(.bag)
+                    Text("Open inventory")
+                }
+            }
+            .buttonStyle(.game(wide: true))
+            .accessibilityIdentifier("home.inventory")
+            .tutorialHighlight("sell_items", "use_items")
+        }
+    }
+}
+
+/// What happened lately, newest first.
+private struct RecentView: View {
+    @Environment(GameStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        GameScreen(Text("Recent")) {
+            Button("Done") { dismiss() }.buttonStyle(.game())
+        } content: {
+            if store.recent.isEmpty {
+                EmptyState("Nothing yet", glyph: .clock, message: "Things you make, sell and win show up here.")
+            } else {
+                GameSection {
+                    ForEach(store.recent) { line in
+                        HStack(spacing: 10) {
+                            Group {
+                                if let icon = line.icon { PixelIcon(key: icon, size: 22) } else { GlyphIcon(.star, size: 18) }
+                            }
+                            .frame(width: 24)
+                            .accessibilityHidden(true)
+                            Text(verbatim: line.text)
+                                .font(.game(.callout))
+                                .foregroundStyle(line.tone == .great ? Palette.accentLight : Palette.textPrimary)
+                            Spacer(minLength: 0)
+                            Text(line.at, style: .relative).font(.game(.caption)).foregroundStyle(Palette.textSecondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
             }
         }
     }

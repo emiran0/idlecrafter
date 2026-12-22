@@ -694,11 +694,17 @@
     "Nothing to sell" : {
 
     },
-    "Nothing yet. Things you make, sell and win show up here." : {
+    "Nothing yet" : {
 
+    },
+    "Nothing yet. Things you make, sell and win show up here." : {
+      "extractionState" : "stale"
     },
     "Offline" : {
       "extractionState" : "stale"
+    },
+    "Open inventory" : {
+
     },
     "Other" : {
 
@@ -901,6 +907,12 @@
     "Set password" : {
 
     },
+    "Show all %lld" : {
+
+    },
+    "Show less" : {
+
+    },
     "Sign in with Apple" : {
 
     },
@@ -1046,6 +1058,9 @@
 
     },
     "The quest isn't finished yet." : {
+
+    },
+    "Things you make, sell and win show up here." : {
 
     },
     "This account is suspended." : {

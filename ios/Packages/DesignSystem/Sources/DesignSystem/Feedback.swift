@@ -1,6 +1,7 @@
 import AVFoundation
 import Observation
 import os
+import SwiftUI
 import UIKit
 
 /// Short sounds and taps for things that really happened (DESIGN_UI §7). Sounds play in the
@@ -53,8 +54,9 @@ public final class Feedback {
         hapticsOn = defaults.object(forKey: Key.haptics) as? Bool ?? true
     }
 
-    public func play(_ cue: Cue) {
-        if soundOn { Task { [sounds] in await sounds.play(cue) } }
+    /// - Parameter audible: `false` keeps only the haptic (clicks where taps are quiet).
+    public func play(_ cue: Cue, audible: Bool = true) {
+        if soundOn && audible { Task { [sounds] in await sounds.play(cue) } }
         if hapticsOn { tap(cue) }
     }
 
@@ -73,6 +75,11 @@ public final class Feedback {
         case .produce: break
         }
     }
+}
+
+extension EnvironmentValues {
+    /// Buttons below don't click (Home, DESIGN_UI §7). Haptics stay.
+    @Entry public var quietTaps: Bool = false
 }
 
 /// Owns the audio players off the main actor, so a cold start never delays a frame.

@@ -483,4 +483,10 @@ extension ContentStore {
 
     /// Category of an item or equipment, or `""`.
     public func categoryOf(_ key: String) -> String { entry(key)?.category ?? "" }
+
+    /// The skill whose page shows this equipment: its own, or its first product's. `""` if none.
+    public func skillOf(equipment: String, tier: Int) -> String {
+        let own = categoryOf(equipment)
+        return own.isEmpty ? categoryOf(producer(equipment: equipment, tier: tier)?.outputs.first?.item ?? "") : own
+    }
 }

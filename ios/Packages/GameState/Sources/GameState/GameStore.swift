@@ -60,6 +60,8 @@ public final class GameStore {
     public static let echoWindow: TimeInterval = 10
 
     public static let recentLimit = 30
+    /// The skill whose page is on screen: only its items are heard (DESIGN_UI §7).
+    @ObservationIgnored public fileprivate(set) var openSkill: String?
     /// Minimum time between production-driven syncs, however many producers run (D60).
     public static let productionFloor: TimeInterval = 5
     /// How much earlier than the floor a sync may run, so timer jitter never makes it miss the
@@ -264,6 +266,17 @@ private struct WatchesProduction: ViewModifier {
     }
 }
 
+private struct HearsSkill: ViewModifier {
+    let category: String
+    @Environment(GameStore.self) private var store
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { store.openSkill = category }
+            .onDisappear { if store.openSkill == category { store.openSkill = nil } }
+    }
+}
+
 /// "+n" rising off an item when producers made some.
 private struct ProducedPop: ViewModifier {
     let item: String
@@ -276,6 +289,9 @@ private struct ProducedPop: ViewModifier {
 
 extension View {
     public func producedPop(_ item: String) -> some View { modifier(ProducedPop(item: item)) }
+
+    /// Marks a skill's page: what it makes is heard while the page is on screen.
+    public func hearsSkill(_ category: String) -> some View { modifier(HearsSkill(category: category)) }
 
     public func watchesProduction() -> some View {
         modifier(WatchesProduction())

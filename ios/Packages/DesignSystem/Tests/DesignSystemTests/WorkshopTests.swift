@@ -45,6 +45,17 @@ struct WorkshopTests {
     }
 }
 
+struct CountdownTests {
+    /// D60: a timer opens on its full length and ends on 0:00.
+    @Test func roundsToTheNearestSecond() {
+        #expect(Format.countdown(5) == "0:05")
+        #expect(Format.countdown(4.4) == "0:04")
+        #expect(Format.countdown(0.6) == "0:01")
+        #expect(Format.countdown(0.4) == "0:00")
+        #expect(Format.countdown(-3) == "0:00")
+    }
+}
+
 struct TurnoverScheduleTests {
     private let start = Date(timeIntervalSinceReferenceDate: 1_000)
 

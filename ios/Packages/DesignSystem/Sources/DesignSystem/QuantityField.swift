@@ -13,13 +13,82 @@ package enum QuantityInput {
     package static func clamp(_ n: Int64, to range: ClosedRange<Int64>) -> Int64 {
         min(max(n, range.lowerBound), range.upperBound)
     }
+
+    /// Steps of a held button before the next power of ten.
+    package static let stepsPerSize = 10
+
+    /// The value after step number `tick` (from 0) of a held + or −. Steps grow 1, 10, 100…
+    /// and land on round numbers, but never pass a tenth of the range.
+    package static func held(_ n: Int64, up: Bool, tick: Int, in range: ClosedRange<Int64>) -> Int64 {
+        let (span, overflow) = range.upperBound.subtractingReportingOverflow(range.lowerBound)
+        let most = overflow ? Int64.max / 10 : span / 10
+        var size: Int64 = 1
+        for _ in 0..<(max(tick, 0) / stepsPerSize) where size <= most / 10 { size *= 10 }
+        let at = clamp(n, to: range)
+        // The next multiple of `size` in that direction.
+        let below = at - (at % size + size) % size
+        let (next, over) = up
+            ? below.addingReportingOverflow(size)
+            : (below == at ? at.subtractingReportingOverflow(size) : (below, false))
+        return over ? (up ? range.upperBound : range.lowerBound) : clamp(next, to: range)
+    }
 }
 
 extension Character {
     fileprivate var isASCIIDigit: Bool { ("0"..."9").contains(self) }
 }
 
-/// A quantity picker: `−`, a number you can type, `+`, and an optional "Max" (DESIGN_UI §5).
+/// + or −: a tap is one step; holding keeps stepping, faster and faster.
+private struct StepButton: View {
+    let glyph: Glyph
+    let tap: () -> Void
+    let held: (Int) -> Void
+    @State private var pressed = false
+    /// Steps since the button was pressed; 0 is a plain tap.
+    @State private var steps = 0
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        Button {
+            // Letting go after a hold isn't one more tap.
+            if steps == 0 { tap() }
+        } label: {
+            GlyphIcon(glyph, size: 16)
+                .padding(10)
+                .plate(.iron)
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .buttonStyle(PressReporting(pressed: $pressed))
+        // Applied here, not in the loop, so each step sees the current value and range.
+        .onChange(of: steps) { _, n in if n > 0 { held(n - 1) } }
+        .task(id: pressed && enabled) {
+            guard pressed && enabled else {
+                // After the button's own action has run.
+                try? await Task.sleep(for: .milliseconds(50))
+                if !Task.isCancelled { steps = 0 }
+                return
+            }
+            steps = 0
+            try? await Task.sleep(for: .milliseconds(400))
+            while !Task.isCancelled {
+                steps += 1
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+    }
+}
+
+/// `.card`, telling its button when it is held.
+private struct PressReporting: ButtonStyle {
+    @Binding var pressed: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        CardButtonStyle().makeBody(configuration: configuration)
+            .onChange(of: configuration.isPressed) { _, down in pressed = down }
+    }
+}
+
+/// A quantity picker: `−`, a number you can type, `+` (hold either to go faster), and an optional "Max" (DESIGN_UI §5).
 /// The value always stays in `range`; while the field is being edited an empty or invalid
 /// entry keeps the last good value.
 public struct QuantityField: View {
@@ -106,13 +175,11 @@ public struct QuantityField: View {
     }
 
     private func stepButton(_ glyph: Glyph, by delta: Int64) -> some View {
-        Button { set(value + delta) } label: {
-            GlyphIcon(glyph, size: 16)
-                .padding(10)
-                .plate(.iron)
-                .frame(minWidth: 44, minHeight: 44)
+        StepButton(glyph: glyph) {
+            set(value + delta)
+        } held: { tick in
+            set(QuantityInput.held(value, up: delta > 0, tick: tick, in: range))
         }
-        .buttonStyle(.card)
     }
 
     private func set(_ n: Int64) {

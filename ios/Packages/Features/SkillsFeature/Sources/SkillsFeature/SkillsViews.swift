@@ -11,8 +11,12 @@ public struct SkillsView: View {
     @Environment(GameStore.self) private var store
     @Environment(ContentStore.self) private var content
 
-    public init(runner: ActionRunner) {
+    /// A skill another screen asked for; taken as soon as it is shown.
+    @Binding private var requested: String?
+
+    public init(runner: ActionRunner, requested: Binding<String?> = .constant(nil)) {
         _runner = State(initialValue: runner)
+        _requested = requested
     }
 
     public var body: some View {
@@ -42,6 +46,11 @@ public struct SkillsView: View {
             .watchesProduction()
         }
         .popsToRoot { path = [] }
+        .onChange(of: requested, initial: true) { _, key in
+            guard let key else { return }
+            path = [key]
+            requested = nil
+        }
     }
 }
 
@@ -131,6 +140,7 @@ struct CategoryScreen: View {
         }
         .refreshable { await store.sync() }
         .watchesProduction()
+        .hearsSkill(category)
         .sheet(item: Binding(get: { recipeStation.map(StationID.init) }, set: { recipeStation = $0?.id })) { s in
             RecipeSheet(station: s.id, runner: runner).gameSheet()
         }
@@ -205,8 +215,9 @@ private struct StationID: Identifiable {
 }
 
 /// Time left until a server timestamp, as a ticking countdown in its own slot so it stands out
-/// in the row (device-check follow-up). The system ticks the text by itself; it stops at zero,
-/// so the rows below redraw it when their timer turns over (D60).
+/// in the row (device-check follow-up). The system ticks the text by itself; it reaches 0:00
+/// half a second early (`Format.countdown`) and stays there until the rows below redraw it when
+/// their timer turns over (D60).
 struct Countdown: View {
     let label: LocalizedStringKey
     let end: Date
@@ -216,7 +227,7 @@ struct Countdown: View {
 
     var body: some View {
         // Server time → this device's clock.
-        let local = end.addingTimeInterval(-skew)
+        let local = end.addingTimeInterval(-skew - Format.countdownShift)
         HStack(spacing: 10) {
             GlyphIcon(glyph, size: 20)
             Text(label).font(.game(.callout))

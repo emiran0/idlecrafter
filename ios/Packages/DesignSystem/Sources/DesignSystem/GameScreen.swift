@@ -83,6 +83,8 @@ public struct GameScroll<Content: View>: View {
                 .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        // A game screen, not a web page.
+        .scrollIndicators(.hidden)
     }
 }
 

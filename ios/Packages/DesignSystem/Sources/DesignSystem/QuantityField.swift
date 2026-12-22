@@ -42,16 +42,16 @@ public struct QuantityField: View {
         HStack(spacing: 8) {
             Text(title)
             Spacer(minLength: 4)
-            stepButton("minus", by: -1)
+            stepButton(.minus, by: -1)
                 .disabled(value <= range.lowerBound)
                 .accessibilityLabel(Text("Decrease", bundle: .module))
             TextField("", text: $text, selection: $selection)
                 .keyboardType(.numberPad)
                 .multilineTextAlignment(.center)
-                .font(.body.monospacedDigit())
-                .frame(minWidth: 56, maxWidth: 90)
-                .padding(.vertical, 6)
-                .background(Palette.surfaceRaised, in: .rect(cornerRadius: 8))
+                .font(.digits(.body))
+                .foregroundStyle(Palette.textPrimary)
+                .frame(minWidth: 52, maxWidth: 90, minHeight: 40)
+                .plate(.well)
                 .focused($focused)
                 .accessibilityLabel(Text(title))
                 .onChange(of: text) { _, new in
@@ -60,13 +60,12 @@ public struct QuantityField: View {
                     // Out of range (or stray characters): show what will actually be used.
                     if new != String(n) { text = String(n) }
                 }
-            stepButton("plus", by: 1)
+            stepButton(.plus, by: 1)
                 .disabled(value >= range.upperBound)
                 .accessibilityLabel(Text("Increase", bundle: .module))
             if showsMax {
                 Button { set(range.upperBound) } label: { Text("Max", bundle: .module) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.game())
                     .disabled(value >= range.upperBound)
             }
         }
@@ -106,12 +105,14 @@ public struct QuantityField: View {
         }
     }
 
-    private func stepButton(_ symbol: String, by delta: Int64) -> some View {
+    private func stepButton(_ glyph: Glyph, by delta: Int64) -> some View {
         Button { set(value + delta) } label: {
-            Image(systemName: "\(symbol).circle.fill").font(.title2)
+            GlyphIcon(glyph, size: 16)
+                .padding(10)
+                .plate(.iron)
+                .frame(minWidth: 44, minHeight: 44)
         }
-        .buttonStyle(.borderless)
-        .frame(minWidth: 44, minHeight: 44)
+        .buttonStyle(.card)
     }
 
     private func set(_ n: Int64) {

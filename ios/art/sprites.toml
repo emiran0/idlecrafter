@@ -1,0 +1,27 @@
+# Bigger art the app draws itself: the player's sprite (32×32) and the workshop scene behind
+# login and Home, also the fallback for a category or biome without a scene.
+
+[shapes]
+hero = """
+poly cloth.d 8,13 3,26 9,25
+rect leather 11,25 15,30
+rect leather 17,25 21,30
+poly blue 9,13 22,13 23,26 9,26
+rect leather 9,20 23,22
+rect gold 14,20 17,22
+ell skin 16,8 5.5,5.5
+poly brownfur 9,8 11,2 19,1 22,5 21,8 15,5 11,9
+rect ink.d 18,8 19,10
+line skin 21,16 25,19 1.6
+poly iron 25,4 27,4 27,17 25,17
+rect gold 23,17 29,19
+rect leather 25,19 27,22
+poly iron 5,14 13,14 13,20 9,24 5,20
+rect cloth.b 8,15 10,22
+"""
+
+[icons]
+hero = "hero"
+
+[scenes]
+workshop = "s_workshop"

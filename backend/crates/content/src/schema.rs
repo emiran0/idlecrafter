@@ -111,9 +111,23 @@ pub struct Category {
     #[serde(default)]
     pub description: String,
     pub icon: Option<ContentKey>,
+    /// Banner behind the category's screen (`assets/scenes/<key>.png`).
+    pub scene: Option<ContentKey>,
+    pub ambience: Option<Ambience>,
     pub level_curve: LevelCurve,
     #[serde(default)]
     pub deprecated: bool,
+}
+
+/// A generic moving effect drawn over a scene (display only; clients ignore unknown ones).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Ambience {
+    Embers,
+    Leaves,
+    Bubbles,
+    Dust,
+    Steam,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -404,6 +418,9 @@ pub struct Biome {
     #[serde(default)]
     pub description: String,
     pub icon: Option<ContentKey>,
+    /// Backdrop of the biome's screen and fights (`assets/scenes/<key>.png`).
+    pub scene: Option<ContentKey>,
+    pub ambience: Option<Ambience>,
     pub unlock: Option<Unlock>,
     pub difficulties: Vec<Difficulty>,
     pub monsters: Vec<WeightedMonster>,

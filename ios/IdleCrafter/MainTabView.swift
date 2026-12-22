@@ -41,7 +41,7 @@ enum AppSheet: Identifiable {
     }
 }
 
-/// The signed-in app: five tabs, the sheets features ask for, and event toasts.
+/// The signed-in app: five tabs, the sheets features ask for, and the plaques for big moments.
 struct MainTabView: View {
     let app: AppDependencies
     @State private var tab: AppTab = .home
@@ -51,45 +51,95 @@ struct MainTabView: View {
     @State private var nextDraft: ListingDraft?
     @State private var offeredVerify = false
 
+    /// Second taps on each tab, so its stack goes back to the root.
+    @State private var taps: [AppTab: Int] = [:]
+    @State private var typing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        TabView(selection: $tab) {
-            Tab("Home", systemImage: "house.fill", value: AppTab.home) {
-                HomeView(
-                    runner: app.runner,
-                    routes: HomeRoutes(
-                        openQuests: { sheet = .quests },
-                        openInventory: { sheet = .inventory },
-                        openSkills: { tab = .skills }),
-                    toolbar: AnyView(profileButton))
+        VStack(spacing: 0) {
+            TabView(selection: $tab) {
+                tabContent(.home) {
+                    HomeView(
+                        runner: app.runner,
+                        routes: HomeRoutes(
+                            openQuests: { sheet = .quests },
+                            openInventory: { sheet = .inventory },
+                            openSkills: { tab = .skills }),
+                        toolbar: AnyView(profileButton))
+                }
+                tabContent(.skills) { SkillsView(runner: app.runner) }
+                tabContent(.combat) { CombatView(model: app.combat) }
+                tabContent(.market) { MarketView(model: app.market, onVerifyEmail: openVerify) }
+                tabContent(.social) { SocialView(app: app, onVerifyEmail: openVerify) }
             }
-            .badge(questBadge)
-            Tab("Skills", systemImage: "hammer.fill", value: AppTab.skills) {
-                SkillsView(runner: app.runner)
+            // Home shows the quest itself, and a replay deserves the whole screen.
+            if tab == .skills || (tab == .combat && !app.combat.isReplaying), !typing {
+                TutorialNote(fights: tab == .combat).padding(.horizontal, 10).padding(.bottom, 6)
             }
-            Tab("Combat", systemImage: "figure.fencing", value: AppTab.combat) {
-                CombatView(model: app.combat)
-            }
-            Tab("Market", systemImage: "storefront.fill", value: AppTab.market) {
-                MarketView(model: app.market, onVerifyEmail: openVerify)
-            }
-            Tab("Social", systemImage: "person.2.fill", value: AppTab.social) {
-                SocialView(app: app, onVerifyEmail: openVerify)
+            // The keyboard needs the room more than the tabs do.
+            if !typing {
+                GameTabBar(
+                    [
+                        GameTab(.home, "Home", .home, badge: questBadge, identifier: "tab.home"),
+                        GameTab(.skills, "Skills", .skills, identifier: "tab.skills"),
+                        GameTab(.combat, "Combat", .combat, identifier: "tab.combat"),
+                        GameTab(.market, "Market", .market, identifier: "tab.market"),
+                        GameTab(.social, "Social", .social, identifier: "tab.social"),
+                    ], selection: tab
+                ) { t in
+                    if t == tab { taps[t, default: 0] += 1 } else { tab = t }
+                }
             }
         }
-        .overlay(alignment: .top) {
-            if let toast = app.toast {
-                ToastView(toast.text, highlight: toast.tone == .great)
-                    .padding(.top, 8)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                    .onTapGesture { sheet = .quests }
-                    .accessibilityAddTraits(.isButton)
-            }
+        .background { PlankWall() }
+        .task {
+            for await _ in NotificationCenter.default.notifications(named: UIResponder.keyboardWillShowNotification).map({ _ in () }) { typing = true }
         }
-        .animation(.spring, value: app.toast)
+        .task {
+            for await _ in NotificationCenter.default.notifications(named: UIResponder.keyboardWillHideNotification).map({ _ in () }) { typing = false }
+        }
+        .overlay(alignment: .top) { plaque }
+        .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.35), value: shownMoment)
         .sheet(item: $sheet, onDismiss: sheetDismissed) { s in
-            sheetView(s)
+            sheetView(s).gameSheet()
         }
         .task { await offerVerificationOnce() }
+    }
+
+    private func tabContent(_ t: AppTab, @ViewBuilder _ content: () -> some View) -> some TabContent<AppTab> {
+        let view = content()
+        return Tab(value: t) {
+            view
+                .toolbar(.hidden, for: .tabBar)
+                .environment(\.tabTaps, taps[t] ?? 0)
+        }
+    }
+
+    /// Big moments wait for a replay to end and for sheets to close.
+    private var shownMoment: Moment? {
+        app.combat.isReplaying || sheet != nil || OpenSheets.shared.count > 0 ? nil : app.moments.first
+    }
+
+    @ViewBuilder
+    private var plaque: some View {
+        if let m = shownMoment {
+            Button {
+                app.dismiss(m)
+                if m.quest != nil { sheet = .quests }
+            } label: {
+                PlaqueView(title: m.title, detail: m.detail, icon: m.icon)
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 8)
+            .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+            .id(m.id)
+            .task {
+                Feedback.shared.play(m.cue)
+                try? await Task.sleep(for: .seconds(4))
+                if !Task.isCancelled { app.dismiss(m) }
+            }
+        }
     }
 
     private var questBadge: Int {
@@ -98,8 +148,9 @@ struct MainTabView: View {
 
     private var profileButton: some View {
         Button { sheet = .profile } label: {
-            Avatar(username: app.profile.me?.username ?? "?", size: 30)
+            Avatar(username: app.profile.me?.username ?? "?", size: 34).frame(minWidth: 44, minHeight: 44)
         }
+        .buttonStyle(.card)
         .accessibilityLabel(Text("Profile"))
         .accessibilityIdentifier("profile")
     }
@@ -108,15 +159,9 @@ struct MainTabView: View {
     private func sheetView(_ s: AppSheet) -> some View {
         switch s {
         case .quests:
-            NavigationStack {
-                QuestsView(runner: app.runner)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } } }
-            }
+            QuestsView(runner: app.runner) { sheet = nil }
         case .inventory:
-            NavigationStack {
-                inventory
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } } }
-            }
+            inventory { sheet = nil }
         case .profile:
             ProfileView(
                 model: app.profile,
@@ -127,7 +172,7 @@ struct MainTabView: View {
                     verifyEmail: { openVerify() },
                     achievements: AnyView(AchievementsView(model: app.achievements)),
                     encyclopedia: AnyView(EncyclopediaView()),
-                    inventory: AnyView(inventory)),
+                    inventory: AnyView(inventory(onDone: nil))),
                 privacyPolicy: app.privacyPolicy)
         case .info(let key):
             EncyclopediaEntryView(key: key)
@@ -136,7 +181,7 @@ struct MainTabView: View {
         }
     }
 
-    private var inventory: some View {
+    private func inventory(onDone: (() -> Void)?) -> some View {
         InventoryView(
             runner: app.runner,
             routes: InventoryRoutes(
@@ -145,7 +190,8 @@ struct MainTabView: View {
                     tab = .market
                     sheet = nil
                 },
-                showInfo: { key in replaceSheet(with: .info(key)) }))
+                showInfo: { key in replaceSheet(with: .info(key)) }),
+            onDone: onDone)
     }
 
     private func openVerify() {
@@ -195,15 +241,11 @@ struct SocialView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("Section", selection: $section) {
-                    Text("Chat").tag(0)
-                    Text("Friends").tag(1)
-                    Text("Leaderboard").tag(2)
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .padding(.bottom, 8)
-                .accessibilityIdentifier("social.tabs")
+                NotchedPicker(selection: $section, [.init(0, "Chat"), .init(1, "Friends"), .init(2, "Leaderboard")])
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: 720)
+                    .accessibilityIdentifier("social.tabs")
                 switch section {
                 case 0:
                     ChatView(
@@ -213,8 +255,7 @@ struct SocialView: View {
                 default: LeaderboardView(model: app.leaderboard, myUserID: app.userID)
                 }
             }
-            .navigationTitle(Text("Social"))
-            .navigationBarTitleDisplayMode(.inline)
+            .gameChrome(Text("Social")) { EmptyView() } trailing: { EmptyView() }
         }
     }
 }

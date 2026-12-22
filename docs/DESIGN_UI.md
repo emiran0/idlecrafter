@@ -1,66 +1,114 @@
 # Design, Art and UI
 
-## 1. Visual direction
+## 1. Visual direction: the Workshop
 
-- **Pixel-art game objects inside a clean, modern iOS shell.** Items, tools, monsters and biomes are crisp pixel art. Navigation, sheets and controls are standard iOS 26 (Liquid Glass bars and sheets, SF Symbols for UI chrome).
-- Title and display font: **Audiowide** (from the old app). Body text uses the system font, for legibility and Dynamic Type.
-- Light and dark mode are both first-class. Colours are defined as tokens in `DesignSystem`, never inline.
+The game is a workshop at night: dark planks, iron plates with rivets, forge light. Every screen should feel like part of that room (D56).
+
+- **One fixed look.** Always dark, no light mode. The app forces the dark scheme, so system sheets, keyboards and alerts match.
+- **Everything is made of something.** Panels are wood, headers and tabs are iron, slots and fields are carved wells. Corners are stepped like pixels. No capsules, no blurred glass, no gradients, no neon.
+- **Colour means something.** Ember orange marks the main action and what is selected. Everything else stays quiet.
+- **Pixel art stays sharp.** It is scaled without smoothing, and effects step at the art's own pace (12 fps) instead of gliding.
+
+| Font | Use |
+|---|---|
+| **Pixelify Sans** (`Typography.display`, `Font.digits`) | Titles, buttons, plates, numbers |
+| **Alegreya Sans** (`Font.game`) | Sentences, item names in lists, addresses: anything read word by word |
+
+Both are bundled, OFL-licensed, cover Turkish, and scale with Dynamic Type. Our copy of Pixelify Sans has a redrawn "2" and "5" (`ios/scripts/patch-digits.py`), because the originals read as an "S" at small sizes.
 
 ## 2. Colour tokens
 
+Defined in `DesignSystem/Theme.swift` (`Palette`), never inline.
+
 | Token | Use |
 |---|---|
-| `accent` | Primary actions (the old app used red, which stays the default) |
-| `surface`, `surfaceRaised` | Cards, list rows |
-| `textPrimary`, `textSecondary` | Text |
-| `success`, `warning`, `danger` | Results, errors, low energy |
-| `energy` | Energy bar and meal effects |
-| `rarity.common/uncommon/rare/epic/legendary` | Item borders and name colour (not built yet: content has no rarity field; add one to `items/` first) |
-| `category.<key>` | Generated per category from its key (`CategoryColor`, a stable hue), used for headers and XP bars |
+| `surface`, `surfaceRaised`, `well` | Plank wall, wooden panels, carved slots and fields |
+| `woodLight`, `woodDark`, `outline` | Bevels and the dark line around everything |
+| `iron`, `ironLight`, `ironDark` | Headers, tab bar, section plates |
+| `accent` (`Light`, `Dark`) | Ember: main action, selection |
+| `textPrimary`, `textSecondary`, `placeholder`, `textOnBright` | Text; `textOnBright` is for ember, brass and moss faces |
+| `success`, `warning`, `danger` | Results, errors, missing inputs |
+| `energy` | Brass: energy, gold |
+| `CategoryColor(key)` | A muted dye per category, stable for unknown keys, for XP bars and names |
 
-## 3. Pixel icon spec
+Rarity colours are not built: content has no rarity field.
 
-- **32×32 px**, PNG, transparent background, max ~16 colours per icon, 1 px dark outline.
-- Light comes from the top-left. No anti-aliasing, no gradients beyond 2–3 shading steps.
-- Displayed at integer multiples (e.g. 64 or 96 pt) with `.interpolation(.none)`.
-- Kinds and base silhouettes for placeholders: ore (rock chunk), bar (ingot), log, plank, crop, seed, fish, meal (bowl), potion (flask), tool (pick/axe/rod silhouette), station (box with chimney), weapon (blade), armour (chest piece), monster (blob with eyes), biome (landscape tile), quest material (gem with glow).
-- File name = icon key: `content/assets/icons/mining.copper_ore.png`.
+## 3. Pixel art
 
-### Placeholder generator (`tools/gen-icons`)
-- For every content entry without an icon file, it generates one deterministically from the key: kind silhouette + category palette + hash-based variation (colour shift, small details).
-- It never overwrites existing files. To replace a placeholder, drop in your own PNG with the same name.
-- It also outputs `content/assets/icons/_preview.png`, a contact sheet of all icons for quick review.
+| Art | Size | Source | Shipped as |
+|---|---|---|---|
+| Item, tool, monster, biome, achievement icons | 32×32, transparent, max 16 colours | `content/assets/art.toml` | `content/assets/icons/<key>.png`, served by hash |
+| Scenes (one per category and biome) | 96×48, opaque | `content/assets/art.toml` | `content/assets/scenes/<key>.png`, served by hash |
+| UI glyphs (tabs, coin, bag, lock…) | 16×16 | `ios/art/glyphs.toml` | in the `DesignSystem` package |
+| Player sprite, workshop scene, app icon | 32×32, 96×48 | `ios/art/*.toml` | in the app |
 
-## 4. Information architecture (tabs)
+Style: 1 px dark outline, light from the top left, three shading steps (light, base, dark), no anti-aliasing. Shadows lean violet, light leans warm. Materials look like themselves: copper is copper, iron ore is rusty rock with grey metal. Scene backdrops use low-contrast materials, so objects and plates stand out.
+
+**Art is text.** `[materials]` holds the colour ramps, `[shapes]` the drawings, `[icons]` and `[scenes]` say which key uses which shape and materials. The line syntax is documented in `tools/gen-icons/src/art.rs`.
+
+```bash
+cargo run -p gen-icons -- --redraw    # game icons and scenes, plus the _preview.png contact sheets
+ios/scripts/draw-art.sh               # glyphs, sprites, app icon
+cargo run -p content -- seed-icons --out ios/IdleCrafter/Resources/IconSeed   # afterwards
+```
+
+**Hand-drawn art always wins.** Delete the key's line in `art.toml`, save your PNG under the same name, run `content check`. Keys without a line and without a file get a placeholder drawn from the key's kind and hash. The next deploy serves changed files under new hashes, and devices download only those.
+
+## 4. Screens
 
 | Tab | Contents |
 |---|---|
-| **Home** | Energy bar, active producers summary, crafting queues finishing soon, current main quest card, recent events |
-| **Skills** | Category list (level, XP bar) → category screen: level header (level, XP bar, XP to next level), producers (toggle, rate, storage, next-roll countdown), stations (queue), recipes (full-height sheet: recipe list → detail with inputs, outputs, time, count and a pinned Queue button), equipment for that category; toolbar **Items** opens that skill's items |
-| **Combat** | Biome map/list (locked/unlocked, difficulty picker, energy cost) → fight → animated battle log → loot summary. Equipment loadout and stats |
-| **Market** | Browse/search, item detail with price history chart, create listing (toolbar **New listing** → pick a tradable stack or idle instance, or from an inventory item), my listings |
-| **Social** | Chat (long-press a message: Copy, Add as a friend, Mute, Report; drag or tap the messages to hide the keyboard), friends (requests + list), leaderboard (a segmented picker; refreshes on appear after 30 s) |
-| **Profile** (top-right avatar) | Account, change password, logout / logout all, delete account, privacy policy, settings, achievements, encyclopaedia, inventory |
+| **Home** | Workshop scene with gold, total level and energy; the current quest; running producers as working tools; what is being crafted; recent events |
+| **Skills** | A door per skill (scene, level plate, XP bar) → scene header with level and XP; producers (lever, rate, storage, next roll); stations (queue); recipes (sheet: list → detail with inputs, outputs, time, count and a pinned Queue button); equipment; the bag button opens that skill's items |
+| **Combat** | Energy and loadout; biome cards with their scene (locked ones are grey with the reason) → difficulty, costs, monsters, Fight → battle → loot |
+| **Market** | Browse and search, item detail with price history, new listing (**+**, or from an inventory item), my listings |
+| **Social** | Chat (long-press a message: Copy, Add as a friend, Mute, Report), friends (requests and list), leaderboard (refreshes on appear after 30 s) |
+| **Profile** (avatar on Home) | Account, inventory, achievements, encyclopaedia, sound and haptics, password, log out, delete account, privacy policy |
 
-Inventory is reachable from the Home toolbar and from Profile. Quests have a persistent card on Home, plus a full list screen.
+Inventory opens from Home and Profile; quests from Home. Tapping the selected tab again goes back to its first screen, and swiping from the left edge goes back one screen. The tab bar hides while the keyboard is up.
 
-## 5. Key screens and components
+## 5. Components (`DesignSystem`)
 
-- `DesignSystem`: `PixelIcon`, `ItemTile` (icon, qty badge), `ProgressBar`, `TimedProgressBar` (server timestamps, `TimelineView`), `XPBar`, `EnergyBar`, `GoldLabel`, `StatRow`, `CostView` (inputs with have/need colouring), `QuantityField` (− / typed number / + / Max, clamped to a range; focusing selects the number so typing replaces it, and a Done key above the number pad puts it away; every quantity input), `QuestCard`, `EmptyState`, `LoadingRows` (skeleton), `ErrorBanner`, `NoticeBanner`, `ToastView`, `AdaptiveStack`, `Format` (locale-aware numbers and durations). Feature-owned: `BattleReplayView` (CombatFeature), `PriceChart` (MarketFeature, Swift Charts: average line, min–max band, volume bars).
-- **Battle animation**: replay the server log turn by turn (about 0.4 s per turn, tap to skip). Sprites shake or flash on hit, with floating damage numbers. Reduce Motion means an instant summary.
-- **Tutorial guidance**: early main quests highlight the relevant control with TipKit tips and a pulsing outline. Guidance ends once the player finishes the tutorial chain.
-- **Countdowns** ("Being crafted", "Next roll") are tinted capsules with a pulsing symbol and large monospaced digits, so a running timer stands out in its row.
-- Every list has empty, loading (skeleton) and error states.
+- **Structure**: `GameScreen` (iron header + scroll, replaces `List`/`Form`/navigation bars), `GameTabBar`, `.gameSheet()`, `.bottomShelf()` for a pinned action, `PlankWall`.
+- **Surfaces**: `.panel(.wood/.iron/.well/.lit)`, `.plate()`, `SectionPlate`, `GameSection`, `NotchedRect`.
+- **Controls**: `.buttonStyle(.game(.primary/.secondary/.danger))` (the face sinks onto its lip), `.card` for tappable panels, `GlyphButton`, `PrimaryButton`, `.toggleStyle(.lever)`, `NotchedPicker`, `SearchField`, `.fieldStyle()`, `QuantityField` (− / typed number / + / Max, clamped; every quantity input).
+- **Game**: `PixelIcon`, `GlyphIcon`, `ItemTile`, `ProgressBar` (segmented), `TimedProgressBar` (server timestamps), `XPBar`, `EnergyBar`, `GoldLabel`, `StatRow`, `CostView` (have/need), `QuestCard`, `SceneView`, `SceneHeader`, `EmptyState`, `LoadingRows`, `ErrorBanner`, `NoticeBanner`.
+- **Feature-owned**: the battle arena (CombatFeature), `PriceChart` (MarketFeature, Swift Charts).
 
-## 6. Accessibility and copy
+Every list has empty, loading and error states.
 
-- Dynamic Type up to accessibility sizes. Rows with a label and a value use `AdaptiveStack`, which turns into a column at accessibility sizes so numbers never wrap mid-value.
-- Every icon has an accessibility label (the item name). Progress bars expose their value.
-- Copy is short and friendly, and numbers are formatted per locale (1,000,000 → 1M in compact places).
-- Minimum hit target 44×44 pt.
+**Tutorial guidance**: the control the current tutorial quest is about gets a pulsing outline, and Skills or Combat (whichever the step belongs to) shows the step as a note above the tab bar until the player closes it. Home shows the quest itself.
 
-## 7. Art replacement workflow
+## 6. Copy, numbers and layout
 
-1. Draw a 32×32 PNG following §3.
-2. Save it as `content/assets/icons/<key>.png`, replacing the placeholder.
-3. Run `content check`. The next deploy serves it under a new hash, and devices download only that icon.
+- Copy is short and plain. Say what happened and what to do; no exclamation-mark cheer, no jargon.
+- Numbers are formatted per locale (`Format`), compact where space is tight (1.2M).
+- Rows with a label and a value use `AdaptiveStack`, which turns into a column at accessibility text sizes, so words and numbers never break in the middle.
+- Content is at most 720 pt wide, so iPad keeps readable lines. Scenes grow taller with the width.
+
+## 7. Motion, sound and haptics
+
+Effects answer **real events**, never idle time:
+
+| Event | What happens | Sound (`Feedback.Cue`) |
+|---|---|---|
+| Reward claimed, item sold | Coins fly to the gold counter, the number rolls | `claim`, `coin` |
+| Item produced | Its icon pops with "+n" | `produce` (quiet) |
+| Craft finished, upgrade | Sparks | `hammer`, `upgrade` |
+| Level up, achievement, quest ready | A plaque drops in from the top; waits for battles and sheets to end | `levelUp`, `quest` |
+| Battle turn | Lunge, hit flash, damage number; a critical hit shakes the arena and throws sparks; the loser falls | `hit`, `crit`, `hurt`, `victory`, `defeat` |
+| Action refused | Error banner | `refuse` |
+
+- **Battle** replays the server's log at about 0.4 s a turn; tap to skip.
+- **Ambience**: scenes have embers, leaves, bubbles, dust or steam at 12 fps, and working tools rock. It stops off screen, in the background, in Low Power Mode and with Reduce Motion, and never causes a request.
+- **Reduce Motion**: no particles, flights, lunges or shakes; fades only, and battles show the outcome at once.
+- **Sound** is on by default, respects the silent switch and mixes with the player's music (ambient audio session). Sound effects and haptics each have a switch in Profile.
+- Sounds are synthesised, so they are ours: `cargo run -p gen-sounds -- --out ios/Packages/DesignSystem/Sources/DesignSystem/Resources/Sounds`.
+
+## 8. Accessibility
+
+- Text has at least 4.5:1 contrast on every surface it is used on (tested in `WorkshopTests`).
+- Dynamic Type up to the largest accessibility size. Only bars that float over other content are capped.
+- Every icon and control has a label; decoration is hidden from VoiceOver. Progress bars expose their value, levers are switches, tabs are tabs.
+- Hit targets are at least 44×44 pt.
+- Nothing is said by colour, sound or motion alone.

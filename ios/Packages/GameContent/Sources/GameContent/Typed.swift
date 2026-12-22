@@ -60,11 +60,16 @@ public struct CategoryDef: ContentDef {
     public let key: String
     public let name: String
     public let icon: String
+    /// Its scene's key in the bundle's icon map, and what drifts through it (D57).
+    public let scene: String?
+    public let ambience: String?
 
     init(_ raw: JSONValue) {
         key = raw.string("key") ?? ""
         name = raw.name
         icon = raw.string("icon") ?? key
+        scene = raw.string("scene")
+        ambience = raw.string("ambience")
     }
 }
 
@@ -244,12 +249,16 @@ public struct BiomeDef: ContentDef {
     public let description: String
     public let unlock: UnlockDef
     public let difficulties: [DifficultyDef]
+    public let scene: String?
+    public let ambience: String?
 
     init(_ raw: JSONValue) {
         key = raw.string("key") ?? ""
         name = raw.name
         description = raw.text
         unlock = UnlockDef(raw["unlock"])
+        scene = raw.string("scene")
+        ambience = raw.string("ambience")
         difficulties = (raw["difficulties"]?.arrayValue ?? []).map {
             DifficultyDef(key: $0.string("key") ?? "", unlock: UnlockDef($0["unlock"]))
         }

@@ -73,31 +73,29 @@ public struct EncyclopediaView: View {
     public init() {}
 
     public var body: some View {
-        List {
-            Picker("Kind", selection: $kind) {
-                Text("Items").tag(0)
-                Text("Equipment").tag(1)
-                Text("Monsters").tag(2)
-                Text("Biomes").tag(3)
-            }
-            .pickerStyle(.segmented)
-            .listRowBackground(Color.clear)
+        GameScreen(Text("Encyclopaedia"), back: true, spacing: 10) {
+            NotchedPicker(
+                selection: $kind,
+                [.init(0, "Items"), .init(1, "Equipment"), .init(2, "Monsters"), .init(3, "Biomes")])
+            SearchField("Search", text: $search)
             ForEach(rows, id: \.key) { row in
                 NavigationLink(value: EntryRoute(key: row.key)) {
                     HStack(spacing: 12) {
-                        PixelIcon(key: content.iconKey(row.key), size: 32)
-                        VStack(alignment: .leading) {
-                            Text(verbatim: row.name)
+                        PixelIcon(key: content.iconKey(row.key), size: 36).padding(4).plate(.well).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: row.name).font(Typography.display(16, relativeTo: .headline))
                             if !row.detail.isEmpty {
-                                Text(verbatim: row.detail).font(.caption).foregroundStyle(Palette.textSecondary)
+                                Text(verbatim: row.detail).font(.game(.caption)).foregroundStyle(Palette.textSecondary)
                             }
                         }
+                        Spacer(minLength: 0)
+                        GlyphIcon(.right, size: 14)
                     }
+                    .panel(padding: 8)
                 }
+                .buttonStyle(.card)
             }
         }
-        .searchable(text: $search, prompt: Text("Search"))
-        .navigationTitle(Text("Encyclopaedia"))
         .navigationDestination(for: EntryRoute.self) { EntryScreen(key: $0.key) }
     }
 
@@ -125,7 +123,7 @@ public struct EncyclopediaEntryView: View {
 
     public var body: some View {
         NavigationStack {
-            EntryScreen(key: key)
+            EntryScreen(key: key, isRoot: true)
                 .navigationDestination(for: EntryRoute.self) { EntryScreen(key: $0.key) }
         }
     }
@@ -139,54 +137,56 @@ struct EntryRoute: Hashable, Identifiable {
 /// One entry's page.
 struct EntryScreen: View {
     let key: String
+    /// The first page of a sheet closes it; pushed pages go back.
+    var isRoot = false
+    @Environment(\.dismiss) private var dismiss
     @Environment(ContentStore.self) private var content
 
     var body: some View {
-        List {
-            Section {
-                HStack(spacing: 16) {
-                    PixelIcon(key: content.iconKey(key), size: 96)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(verbatim: content.name(key)).font(Typography.display(20, relativeTo: .title2))
-                        if let d = content.entry(key)?.raw["description"]?.stringValue, !d.isEmpty {
-                            Text(verbatim: d).font(.callout).foregroundStyle(Palette.textSecondary)
-                        }
-                    }
+        GameScreen(Text(verbatim: content.name(key)), back: !isRoot) {
+            if isRoot { Button("Close") { dismiss() }.buttonStyle(.game()) }
+        } content: {
+            HStack(alignment: .top, spacing: 16) {
+                PixelIcon(key: content.iconKey(key), size: 96).padding(6).plate(.well)
+                if let d = content.entry(key)?.raw["description"]?.stringValue, !d.isEmpty {
+                    Text(verbatim: d).font(.game(.callout))
                 }
             }
+            .panel()
             if let item = content.item(key) { itemSections(item) }
             if let eq = content.equipment(key) { equipmentSections(eq) }
             if let m = content.monster(key) { monsterSections(m) }
             if content.biome(key) != nil { biomeSections() }
         }
-        .navigationTitle(Text(verbatim: content.name(key)))
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func link(_ k: String, _ detail: String = "") -> some View {
         NavigationLink(value: EntryRoute(key: k)) {
             HStack(spacing: 10) {
-                PixelIcon(key: content.iconKey(k), size: 24)
+                PixelIcon(key: content.iconKey(k), size: 28).accessibilityHidden(true)
                 Text(verbatim: content.name(k))
-                Spacer()
-                if !detail.isEmpty { Text(verbatim: detail).font(.caption).foregroundStyle(Palette.textSecondary) }
+                Spacer(minLength: 0)
+                if !detail.isEmpty { Text(verbatim: detail).font(.game(.caption)).foregroundStyle(Palette.textSecondary) }
+                GlyphIcon(.right, size: 12)
             }
+            .frame(minHeight: 36)
         }
+        .buttonStyle(.card)
     }
 
     @ViewBuilder
     private func itemSections(_ item: ItemDef) -> some View {
-        Section {
+        GameSection {
             StatRow(label: String(localized: "Category"), value: content.name(item.category))
             StatRow(label: String(localized: "Value"), value: String(localized: "\(item.goldValue) gold"))
             if let c = content.consumable(item.key), c.energy > 0 {
                 StatRow(label: String(localized: "Restores"), value: String(localized: "\(c.energy) energy"))
             }
-            if item.untradable { Text("Quest material: can't be traded or sold").font(.caption) }
+            if item.untradable { Text("Quest material: can't be traded or sold").font(.game(.caption)) }
         }
         let sources = EncyclopediaLogic.sources(of: item.key, content: content)
         if !sources.isEmpty {
-            Section("Comes from") {
+            GameSection("Comes from") {
                 ForEach(sources) { s in
                     switch s.kind {
                     case .producer(let tier, let chance):
@@ -203,7 +203,7 @@ struct EntryScreen: View {
         }
         let uses = EncyclopediaLogic.uses(of: item.key, content: content)
         if !uses.isEmpty {
-            Section("Used for") {
+            GameSection("Used for") {
                 ForEach(uses, id: \.self) { k in
                     if content.recipe(k) != nil, let out = content.recipe(k)?.outputs.entries.first?.key, out != k {
                         link(out)
@@ -217,13 +217,13 @@ struct EntryScreen: View {
 
     @ViewBuilder
     private func equipmentSections(_ eq: EquipmentDef) -> some View {
-        Section {
+        GameSection {
             StatRow(label: String(localized: "Category"), value: content.name(eq.category))
             if let slot = eq.slot { StatRow(label: String(localized: "Slot"), value: slot.capitalized) }
             StatRow(label: String(localized: "Max owned"), value: "\(eq.maxInstances)")
         }
         ForEach(eq.tiers, id: \.tier) { t in
-            Section("Tier \(t.tier)") {
+            GameSection("Tier \(t.tier)") {
                 StatRow(label: String(localized: "Needs level"), value: "\(t.levelReq)")
                 ForEach(t.stats.sorted { $0.key < $1.key }, id: \.key) { s in
                     StatRow(label: s.key.capitalized, value: Format.stat(s.value))
@@ -240,7 +240,7 @@ struct EntryScreen: View {
         }
         let recipes = content.recipes.filter { $0.station == eq.key }
         if !recipes.isEmpty {
-            Section("Recipes") {
+            GameSection("Recipes") {
                 ForEach(recipes) { r in link(r.outputs.entries.first?.key ?? r.key) }
             }
         }
@@ -248,7 +248,7 @@ struct EntryScreen: View {
 
     @ViewBuilder
     private func monsterSections(_ m: MonsterDef) -> some View {
-        Section {
+        GameSection {
             StatRow(label: String(localized: "Level"), value: "\(m.level)")
             StatRow(label: String(localized: "XP"), value: "\(m.xp)")
             ForEach(content.statNames.filter { m.stats[$0] != nil }, id: \.self) { s in
@@ -256,19 +256,19 @@ struct EntryScreen: View {
             }
         }
         if let loot = content.lootTables.first(where: { $0.key == m.loot }), !loot.drops.isEmpty {
-            Section("Drops") {
+            GameSection("Drops") {
                 ForEach(loot.drops, id: \.item) { d in link(d.item, Format.percent(d.chance)) }
             }
         }
         let biomes = EncyclopediaLogic.biomes(of: m.key, content: content)
         if !biomes.isEmpty {
-            Section("Found in") { ForEach(biomes, id: \.self) { link($0) } }
+            GameSection("Found in") { ForEach(biomes, id: \.self) { link($0) } }
         }
     }
 
     @ViewBuilder
     private func biomeSections() -> some View {
-        Section("Monsters") {
+        GameSection("Monsters") {
             ForEach(EncyclopediaLogic.monsters(in: key, content: content), id: \.self) { link($0) }
         }
     }

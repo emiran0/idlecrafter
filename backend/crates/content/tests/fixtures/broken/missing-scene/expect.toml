@@ -1,0 +1,2 @@
+code = "missing-scene"
+contains = "scene `assets/scenes/scene.nowhere.png` is missing"

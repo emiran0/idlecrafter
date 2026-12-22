@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- Privacy manifest (IOS §8). No tracking; the data below is what the account and the game
-     store on our own server, linked to the player, only to run the game. The app calls no
-     required-reason APIs itself (no UserDefaults, file timestamps, uptime or disk space);
-     add an NSPrivacyAccessedAPITypes entry the day it does. -->
+     store on our own server, linked to the player, only to run the game. The one
+     required-reason API is UserDefaults, for the player's sound and haptics settings
+     (CA92.1). Add an entry here before using another (file timestamps, uptime, disk space). -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>
@@ -11,7 +11,16 @@
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
 	<key>NSPrivacyAccessedAPITypes</key>
-	<array/>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
 		<dict>

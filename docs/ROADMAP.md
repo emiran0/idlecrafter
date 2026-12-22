@@ -90,6 +90,13 @@ Docs: INFRA
 - [x] Repo side (D52): staging and prod compose stacks, `deploy.sh` (forced command, health check, automatic rollback), `release` workflow (image scan, GHCR, staging, approved prod), backups (append-only restic) and restore drill, Uptime Kuma/Beszel/Dozzle wiring, setup runbook (`deploy/README.md`)
 - **Done when:** a tag deploys to staging automatically, prod deploys on approval, and the restore drill succeeds.
 
+## Phase 13: Look and feel
+Docs: DESIGN_UI, CONTENT §7
+- [x] Workshop art direction: own components, fonts, tab bar and headers on every screen (D56)
+- [x] Redrawn pixel art: icons, a scene per skill and biome, UI glyphs, app icon (D57)
+- [x] Motion, sound effects and haptics on real events, with switches in Profile (D58)
+- **Done when:** every screen is in the Workshop look, and it works on iPad, at the largest text size and with Reduce Motion.
+
 ---
 
 ## v2 backlog

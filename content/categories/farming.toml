@@ -5,4 +5,6 @@
 key = "farming"
 name = "Farming"
 icon = "category.farming"
+scene = "scene.field"
+ambience = "leaves"
 level_curve = { kind = "table", xp = [0, 5000, 20000, 80000, 320000, 1280000, 5120000, 20480000, 81920000, 327680000] }

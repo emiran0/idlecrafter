@@ -66,72 +66,89 @@ public struct HomeView: View {
 
     public var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if let error = runner.error { ErrorBanner(error) }
-                    if let snap = store.snapshot {
-                        header(snap)
-                        questCard(snap)
-                        producers(snap)
-                        jobs(snap)
-                        recent
-                    } else if let e = store.syncError {
-                        ErrorBanner(e.message)
-                    } else {
-                        ProgressView().frame(maxWidth: .infinity)
-                    }
-                }
-                .padding()
-            }
-            .background(Palette.surface)
-            .navigationTitle(Text("IdleCrafter"))
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(action: routes.openInventory) {
-                        Label("Inventory", systemImage: "bag.fill")
-                    }
+            GameScreen(Text("IdleCrafter")) {
+                GlyphButton("Inventory", .bag, action: routes.openInventory)
                     .accessibilityIdentifier("home.inventory")
                     .tutorialHighlight("sell_items", "use_items")
+            } trailing: {
+                toolbar
+            } content: {
+                if let error = runner.error { ErrorBanner(error) }
+                if let snap = store.snapshot {
+                    StatusHeader(snapshot: snap, runner: runner)
+                    FeaturedQuest(snapshot: snap, runner: runner, openQuests: routes.openQuests)
+                    BenchesSection(snapshot: snap, openSkills: routes.openSkills)
+                    AnvilSection(snapshot: snap)
+                    RecentSection()
+                } else if let e = store.syncError {
+                    ErrorBanner(e.message)
+                } else {
+                    LoadingRows()
                 }
-                ToolbarItem(placement: .topBarTrailing) { toolbar }
             }
             .refreshable { await store.sync() }
             .watchesProduction()
         }
     }
+}
 
-    private func header(_ snap: PlayerSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            AdaptiveStack {
-                GoldLabel(snap.gold).font(.title3.weight(.semibold))
-                Spacer(minLength: 0)
-                Text("Total level \(snap.totalLevel)").font(.subheadline).foregroundStyle(Palette.textSecondary)
-            }
-            EnergyBar(energy: snap.energy, max: snap.energyMax)
-            if let meal = HomeLogic.bestMeal(snap, content: content), snap.energy < snap.energyMax {
-                Button {
-                    Task { await runner.run("eat") { try await $0.use(item: meal.item, qty: 1) } }
-                } label: {
-                    Label("Eat \(content.name(meal.item)) (+\(meal.energy))", systemImage: "fork.knife")
+/// The workshop, with what the player has on a plate below it.
+private struct StatusHeader: View {
+    let snapshot: PlayerSnapshot
+    let runner: ActionRunner
+    @Environment(ContentStore.self) private var content
+
+    var body: some View {
+        SceneHeader(scene: nil, ambience: .embers, height: 170) {
+            VStack(alignment: .leading, spacing: 12) {
+                AdaptiveStack {
+                    Purse(snapshot.gold)
+                    Spacer(minLength: 0)
+                    Text("Total level \(snapshot.totalLevel)")
+                        .font(Typography.display(15, relativeTo: .subheadline))
+                        .foregroundStyle(Palette.textSecondary)
                 }
-                .buttonStyle(.bordered)
-                .disabled(runner.isBusy("eat"))
-                .accessibilityIdentifier("home.eat")
-                .tutorialHighlight("use_items", subjects: [meal.item])
+                EnergyBar(energy: snapshot.energy, max: snapshot.energyMax)
+                if let meal = HomeLogic.bestMeal(snapshot, content: content), snapshot.energy < snapshot.energyMax {
+                    Button {
+                        Task {
+                            if await runner.run("eat", { try await $0.use(item: meal.item, qty: 1) }) != nil {
+                                Feedback.shared.play(.claim)
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            PixelIcon(key: meal.item, size: 24).accessibilityHidden(true)
+                            Text("Eat \(content.name(meal.item)) (+\(meal.energy))")
+                        }
+                    }
+                    .buttonStyle(.game(wide: true))
+                    .disabled(runner.isBusy("eat"))
+                    .accessibilityIdentifier("home.eat")
+                    .tutorialHighlight("use_items", subjects: [meal.item])
+                }
             }
         }
-        .padding()
-        .background(Palette.surfaceRaised, in: .rect(cornerRadius: 16))
     }
+}
 
-    @ViewBuilder
-    private func questCard(_ snap: PlayerSnapshot) -> some View {
-        if let q = HomeLogic.featuredQuest(snap, content: content), let def = content.quest(q.key) {
+private struct FeaturedQuest: View {
+    let snapshot: PlayerSnapshot
+    let runner: ActionRunner
+    let openQuests: () -> Void
+    @Environment(ContentStore.self) private var content
+    @Environment(Juice.self) private var juice: Juice?
+    @State private var center = CGPoint.zero
+
+    var body: some View {
+        if let q = HomeLogic.featuredQuest(snapshot, content: content), let def = content.quest(q.key) {
             VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Quest").font(.caption.weight(.semibold)).foregroundStyle(Palette.textSecondary)
-                    Spacer()
-                    Button("All quests", action: routes.openQuests).font(.caption).accessibilityIdentifier("home.quests")
+                AdaptiveStack {
+                    SectionPlate("Quest")
+                    Spacer(minLength: 0)
+                    Button("All quests", action: openQuests)
+                        .buttonStyle(.game())
+                        .accessibilityIdentifier("home.quests")
                 }
                 QuestCard(
                     title: def.name, text: def.text,
@@ -140,90 +157,113 @@ public struct HomeView: View {
                     },
                     ready: q.ready, isClaiming: runner.isBusy("claim.\(q.key)")
                 ) {
-                    Task { await runner.run("claim.\(q.key)") { try await $0.claimQuest(key: q.key) } }
+                    let from = center
+                    Task {
+                        if await runner.run("claim.\(q.key)", { try await $0.claimQuest(key: q.key) }) != nil {
+                            juice?.payOut(from: from)
+                        }
+                    }
                 }
+                .tracksCenter($center)
                 .tutorialHighlight(TutorialStep.claim)
             }
         }
     }
+}
 
-    @ViewBuilder
-    private func producers(_ snap: PlayerSnapshot) -> some View {
-        let running = snap.instances.filter(\.enabled)
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Producers").font(.headline)
+/// Running producers, each a bench with its tool at work.
+private struct BenchesSection: View {
+    let snapshot: PlayerSnapshot
+    let openSkills: () -> Void
+    @Environment(ContentStore.self) private var content
+
+    var body: some View {
+        let running = snapshot.instances.filter(\.enabled)
+        GameSection("Producers") {
             if running.isEmpty {
-                Button("Start a producer in Skills", action: routes.openSkills)
+                Button("Start a producer in Skills", action: openSkills)
+                    .buttonStyle(.game(wide: true))
                     .tutorialHighlight("produce_items")
             } else {
-                ForEach(running, id: \.id) { i in
-                    HStack(spacing: 8) {
-                        PixelIcon(key: i.key, size: 28)
-                        Text(verbatim: content.name(i.key))
-                        Spacer()
-                        if let p = content.producer(equipment: i.key, tier: Int(i.tier)) {
-                            HStack(spacing: 2) {
-                                ForEach(p.outputs.prefix(4), id: \.item) { PixelIcon(key: $0.item, size: 20) }
-                            }
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
+                    ForEach(running, id: \.id) { bench($0) }
                 }
             }
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.surfaceRaised, in: .rect(cornerRadius: 16))
     }
 
-    @ViewBuilder
-    private func jobs(_ snap: PlayerSnapshot) -> some View {
-        let jobs = HomeLogic.runningJobs(snap)
+    private func bench(_ i: InstanceView) -> some View {
+        let outputs = content.producer(equipment: i.key, tier: Int(i.tier))?.outputs ?? []
+        return VStack(spacing: 8) {
+            PixelIcon(key: i.key, size: 52).working(true)
+            Text(verbatim: content.name(i.key))
+                .font(Typography.display(14, relativeTo: .subheadline))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            HStack(spacing: 6) {
+                ForEach(outputs.prefix(4), id: \.item) { o in
+                    PixelIcon(key: o.item, size: 22).producedPop(o.item)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .panel(.well, padding: 10)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// What the stations are making.
+private struct AnvilSection: View {
+    let snapshot: PlayerSnapshot
+    @Environment(ContentStore.self) private var content
+
+    var body: some View {
+        let jobs = HomeLogic.runningJobs(snapshot)
         if !jobs.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Crafting").font(.headline)
+            GameSection("Crafting") {
                 ForEach(jobs) { j in
                     let out = j.job.outputs.additionalProperties.keys.sorted().first ?? j.job.recipe
-                    HStack(spacing: 8) {
-                        PixelIcon(key: out, size: 28)
+                    HStack(spacing: 12) {
+                        ItemTile(key: out, size: 32)
                         // The unit in progress, rolling over locally between syncs (D49).
                         TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
-                            let p = j.job.projected(at: ctx.date.addingTimeInterval(snap.clockSkew))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\(content.name(out)) \(p.done)/\(j.job.count)").font(.callout)
-                                TimedProgressBar(start: p.unitStart, end: p.unitEnd, skew: snap.clockSkew)
+                            let p = j.job.projected(at: ctx.date.addingTimeInterval(snapshot.clockSkew))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("\(content.name(out)) \(p.done)/\(j.job.count)").font(.game(.callout))
+                                TimedProgressBar(start: p.unitStart, end: p.unitEnd, skew: snapshot.clockSkew)
                             }
                         }
                     }
                 }
             }
-            .padding()
-            .background(Palette.surfaceRaised, in: .rect(cornerRadius: 16))
         }
     }
+}
 
-    @ViewBuilder
-    private var recent: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Recent").font(.headline)
+private struct RecentSection: View {
+    @Environment(GameStore.self) private var store
+
+    var body: some View {
+        GameSection("Recent") {
             if store.recent.isEmpty {
                 Text("Nothing yet. Things you make, sell and win show up here.")
-                    .font(.callout).foregroundStyle(Palette.textSecondary)
+                    .font(.game(.callout)).foregroundStyle(Palette.textSecondary)
             }
             ForEach(store.recent.prefix(10)) { line in
-                HStack(spacing: 8) {
-                    if let icon = line.icon { PixelIcon(key: icon, size: 20) }
+                HStack(spacing: 10) {
+                    Group {
+                        if let icon = line.icon { PixelIcon(key: icon, size: 22) } else { GlyphIcon(.star, size: 18) }
+                    }
+                    .frame(width: 24)
+                    .accessibilityHidden(true)
                     Text(verbatim: line.text)
-                        .font(.callout)
-                        .foregroundStyle(line.tone == .great ? Palette.accent : Palette.textPrimary)
-                    Spacer()
-                    Text(line.at, style: .relative).font(.caption2).foregroundStyle(Palette.textSecondary)
+                        .font(.game(.callout))
+                        .foregroundStyle(line.tone == .great ? Palette.accentLight : Palette.textPrimary)
+                    Spacer(minLength: 0)
+                    Text(line.at, style: .relative).font(.game(.caption)).foregroundStyle(Palette.textSecondary)
                 }
                 .accessibilityElement(children: .combine)
             }
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.surfaceRaised, in: .rect(cornerRadius: 16))
     }
 }

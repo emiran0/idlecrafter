@@ -145,11 +145,11 @@ fn every_broken_fixture_fails_with_its_code() {
 }
 
 #[test]
-fn icon_manifest_hashes_each_icon() {
+fn image_manifest_hashes_each_icon() {
     let s = valid_sources();
     let report = check(&s, true);
     let content = report.content.unwrap();
-    let manifest = content::icon_manifest(&content, &s);
+    let manifest = content::image_manifest(&content, &s);
     assert_eq!(manifest.len(), content.icons.len());
     assert!(manifest.values().all(|h| h.len() == 16));
 }

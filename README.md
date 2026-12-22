@@ -10,6 +10,8 @@
   <img src="docs/images/screen-home.png" alt="Home screen" width="260">
   &nbsp;&nbsp;
   <img src="docs/images/screen-mining.png" alt="Mining screen" width="260">
+  &nbsp;&nbsp;
+  <img src="docs/images/screen-battle.png" alt="A battle" width="260">
 </p>
 
 ## The game

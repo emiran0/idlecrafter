@@ -93,15 +93,15 @@ fn main() -> ExitCode {
     }
 }
 
-/// Writes every icon as `<hash>.png` (the names the API serves) and removes stale ones, so
+/// Writes every icon and scene as `<hash>.png` (the names the API serves) and removes stale ones, so
 /// the app's first launch works offline (IOS §6).
 fn seed_icons(dir: &std::path::Path, out: &std::path::Path) -> ExitCode {
     let run = || -> Result<usize, String> {
         let (content, sources) = content::load_dir(dir)?;
-        let manifest = content::icon_manifest(&content, &sources);
+        let manifest = content::image_manifest(&content, &sources);
         std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
         let mut keep = std::collections::BTreeSet::new();
-        for (key, path) in &content.icons {
+        for (key, path) in content.images() {
             let (Some(hash), Some(bytes)) = (manifest.get(key), sources.files.get(path)) else {
                 continue;
             };
@@ -124,7 +124,7 @@ fn seed_icons(dir: &std::path::Path, out: &std::path::Path) -> ExitCode {
     };
     match run() {
         Ok(n) => {
-            println!("{n} icon(s) in {}", out.display());
+            println!("{n} image(s) in {}", out.display());
             ExitCode::SUCCESS
         }
         Err(e) => {

@@ -58,10 +58,18 @@ pub const ERROR_CODES: &[&str] = &[
     "modifier-window",
     "missing-icon",
     "bad-icon",
+    "missing-scene",
+    "bad-scene",
 ];
 
-/// Codes that are warnings (`missing-icon` becomes an error with `--strict`).
-pub const WARNING_CODES: &[&str] = &["missing-icon", "never-produced", "unused-icon"];
+/// Codes that are warnings (`missing-icon` and `missing-scene` become errors with `--strict`).
+pub const WARNING_CODES: &[&str] = &[
+    "missing-icon",
+    "missing-scene",
+    "never-produced",
+    "unused-icon",
+    "unused-scene",
+];
 
 #[derive(Debug, Default)]
 pub(crate) struct Diags {

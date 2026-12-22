@@ -4,4 +4,6 @@
 key = "combat"
 name = "Combat"
 icon = "category.combat"
+scene = "scene.yard"
+ambience = "dust"
 level_curve = { kind = "geometric", first = 500, ratio = 2.5, max_level = 10 }

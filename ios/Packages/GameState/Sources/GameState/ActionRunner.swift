@@ -1,4 +1,5 @@
 import Core
+import DesignSystem
 import Foundation
 import Observation
 
@@ -33,6 +34,7 @@ public final class ActionRunner {
             return r
         case .failure(let e):
             error = e.message
+            Feedback.shared.play(.refuse)
             return nil
         }
     }

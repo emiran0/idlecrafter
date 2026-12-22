@@ -1,0 +1,24 @@
+# The app icon, drawn at 32×32 and enlarged to 1024 (ios/scripts/draw-art.sh).
+
+[shapes]
+appicon = """
+rect wallwood.b 0,0 32,32
+rect wallwood.d 0,7 32,8
+rect wallwood.d 0,15 32,16
+rect wallwood.d 0,23 32,24
+ell darkwood.b 16,15 14,13
+ell leather.d 16,15 11,10
+ell ember.d 16,16 8,7
+poly iron 3,17 9,15 28,15 28,20 21,22 20,25 24,27 24,30 8,30 8,27 12,25 11,22 6,20
+rect iron.l 9,15 28,17
+rect ember 13,13 22,15
+rect fire.l 14,13 20,14
+line wood 26,2 18,9 1.4
+poly iron 12,6 16,3 22,9 18,13
+px iron.l 14,5 15,4 16,4 17,5
+px fire.l 9,11 7,8 24,12 27,10 10,7 25,7 6,12
+px fire.b 8,10 26,11 11,9
+"""
+
+[icons]
+appicon = "appicon"

@@ -26,7 +26,7 @@ ios/
     ├── GameContent/                # content bundle, typed views (Typed.swift), lookup by key, ETag refresh
     ├── GameState/                  # GameStore (/me/state snapshot), GameActions, ActionRunner, events, tutorial guide (D43)
     ├── Realtime/                   # WebSocket client, ticket, heartbeat, reconnect, event stream
-    ├── DesignSystem/               # colours, typography (Audiowide), PixelIcon, game components (GameComponents.swift)
+    ├── DesignSystem/               # colours, fonts, surfaces, controls, PixelIcon, scenes, sound and haptics (DESIGN_UI)
     └── Features/
         ├── AuthFeature/  HomeFeature/  SkillsFeature/  InventoryFeature/  CombatFeature/
         ├── QuestsFeature/  AchievementsFeature/  LeaderboardFeature/  FriendsFeature/
@@ -77,10 +77,10 @@ The URLs live in `.xcconfig` files (`API_BASE_URL`) and reach Info.plist as `ICA
 - Progress bars and timers are computed locally from server timestamps (`next_tick_at`, `unit_started_at`, `ready_at`) using `TimelineView`, corrected by the server/device clock skew of the last state. A station's head job rolls its `done/count` and bar over to the next unit locally (`JobView.projected(at:)`, display only); the next sync brings the server's counts.
 - Level progress uses the server's `level_xp`/`next_level_xp` (D50); the app has no level curve.
 - Event lines (Home's "recent", toasts for level-ups, ready quests and achievements) are summaries of the domain events (`GameEvent.lines`); production is totalled per item.
-- **Tutorial guidance**: `TutorialGuide` finds the first open quest of the lowest-ordered quest group and its first unmet goal's objective *kind*; controls mark themselves with `.tutorialHighlight("craft_items", subjects: [...])`, which adds a pulsing outline and a TipKit popover while that step is active and the control is on screen. A control that already does what the step asks passes `satisfied:` (an enabled producer): no outline, and the step's tip is invalidated so it doesn't come back. No quest keys in code.
+- **Tutorial guidance**: `TutorialGuide` finds the first open quest of the lowest-ordered quest group and its first unmet goal's objective *kind*; controls mark themselves with `.tutorialHighlight("craft_items", subjects: [...])`, which adds a pulsing outline while that step is active and the control is on screen. `TutorialNote` shows the step above the tab bar; TipKit remembers which ones were closed. A control that already does what the step asks passes `satisfied:` (an enabled producer): no outline, and the step's note is invalidated so it doesn't come back. No quest keys in code.
 - Content: `GameContent` loads the cached bundle from disk first, then refreshes `/content` with `If-None-Match`.
 
-## 6. Asset cache (icons)
+## 6. Asset cache (icons and scenes)
 
 - An icon URL is `ASSET_BASE_URL/assets/<hash>.png`. The hash comes from the content bundle.
 - `AssetCache` is an actor:
@@ -104,8 +104,8 @@ The URLs live in `.xcconfig` files (`API_BASE_URL`) and reach Info.plist as `ICA
 
 | Area | Use |
 |---|---|
-| Design | Human Interface Guidelines, the iOS 26 Liquid Glass materials for bars and sheets, SF Symbols for UI chrome (pixel icons for game objects) |
-| Accessibility | Dynamic Type, VoiceOver labels on every icon and control, Reduce Motion respected in battle animation, sufficient contrast |
+| Design | The game's own Workshop look (DESIGN_UI, D56) over standard behaviour: `TabView`, `NavigationStack` and system sheets underneath, swipe back, safe areas, Human Interface Guidelines hit targets. No Liquid Glass chrome, SF Symbols or `List`/`Form` in game screens |
+| Accessibility | Dynamic Type, VoiceOver labels on every icon and control, Reduce Motion and Low Power Mode respected (DESIGN_UI §7), 4.5:1 contrast |
 | Localization | String Catalogs (`Localizable.xcstrings`), English first, no concatenated strings. After adding strings, build and run `ios/scripts/sync-strings.py` (CI runs `--check`): every key goes into the app's catalog, where `Text("…")` resolves even inside packages (D43) |
 | Charts | Swift Charts for market price history and XP graphs |
 | Onboarding | TipKit tips that align with the tutorial quests |

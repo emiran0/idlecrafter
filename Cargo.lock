@@ -795,7 +795,13 @@ version = "0.1.0"
 dependencies = [
  "content",
  "png",
+ "serde",
+ "toml",
 ]
+
+[[package]]
+name = "gen-sounds"
+version = "0.1.0"
 
 [[package]]
 name = "generic-array"

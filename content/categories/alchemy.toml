@@ -3,4 +3,6 @@
 key = "alchemy"
 name = "Alchemy"
 icon = "category.alchemy"
+scene = "scene.lab"
+ambience = "bubbles"
 level_curve = { kind = "geometric", first = 1000, ratio = 3.0, max_level = 10 }

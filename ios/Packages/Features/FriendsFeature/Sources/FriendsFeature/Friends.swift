@@ -150,76 +150,69 @@ public struct FriendsView: View {
     }
 
     public var body: some View {
-        List {
-            Section {
-                HStack {
-                    TextField("Username", text: $model.username)
+        GameScroll {
+            GameSection("Add a friend") {
+                HStack(spacing: 8) {
+                    TextField("Username", text: $model.username, prompt: Text("Username").foregroundStyle(Palette.placeholder))
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.send)
                         .onSubmit { Task { await model.send() } }
+                        .fieldStyle()
                         .accessibilityIdentifier("friends.username")
-                    Button {
-                        Task { await model.send() }
-                    } label: {
-                        Image(systemName: "person.crop.circle.badge.plus").font(.title3)
-                    }
-                    .frame(minWidth: 44, minHeight: 44)
-                    .disabled(!model.canSend)
-                    .accessibilityLabel(Text("Send friend request"))
+                    GlyphButton("Send friend request", .send) { Task { await model.send() } }
+                        .disabled(!model.canSend)
                 }
-                if let n = model.notice { Label { Text(verbatim: n) } icon: { Image(systemName: "checkmark.circle") }.foregroundStyle(Palette.success) }
+                if let n = model.notice { NoticeBanner(verbatim: n) }
                 if let e = model.error { ErrorBanner(e) }
-            } header: {
-                Text("Add a friend")
             }
             if !model.incoming.isEmpty {
-                Section("Requests for you") {
+                GameSection("Requests for you") {
                     ForEach(model.incoming, id: \.id) { r in
-                        HStack {
+                        AdaptiveStack(spacing: 8) {
                             Text(verbatim: r.username)
-                            Spacer()
+                            Spacer(minLength: 0)
                             Button("Accept") { Task { await model.accept(r) } }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.game(.primary))
                             Button("Decline", role: .destructive) { Task { await model.decline(r) } }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.game())
                         }
                         .disabled(model.isBusy(r.id))
                     }
                 }
             }
             if !model.outgoing.isEmpty {
-                Section("Sent") {
+                GameSection("Sent") {
                     ForEach(model.outgoing, id: \.id) { r in
                         HStack {
                             Text(verbatim: r.username)
-                            Spacer()
+                            Spacer(minLength: 0)
                             Button("Cancel") { Task { await model.cancel(r) } }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.game())
                                 .disabled(model.isBusy(r.id))
                         }
                     }
                 }
             }
-            Section("Friends") {
-                if !model.loaded && model.error == nil { LoadingRows(count: 3) }
-                if model.loaded && model.friends.isEmpty {
-                    EmptyState("No friends yet", systemImage: "person.2", message: "Send a request by username.")
-                }
-                ForEach(model.friends, id: \.userId) { f in
-                    HStack {
-                        Text(verbatim: f.username)
-                        Spacer()
+            SectionPlate("Friends")
+            if !model.loaded && model.error == nil { LoadingRows(count: 3) }
+            if model.loaded && model.friends.isEmpty {
+                EmptyState("No friends yet", glyph: .people, message: "Send a request by username.")
+            }
+            ForEach(model.friends, id: \.userId) { f in
+                HStack(spacing: 10) {
+                    HStack(spacing: 10) {
+                        GlyphIcon(.person, size: 28)
+                        Text(verbatim: f.username).font(Typography.display(16, relativeTo: .headline))
+                        Spacer(minLength: 0)
                         if let level = f.totalLevel {
-                            Text("Level \(level)").font(.caption).foregroundStyle(Palette.textSecondary)
+                            Text("Level \(level)").font(.digits(.caption)).foregroundStyle(Palette.textSecondary)
                         }
                     }
-                    .swipeActions {
-                        Button("Remove", role: .destructive) { removing = f }
-                    }
                     .accessibilityElement(children: .combine)
-                    .accessibilityAction(named: Text("Remove friend")) { removing = f }
+                    GlyphButton(text: Text("Remove \(f.username)"), .close) { removing = f }
                 }
+                .panel(padding: 8)
             }
         }
         .task { if !model.loaded { await model.load() } }

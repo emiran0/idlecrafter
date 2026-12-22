@@ -17,10 +17,10 @@ struct NewPasswordField: View {
 
     var body: some View {
         if suggestsStrongPasswords {
-            SecureField(title, text: $text)
+            SecureField(title, text: $text, prompt: Text(title).foregroundStyle(Palette.placeholder))
                 .textContentType(.newPassword)
         } else {
-            TextField(title, text: $text)
+            TextField(title, text: $text, prompt: Text(title).foregroundStyle(Palette.placeholder))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
         }
@@ -51,26 +51,19 @@ public struct AuthFlowView: View {
     }
 }
 
+/// A pushed form: the usual header with a column of fields.
 private struct FormScreen<Content: View>: View {
     let title: LocalizedStringKey
     @ViewBuilder let content: Content
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(title)
-                    .font(Typography.display(30))
-                    .foregroundStyle(Palette.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.bottom, 8)
-                content
-            }
-            .padding(24)
-            .frame(maxWidth: 480)
-            .frame(maxWidth: .infinity)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .background(Palette.surface.ignoresSafeArea())
+        GameScreen(Text(title), back: true, spacing: 14) { content.formColumn() }
+    }
+}
+
+extension View {
+    fileprivate func formColumn() -> some View {
+        frame(maxWidth: 480).frame(maxWidth: .infinity)
     }
 }
 
@@ -78,18 +71,34 @@ struct LoginView: View {
     @Bindable var model: AuthModel
 
     var body: some View {
-        FormScreen(title: "IdleCrafter") {
+        GameScroll(spacing: 14) {
+            VStack(spacing: -26) {
+                SceneView(key: nil, ambience: .embers)
+                    .frame(height: 210)
+                    .padding(4)
+                    .panel(padding: 0)
+                Text("IdleCrafter")
+                    .font(Typography.display(38, relativeTo: .largeTitle))
+                    .foregroundStyle(Palette.accentLight)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 8)
+                    .plate(.iron, step: 3)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .padding(.bottom, 8)
             if model.didResetPassword {
                 NoticeBanner("Password changed. Log in with your new password.")
             }
-            TextField("Email or username", text: $model.identifier)
+            TextField("Email or username", text: $model.identifier, prompt: Text("Email or username").foregroundStyle(Palette.placeholder))
                 .textContentType(.username)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.next)
                 .fieldStyle()
                 .accessibilityIdentifier("login.identifier")
-            SecureField("Password", text: $model.password)
+            SecureField("Password", text: $model.password, prompt: Text("Password").foregroundStyle(Palette.placeholder))
                 .textContentType(.password)
                 .submitLabel(.go)
                 .onSubmit { Task { await model.logIn() } }
@@ -101,14 +110,19 @@ struct LoginView: View {
             }
             .disabled(!model.canLogIn)
             .accessibilityIdentifier("login.submit")
-            HStack {
-                Button("Forgot password?") { model.path.append(.forgot) }
-                Spacer()
-                Button("Create account") { model.path.append(.register) }
-                    .accessibilityIdentifier("login.register")
-            }
-            .font(.callout)
+            Button("Create account") { model.path.append(.register) }
+                .buttonStyle(.game(wide: true))
+                .accessibilityIdentifier("login.register")
+            Button("Forgot password?") { model.path.append(.forgot) }
+                .font(.game(.callout))
+                .foregroundStyle(Palette.accentLight)
+                .frame(maxWidth: .infinity, minHeight: 44)
         }
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
+        .background { PlankWall() }
+        .font(.game(.body))
+        .foregroundStyle(Palette.textPrimary)
         .toolbar(.hidden, for: .navigationBar)
     }
 }
@@ -118,16 +132,16 @@ struct RegisterView: View {
 
     var body: some View {
         FormScreen(title: "Create account") {
-            TextField("Username", text: $model.username)
+            TextField("Username", text: $model.username, prompt: Text("Username").foregroundStyle(Palette.placeholder))
                 .textContentType(.username)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .fieldStyle()
                 .accessibilityIdentifier("register.username")
             Text("3–20 characters: a–z, 0–9 and _")
-                .font(.footnote)
+                .font(.game(.footnote))
                 .foregroundStyle(Palette.textSecondary)
-            TextField("Email", text: $model.email)
+            TextField("Email", text: $model.email, prompt: Text("Email").foregroundStyle(Palette.placeholder))
                 .textContentType(.emailAddress)
                 .keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never)
@@ -138,7 +152,7 @@ struct RegisterView: View {
                 .fieldStyle()
                 .accessibilityIdentifier("register.password")
             Text("At least 10 characters")
-                .font(.footnote)
+                .font(.game(.footnote))
                 .foregroundStyle(Palette.textSecondary)
             if let error = model.error { ErrorBanner(error) }
             PrimaryButton("Create account", isLoading: model.isBusy) {
@@ -146,7 +160,6 @@ struct RegisterView: View {
             }
             .accessibilityIdentifier("register.submit")
         }
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -157,7 +170,7 @@ struct ForgotPasswordView: View {
         FormScreen(title: "Reset password") {
             Text("We'll email you a 6-digit code.")
                 .foregroundStyle(Palette.textSecondary)
-            TextField("Email", text: $model.email)
+            TextField("Email", text: $model.email, prompt: Text("Email").foregroundStyle(Palette.placeholder))
                 .textContentType(.emailAddress)
                 .keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never)
@@ -168,7 +181,6 @@ struct ForgotPasswordView: View {
                 Task { await model.requestReset() }
             }
         }
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -179,7 +191,7 @@ struct ResetPasswordView: View {
         FormScreen(title: "New password") {
             Text("If an account exists for that email, a code is on its way.")
                 .foregroundStyle(Palette.textSecondary)
-            TextField("6-digit code", text: $model.code)
+            TextField("6-digit code", text: $model.code, prompt: Text("6-digit code").foregroundStyle(Palette.placeholder))
                 .textContentType(.oneTimeCode)
                 .keyboardType(.numberPad)
                 .fieldStyle()
@@ -190,7 +202,6 @@ struct ResetPasswordView: View {
                 Task { await model.resetPassword() }
             }
         }
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -205,30 +216,26 @@ public struct VerifyEmailView: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            FormScreen(title: "Verify your email") {
-                Text("Enter the 6-digit code we emailed you. You can play without it; the market and chat need it.")
-                    .foregroundStyle(Palette.textSecondary)
-                TextField("6-digit code", text: $model.code)
-                    .textContentType(.oneTimeCode)
-                    .keyboardType(.numberPad)
-                    .fieldStyle()
-                    .accessibilityIdentifier("verify.code")
-                if let error = model.error { ErrorBanner(error) }
-                if model.codeSent { NoticeBanner("A new code is on its way.") }
-                PrimaryButton("Verify", isLoading: model.isBusy) {
-                    Task { await model.verify() }
-                }
-                Button("Send a new code") { Task { await model.resend() } }
-                    .font(.callout)
-                    .disabled(model.isBusy)
+        GameScreen(Text("Verify your email"), spacing: 14) {
+            Button("Later", action: onDone)
+                .buttonStyle(.game())
+                .accessibilityIdentifier("verify.later")
+        } content: {
+            Text("Enter the 6-digit code we emailed you. You can play without it; the market and chat need it.")
+                .foregroundStyle(Palette.textSecondary)
+            TextField("6-digit code", text: $model.code, prompt: Text("6-digit code").foregroundStyle(Palette.placeholder))
+                .textContentType(.oneTimeCode)
+                .keyboardType(.numberPad)
+                .fieldStyle()
+                .accessibilityIdentifier("verify.code")
+            if let error = model.error { ErrorBanner(error) }
+            if model.codeSent { NoticeBanner("A new code is on its way.") }
+            PrimaryButton("Verify", isLoading: model.isBusy) {
+                Task { await model.verify() }
             }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Later", action: onDone)
-                        .accessibilityIdentifier("verify.later")
-                }
-            }
+            Button("Send a new code") { Task { await model.resend() } }
+                .buttonStyle(.game(wide: true))
+                .disabled(model.isBusy)
         }
         .onChange(of: model.verified) { if model.verified { onDone() } }
     }

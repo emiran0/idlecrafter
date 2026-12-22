@@ -29,17 +29,16 @@ pub fn content_version(sources: &Sources) -> String {
     hex(&h.finalize())
 }
 
-/// `icon key → first 16 hex chars of the file's SHA-256`. Icons are served at
-/// `/assets/<hash>.png` with immutable caching (D13).
-pub fn icon_manifest(content: &Content, sources: &Sources) -> BTreeMap<String, String> {
+/// `icon or scene key → first 16 hex chars of the file's SHA-256`. Images are served at
+/// `/assets/<hash>.png` with immutable caching (D13, D57).
+pub fn image_manifest(content: &Content, sources: &Sources) -> BTreeMap<String, String> {
     content
-        .icons
-        .iter()
+        .images()
         .filter_map(|(key, path)| {
             let bytes = sources.files.get(path)?;
             let mut digest = hex(&Sha256::digest(bytes));
             digest.truncate(16);
-            Some((key.clone(), digest))
+            Some((key.to_owned(), digest))
         })
         .collect()
 }
@@ -54,6 +53,8 @@ mod tests {
         s.insert("config.toml", "a = 1");
         let v1 = content_version(&s);
         s.insert("assets/icons/_preview.png", "x");
+        s.insert("assets/scenes/_preview.png", "x");
+        s.insert("assets/art.toml", "source of the rendered files");
         s.insert("CLAUDE.md", "docs");
         s.insert("items/README.md", "docs");
         s.insert("notes.txt", "stray");

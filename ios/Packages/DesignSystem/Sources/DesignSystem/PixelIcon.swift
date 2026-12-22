@@ -39,8 +39,8 @@ public struct PixelIcon: View {
             if let image {
                 Image(uiImage: image).resizable().interpolation(.none)
             } else {
-                RoundedRectangle(cornerRadius: size / 8)
-                    .fill(Palette.textSecondary.opacity(0.15))
+                NotchedRect(step: size / 16)
+                    .fill(Palette.textSecondary.opacity(0.12))
             }
         }
         .frame(width: size, height: size)

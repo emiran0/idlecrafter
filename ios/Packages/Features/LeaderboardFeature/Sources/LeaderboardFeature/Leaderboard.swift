@@ -122,44 +122,49 @@ public struct LeaderboardView: View {
     }
 
     public var body: some View {
-        List {
+        GameScroll(spacing: 10) {
             if let e = model.error { ErrorBanner(e) }
             if let me = model.me {
-                Section("You") {
-                    HStack {
-                        Text(verbatim: "#\(me.rank)").font(.headline.monospacedDigit())
-                        Text("of \(Format.number(me.players)) players").foregroundStyle(Palette.textSecondary)
-                        Spacer()
-                        Text("Level \(me.totalLevel)").font(.callout)
+                HStack(spacing: 12) {
+                    GlyphIcon(.trophy, size: 32)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: "#\(me.rank)").font(.digits(.title2)).foregroundStyle(Palette.energy)
+                        Text("of \(Format.number(me.players)) players").font(.game(.caption)).foregroundStyle(Palette.textSecondary)
                     }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("leaderboard.me")
+                    Spacer(minLength: 0)
+                    Text("Level \(me.totalLevel)").font(.digits(.callout))
+                }
+                .panel(.lit)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("leaderboard.me")
+            }
+            SectionPlate("Top players")
+            if !model.loaded && model.error == nil { LoadingRows() }
+            ForEach(model.entries, id: \.userId) { e in
+                let mine = e.userId.lowercased() == myUserID?.lowercased()
+                HStack(spacing: 12) {
+                    Text(verbatim: "\(e.rank)")
+                        .font(.digits(e.rank <= 3 ? .title3 : .callout))
+                        .foregroundStyle(e.rank <= 3 ? Palette.energy : Palette.textSecondary)
+                        .frame(minWidth: 40, minHeight: 36)
+                        .plate(e.rank <= 3 ? .iron : .well)
+                    Text(verbatim: e.username)
+                        .font(Typography.display(16, relativeTo: .headline))
+                        .foregroundStyle(mine ? Palette.accentLight : Palette.textPrimary)
+                    Spacer(minLength: 0)
+                    VStack(alignment: .trailing) {
+                        Text("Level \(e.totalLevel)").font(.digits(.callout))
+                        Text("\(Format.number(e.totalXp, compact: true)) XP").font(.game(.caption)).foregroundStyle(Palette.textSecondary)
+                    }
+                }
+                .panel(padding: 8)
+                .accessibilityElement(children: .combine)
+                .task {
+                    if e.userId == model.entries.last?.userId { await model.loadMore() }
                 }
             }
-            Section("Top players") {
-                if !model.loaded && model.error == nil { LoadingRows() }
-                ForEach(model.entries, id: \.userId) { e in
-                    HStack(spacing: 12) {
-                        Text(verbatim: "\(e.rank)")
-                            .font(.headline.monospacedDigit())
-                            .frame(minWidth: 36, alignment: .trailing)
-                            .foregroundStyle(e.rank <= 3 ? Palette.energy : Palette.textSecondary)
-                        Text(verbatim: e.username)
-                            .fontWeight(e.userId.lowercased() == myUserID?.lowercased() ? .bold : .regular)
-                        Spacer()
-                        VStack(alignment: .trailing) {
-                            Text("Level \(e.totalLevel)").font(.callout)
-                            Text("\(Format.number(e.totalXp, compact: true)) XP").font(.caption).foregroundStyle(Palette.textSecondary)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                    .task {
-                        if e.userId == model.entries.last?.userId { await model.loadMore() }
-                    }
-                }
-                if model.hasMore {
-                    ProgressView().frame(maxWidth: .infinity)
-                }
+            if model.hasMore {
+                WorkingDots(color: Palette.accent).frame(maxWidth: .infinity)
             }
         }
         // Every time it appears: stale after `maxAge` (the server's cache window).

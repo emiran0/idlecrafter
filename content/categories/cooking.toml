@@ -5,4 +5,6 @@
 key = "cooking"
 name = "Cooking"
 icon = "category.cooking"
+scene = "scene.kitchen"
+ambience = "steam"
 level_curve = { kind = "geometric", first = 1000, ratio = 3.0, max_level = 10 }

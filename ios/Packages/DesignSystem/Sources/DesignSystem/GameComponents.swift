@@ -252,6 +252,34 @@ public struct TimedProgressBar: View {
     }
 }
 
+/// "Batch done in 16:20": a quiet line under a craft, ticking by itself like the other
+/// countdowns (`Format.countdown`). `end` is server time, `skew` server minus device time.
+public struct TimeLeftLine: View {
+    let label: Text
+    let end: Date
+    let skew: TimeInterval
+
+    public init(_ label: Text, end: Date, skew: TimeInterval) {
+        self.label = label
+        self.end = end
+        self.skew = skew
+    }
+
+    public var body: some View {
+        let now = Date()
+        let local = end.addingTimeInterval(-skew - Format.countdownShift)
+        HStack(spacing: 8) {
+            label.font(.game(.caption))
+            Spacer(minLength: 0)
+            Text(timerInterval: now...max(local, now), countsDown: true)
+                .font(.digits(.caption))
+                .multilineTextAlignment(.trailing)
+        }
+        .foregroundStyle(Palette.textSecondary)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// A category's level and its XP bar.
 public struct XPBar: View {
     let level: Int

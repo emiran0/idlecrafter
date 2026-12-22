@@ -187,6 +187,9 @@
     "Back" : {
 
     },
+    "Batch done in" : {
+
+    },
     "Battle" : {
 
     },
@@ -1184,12 +1187,18 @@
 
     },
     "Waiting" : {
+      "extractionState" : "stale"
+    },
+    "Waiting · takes %@" : {
 
     },
     "We'll email you a 6-digit code." : {
 
     },
     "What this skill produces shows up here." : {
+
+    },
+    "Whole queue done in" : {
 
     },
     "Win fights in %@ (%@)" : {

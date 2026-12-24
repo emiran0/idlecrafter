@@ -339,11 +339,10 @@ Writes every icon and scene as `<hash>.png` (the names the API serves) and remov
 
 ## 5. Balance simulator (`cargo run -p content -- simulate [--days 7] [--seed 1] [--step-secs 60] [--dir <path>]`)
 
-- Runs a scripted, greedy player bot (`backend/crates/content/src/sim.rs`) through the content for N simulated days using the real `domain` engine (`Content::rules()`, D25). Use `--release`: a week takes a few seconds.
-- Every `--step-secs` the bot settles, claims every ready quest, works on the goals of every open quest, enables tools, crafts and tiers up every piece of equipment it can afford, wears its best gear, keeps stations queued, eats meals when a fight needs energy, fights at the hardest difficulty it wins at least half the time, and quick-sells items nothing uses.
-- Reports each claimed quest with its group and time (and the quests still open), time to each category level, gold at the end of each day, gold earned by source and spent by sink, and the energy budget (meals eaten, energy restored/wasted/spent, fights won/lost). The output is deterministic for a seed.
-- The market isn't simulated yet (Phase 7), so market fees don't appear.
-- In CI on content PRs, the `balance diff` job shows a **before/after diff** of the report in the job summary. That's how you judge a patch.
+- A scripted greedy bot (`backend/crates/content/src/sim.rs`) plays the content for N simulated days on the real engine. It claims ready quests, works on open ones, crafts, upgrades, cooks, fights at the hardest difficulty it wins at least half the time, and sells what nothing uses. Use `--release`.
+- It reports when each quest and category level was reached, gold per day by source and sink, and the energy budget. The same seed gives the same output.
+- It doesn't trade on the market, so market fees don't appear.
+- Content PRs show a **before/after diff** of the report in the CI job summary (`balance diff`). That's how you judge a patch.
 - `backend/crates/content/tests/engine.rs` fails if the bot can't claim the tutorial (main 001–015) within one simulated day.
 
 ### 5.1 Adding a quest objective kind (a new quest mechanic)
@@ -355,25 +354,17 @@ Writes every icon and scene as `<hash>.png` (the names the API serves) and remov
 
 ## 6. Patching workflow (buff, nerf, new content)
 
-1. Edit TOML (and add icons).
-2. Run `content check` and `content simulate`, and read the diff.
-3. Open a PR. CI validates and posts the balance diff.
-4. Merge and deploy. The server loads the new `content_version`. Running jobs keep their snapshot, and new actions use the new rules.
-5. Patch notes: run `cargo run -p content -- changelog <old_tag> <new_tag>`.
-6. To remove something, set `deprecated = true`, never delete it. Players keep the item and can sell it, but nothing new produces it.
+1. Edit TOML and add icons (§7).
+2. Run `content check` and `content simulate`, and compare the report with the one from before.
+3. Open a PR; CI validates and posts the balance diff.
+4. Release. The server loads the new `content_version`; running jobs keep their snapshot, new actions use the new rules.
+
+To remove something, set `deprecated = true`, never delete it. Players keep the item and can sell it, but nothing new produces it.
 
 ## 7. Icons and scenes
 
-- `content/assets/icons/<icon_key>.png`, 32×32 PNG, transparent background. The style rules are in `DESIGN_UI.md`.
-- Scenes are 96×48 PNGs in `content/assets/scenes/<scene_key>.png`.
-- The art is described as text in `content/assets/art.toml`: materials, shapes, and which key uses which (DESIGN_UI §3). `cargo run -p gen-icons -- --redraw` renders every key listed there again; without `--redraw` only missing files are drawn. A key that is not listed is never overwritten, so hand-drawn art always wins.
-- A key with neither a file nor a line in `art.toml` gets a deterministic placeholder. Its silhouette comes from the entry type (equipment kind and slot, tool name, item tags, monster, biome, category, achievement) and the colour from a stable hash of the key. It also rewrites the `_preview.png` contact sheets.
-- The build hashes each file and serves it at `/assets/<sha256-16>.png`. The content bundle's `icons` maps every icon and scene key to its URL (`content::image_manifest`).
-- `content_version` is the SHA-256 of every content file, icon and scene (sorted by path). Docs (`*.md`), `art.toml`, generated previews and stray files don't count, so editing a README never forces clients to re-download content.
-
-## 8. Legacy conversion (`cargo run -p csv2toml`)
-
-- Converts the old prototype's CSVs in `tools/csv2toml/legacy/` into `content/`. Renames, text fixes, tags and dropped entries live in `tools/csv2toml/legacy_map.toml` (D24).
-- It's a **one-shot bootstrap**: it never overwrites an existing file (unless `--force`), and the converted files are hand-maintained afterwards. `--out <dir>` writes elsewhere, `--dry-run` only lists files.
-- An unknown item reference or a category that isn't a plain lowercase name stops the conversion with an error (add a rename to the map); nothing is silently dropped.
-- Rules: rows sharing (station, tier, output) become one multi-input recipe; tool tiers without legacy outputs inherit the lower tier's outputs; each output chance is the item's legacy probability × the tier's `ProbabilityBoost` (max 1.0); `tick_seconds = 5`; gold values are rounded to integers.
+- Icons are 32×32 transparent PNGs in `content/assets/icons/<icon_key>.png`, scenes 96×48 in `content/assets/scenes/<scene_key>.png`. Style rules: DESIGN_UI §3.
+- They are drawn from text in `content/assets/art.toml`. `cargo run -p gen-icons` draws missing files; `-- --redraw` draws every key listed there again. Keys that aren't listed are never overwritten, so hand-drawn art wins.
+- A key with neither a file nor a line gets a deterministic placeholder shaped by its kind.
+- The server serves each file at `/assets/<sha256-16>.png`; the bundle's `icons` maps keys to URLs.
+- `content_version` is the SHA-256 of every content file, icon and scene. Docs, `art.toml` and previews don't count.

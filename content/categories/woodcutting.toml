@@ -1,6 +1,3 @@
-# Converted from the legacy prototype's CSVs by tools/csv2toml (see legacy_map.toml).
-# Hand-maintained from here on: edit freely, and comment why numbers change.
-
 [category]
 key = "woodcutting"
 name = "Woodcutting"

@@ -19,7 +19,7 @@ Read this before touching auth, anything economic (gold, items, market), chat, o
 
 - **Register**: username `^[a-z0-9_]{3,20}$` (case-insensitive unique, no `@`), valid email, password 10–128 chars checked against a small common-password list. Usernames on a reserved list (`admin`, `system`, …) are rejected.
 - **Login**: `identifier` + `password`. If the identifier contains `@` it's treated as an email, otherwise as a username. The error is always `invalid_credentials`. The server runs a dummy Argon2 verify when the user doesn't exist, so timing doesn't reveal accounts.
-- **Throttling** (D32, values in `api::core::config::Limits`): unauthenticated auth endpoints 10/min per IP; login 5/min per identifier, and after 10 failures from one IP each further failure locks that identifier for that IP for 2 s, 4 s, 8 s … up to 15 min (forgotten after a quiet day); 200 created accounts/hour server-wide (failed attempts don't count); refresh 30/min per IP; authenticated endpoints 120/min per user; dev-only `/assets` 600/min per IP; WebSocket upgrades 60/min per IP; chat 5 messages per 10 s per user (plus at most 30 socket frames per 10 s). Password checks on `/me/password` and `DELETE /me` use the same backoff per user. Argon2 runs at most 4 at a time. Limited requests get `429 rate_limited` with `Retry-After`.
+- **Throttling** (D32, values in `api::core::config::Limits`): unauthenticated auth endpoints 10/min per IP; login 5/min per identifier, and after 10 failures from one IP each further failure locks that identifier for that IP for 2 s, 4 s, 8 s … up to 15 min (forgotten after a quiet day); 200 created accounts/hour server-wide (failed attempts don't count); refresh 30/min per IP; authenticated endpoints 120/min per user; `/assets` 600/min per IP; WebSocket upgrades 60/min per IP; chat 5 messages per 10 s per user (plus at most 30 socket frames per 10 s). Password checks on `/me/password` and `DELETE /me` use the same backoff per user. Argon2 runs at most 4 at a time. Limited requests get `429 rate_limited` with `Retry-After`.
 - **Tokens**: 32 bytes from the OS random generator, base64url. Only SHA-256 hashes are stored. Access token lasts about 1 h, refresh token 30 days.
 - **Refresh rotation**: each refresh issues a new pair and marks the old refresh token rotated. If a rotated token is presented again, the whole family is revoked (theft detection).
 - **Logout** revokes the session. **Logout-all**, **password change** and **password reset** revoke every session (password change then returns a fresh pair, D34).
@@ -47,8 +47,8 @@ Read this before touching auth, anything economic (gold, items, market), chat, o
 - No CORS: the API is mobile-only for now. Add a strict allowlist when a web client arrives.
 - Containers are distroless, non-root, with a read-only root filesystem, `no-new-privileges`, and memory and CPU limits.
 - Secrets come from env files with mode 600 on the host, or Docker secrets, never from git or images. `.env.example` lists names only.
-- CI runs gitleaks, cargo-deny (advisories, licenses, bans) and cargo-audit. Renovate keeps dependencies updated. The API image is scanned with Trivy before it is published, and the published image weekly.
-- **Deploy access** (D52, INFRA §4): CI joins the tailnet only for the deploy job, as an ephemeral `tag:ci` node authenticated by GitHub OIDC (no stored Tailscale secret). The tailnet policy lets `tag:ci` reach TCP 22 on the two deploy hosts' Tailscale IPs and TCP 443 on the staging sidecar (the smoke test), nothing else (the hosts themselves stay untagged, so their existing access is unchanged; the default allow-all rule is replaced by explicit grants with policy tests). Each host has its own deploy key, pinned by `authorized_keys` to `deploy.sh` (`deploy <validated tag>`, `rollback`, `status`; no PTY or forwarding), and host keys are pinned in `known_hosts`. A leaked key or workflow can redeploy a published release, nothing more. Prod needs the owner's approval in the `production` environment.
+- CI runs gitleaks, cargo-deny (advisories, licenses, bans) and cargo-audit. Dependencies are updated by hand. The API image is scanned with Trivy before it is published, and the published image weekly.
+- **Deploy access** (D52): CI joins the tailnet only for the deploy job, as an ephemeral `tag:ci` node authenticated by GitHub OIDC (no stored Tailscale secret). It reaches TCP 22 on the two deploy hosts and TCP 443 on the staging sidecar, nothing else. Each host has its own deploy key, pinned to `deploy.sh` (`deploy <validated tag>`, `rollback`, `status`; no PTY or forwarding), and host keys are pinned. A leaked key or workflow can redeploy a published release, nothing more. Prod needs the owner's approval.
 - The `deploy` user is in the `docker` group (root-equivalent); only the forced-command key may log in as it from CI. The Dozzle agent mounts the Docker socket read-only and listens only on the VPS's tailnet address (reachable from the owner's own devices, not from CI).
 - Backups are encrypted (restic) and sent to an **append-only** REST server, so the VPS can't delete them; retention runs on the home Docker LXC that hosts the REST server. Restores are tested monthly into a scratch database (`INFRA.md` §5).
 
@@ -97,13 +97,12 @@ Read this before touching auth, anything economic (gold, items, market), chat, o
 
 ## 6. Incident basics
 
-- `admin-cli` (INFRA §8) can: show a user, revoke their sessions, ban, mute or freeze their market access (timed or permanent) and lift it, work the chat report queue (dismiss, remove the message), grant or revoke gold, items and instances, reverse a market trade, and send a test mail. Every write is audited (`audit_log.action = 'admin.<action>'`) and is a dry run unless `--yes`.
-- First response to a compromised account: `sanction add <user> ban --for 1d --reason …` (revokes everything at once), then investigate `audit_log` by `user_id` and `request_id`.
-- Logs keep a `request_id` on every line so actions can be traced end to end.
+- Tool: `admin-cli` (commands in INFRA §8). Every write is audited as `admin.<action>` and is a dry run unless `--yes`.
+- Compromised account: `sanction add <user> ban --for 1d --reason …` revokes everything at once. Then investigate `audit_log` by `user_id` and `request_id`, which is also on every log line.
 
 ## 7. Review log
 
-| Date | Scope | Findings | Status |
-|---|---|---|---|
-| 2026-12-08 | Phase 11: whole backend against §5 (auth and sessions, client IP and `X-Forwarded-For`, email codes, account deletion, market, gameplay pipeline, chat and realtime, assets, middleware), then `/security-review` of the Phase 11 changes (sanctions, `admin-cli`, `Action::Adjust`, trade reversal, Dockerfile, load tools) | No high or critical findings. Low: WS ticket redemption didn't check bans (a ban also revokes sessions, so narrow); load-tool cleanup deleted by username prefix, which a real player could share. Accepted: forgot-password takes longer for an existing email (registration already reveals taken emails); `audit_log` has no retention yet | Both lows fixed with tests (ban check in `ws_tickets::consume`; cleanup also needs the tools' placeholder password hash) |
-| 2026-12-22 | `/security-review` of the Workshop UI (D56–D58) and Sign in with Apple (D59: identity token checks, nonce, connecting by email, accounts without a password, deletion and revocation, key handling) | No high or medium findings | — |
+| Date | Scope | Result |
+|---|---|---|
+| 2026-12-08 | Whole backend, then sanctions, `admin-cli`, trade reversal, Dockerfile, load tools | Nothing high or critical; two low findings fixed with tests. Accepted: forgot-password takes longer for an existing email (registration already reveals taken emails) |
+| 2026-12-22 | Workshop UI, Sign in with Apple | Nothing high or medium |

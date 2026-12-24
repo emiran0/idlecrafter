@@ -1,4 +1,4 @@
-//! Levels and XP: the single implementation of total level and total XP (LEGACY bug 13).
+//! Levels and XP: the single implementation of total level and total XP.
 
 use std::collections::BTreeMap;
 

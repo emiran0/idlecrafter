@@ -38,7 +38,7 @@ max_len = 300                 # D10; the database column holds at most 300
 max_mutes = 500
 history_page_max = 100
 
-# LEGACY parity: the player tool + 10 stone. The stone is exactly one pickaxe (main.001).
+# The player tool + 10 stone. The stone is exactly one pickaxe (main.001).
 [starting_kit]
 gold = 10
 energy = 50                   # ten forest fights before the first meal is needed

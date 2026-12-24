@@ -15,6 +15,5 @@ Read first: `../docs/CONTENT.md` (schemas, conventions, validation) and `../docs
 ```bash
 cargo run -p content -- check
 cargo run -p content -- simulate --days 30
-cargo run -p content -- changelog <old_tag> <new_tag>
 cargo run -p gen-icons -- --redraw
 ```

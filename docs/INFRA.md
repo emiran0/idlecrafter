@@ -8,13 +8,13 @@
 | Staging | Home Proxmox → Docker LXC (Portainer shows the stack as external) | `https://idlecrafter-staging.<tailnet>.ts.net` (Tailscale sidecar, tailnet only) | `log` |
 | Prod | netcup VPS `rezflix-relay` (2 vCPU, 4 GB RAM, 100 GB SSD, x86_64) behind the existing Caddy container | `https://idlecrafter.rezflixtv.com` (temporary, D54) | `smtp` (Resend, D51) |
 
-Prod is public at `idlecrafter.rezflixtv.com` (D54), a subdomain of the owner's existing domain until the game has its own. First-time setup: §10.
+First-time setup and everyday operation: §10.
 
 ## 2. Containers
 
-- `backend/Dockerfile` (in since Phase 11, D48; build from the repo root: `docker build -f backend/Dockerfile .`): multi-stage, on Debian 13 (D53). A `rust:<version>-slim-trixie` builder with cargo-chef for cached dependency layers builds a release binary, which goes into `gcr.io/distroless/cc-debian13:nonroot`. Builder and runtime move between Debian releases together, so the binary always matches the runtime's glibc. Content and icons are copied to `/app/content`. The healthcheck is the binary's own `api healthcheck` subcommand (distroless has no curl). The image also carries `/app/admin-cli` (§8).
-- Runtime flags: `read_only: true`, `tmpfs: /tmp`, `security_opt: no-new-privileges`, `user: nonroot`, `mem_limit` (API 512 MB), `ulimits: nofile: 65536` (Docker's default 1024 runs out near 1k sockets and the API stops accepting; found by the Phase 11 load test).
-- Images are published to GHCR as `ghcr.io/emiran0/idlecrafter-api` (public; linux/amd64), tagged with the release tag, `sha-<12 hex>` and `latest` (the weekly scan's target; hosts never deploy `latest`). Hosts pull without credentials (D52).
+- `backend/Dockerfile` (build from the repo root): cargo-chef builder on Debian 13, runtime `distroless/cc-debian13:nonroot` (D53). Move both between Debian releases together, so the glibc matches. Content and icons are in `/app/content`, the operator CLI is `/app/admin-cli`, and the healthcheck is the binary's own `api healthcheck` (distroless has no curl).
+- Runtime: read-only root filesystem, `tmpfs: /tmp`, `no-new-privileges`, non-root, 512 MB for the API, and `nofile: 65536` (Docker's default of 1024 stops the API near 1,000 sockets).
+- Published to public GHCR as `ghcr.io/emiran0/idlecrafter-api`, tagged with the release, `sha-<12 hex>` and `latest`. Hosts never deploy `latest`; it is only what the weekly scan checks.
 
 ## 3. Compose layout (`deploy/`)
 
@@ -32,32 +32,19 @@ deploy/
 ├── backup/                # backup, prune and restore-drill scripts, systemd units, RESTORE_LOG.md
 ├── vps/                   # Dozzle agent and the health push to Uptime Kuma
 ├── home/compose.yml       # home Docker LXC, next to staging: restic REST server + Dozzle UI
-└── README.md              # first-time setup (§10)
+└── README.md              # the runbook (§10)
 ```
 On each host the stack lives in `/opt/idlecrafter` (`compose.yml`, `.env` with mode 600, `deploy.sh`).
 
 ### Prod on the VPS
-- `api` and `postgres` sit on an internal network. `api` also joins the existing Caddy container's network `caddy_default` under the alias `idlecrafter-api` (so another stack's `api` can't collide). **No ports are published.**
-- The API serves the icons itself (`SERVE_ASSETS=true`, immutable cache headers; D52); Caddy proxies everything:
-  ```
-  idlecrafter.rezflixtv.com {
-      encode zstd gzip
-      header Strict-Transport-Security "max-age=31536000; includeSubDomains"
-      reverse_proxy idlecrafter-api:8080
-      tls {
-          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
-          resolvers 1.1.1.1
-      }
-  }
-  ```
-  WebSocket upgrades pass through `reverse_proxy` automatically.
-- `TRUSTED_PROXIES` is set to the `caddy_default` subnet.
-- Postgres tuning for 4 GB (shared with Caddy and other containers), in `postgres/postgresql.conf`: `shared_buffers=768MB`, `effective_cache_size=2GB`, `work_mem=8MB`, `maintenance_work_mem=128MB`, `max_connections=50`. The API pool uses 20 connections.
-- Docker log rotation (`json-file`, 5 × 20 MB) on every service.
+- `api` and `postgres` sit on an internal network. `api` also joins the existing Caddy's `caddy_default` network as `idlecrafter-api`. **No ports are published.** Caddy proxies everything, WebSockets included (`caddy/idlecrafter.caddy`); the API serves the icons itself (`SERVE_ASSETS=true`, immutable cache headers).
+- `TRUSTED_PROXIES` is the `caddy_default` subnet.
+- Postgres is tuned for the shared 4 GB box in `postgres/postgresql.conf`; the API pool uses 20 of its 50 connections.
+- Docker rotates logs on every service (5 × 20 MB).
 
 ### Staging on Proxmox
-- Same images, own database, `MAILER=log`. A Tailscale sidecar container (userspace networking, tagged `tag:staging`) gives the stack its own tailnet name `idlecrafter-staging` and a valid HTTPS certificate, and proxies to the API (`tailscale/serve.json`). Nothing is published on the LXC. The stack network has a fixed subnet so `TRUSTED_PROXIES` names the sidecar.
-- Your iPhone on the tailnet uses the Staging build config (`API_BASE_URL` in `Overrides.xcconfig`).
+- Same image, own database, `MAILER=log`. A Tailscale sidecar (`tag:staging`) gives the stack its tailnet name and HTTPS certificate and proxies to the API. Nothing is published on the LXC. The stack network has a fixed subnet, so `TRUSTED_PROXIES` can name the sidecar.
+- A phone on the tailnet uses the `IdleCrafter (Staging)` scheme.
 
 ## 4. CI/CD (GitHub Actions)
 
@@ -69,51 +56,34 @@ On each host the stack lives in `/opt/idlecrafter` (`compose.yml`, `.env` with m
 | `security` | PR + weekly | gitleaks, Trivy image scan |
 | `release` | tag `v*` | build the image (linux/amd64), **Trivy image scan** (HIGH/CRITICAL fail the release), then push to GHCR; deploy staging, smoke `/readyz`; prod waits for **manual approval** (GitHub environment `production`), then deploys the same way |
 
-How a deploy reaches a host (D52): the job joins the tailnet as an **ephemeral** node tagged `tag:ci`, authenticated with GitHub's OIDC token (Tailscale workload identity: no Tailscale secret is stored). The tailnet policy lets `tag:ci` reach **only TCP 22** on the two deploy hosts' Tailscale IPs and TCP 443 on the staging sidecar (for the smoke test) (the VPS and the Docker LXC stay untagged, owner devices). The job SSHes as `deploy` with a per-host key whose `authorized_keys` entry forces `deploy.sh`, which accepts only `deploy <tag>`, `rollback` and `status`. `deploy.sh` pulls, recreates the stack (migrations run at API startup), waits for the container to be healthy, runs `api healthcheck` inside it, and on any failure brings the previous tag back and fails the job. It logs to `deploy.log` on the host. Because the API tolerates migrations newer than itself, that rollback still starts after a migrating release, as long as migrations stay backward compatible for one release (BACKEND §5).
-
-GitHub environments (`staging`, `production`: tag rule `v*`, required reviewer on production) hold the deploy key (secret) and the host name, `known_hosts` and staging URL (variables); the Tailscale OIDC client id and audience are repository variables (not secrets). Nothing is in the repo. The weekly `security` run also rescans the published `latest` image.
+How a deploy reaches a host (D52): the job joins the tailnet as an ephemeral `tag:ci` node, authenticated with GitHub's OIDC token, and SSHes as `deploy` with a per-host key that can only run `deploy.sh` (`deploy <tag>`, `rollback`, `status`). The script pulls, recreates the stack (migrations run at API startup), waits until it is healthy, and otherwise brings the previous tag back and fails the job. That rollback works because the API tolerates newer migrations, as long as they stay backward compatible for one release (BACKEND §5). Access rules: SECURITY §4. Secrets and variables: runbook 7.3.
 
 ## 5. Backups and restore
 
-- **Nightly** (03:30, systemd timer on the VPS): `pg_dump -Fc` to a temp file, then into restic on the **REST server** on the home Docker LXC (next to staging) over Tailscale. The REST server runs **append-only** with private repos, so the VPS can add snapshots but never delete them; retention (7 daily, 4 weekly, 6 monthly) and pruning run weekly on the home server (`backup/prune.sh`). The repository is encrypted (`RESTIC_PASSWORD`, also kept offline). A successful run pings an Uptime Kuma push monitor.
-- **Optional later**: WAL archiving (e.g. pgBackRest) for point-in-time recovery once there are real players.
-- **Monthly restore drill** (`backup/restore-drill.sh` on the staging host): restores the latest snapshot into a scratch database `restore_drill` on staging Postgres, checks every migration applied and the core tables readable, compares the migration version with staging, drops it, and prints a line for `deploy/backup/RESTORE_LOG.md`. Staging's own data is never replaced.
-- The VPS provider's snapshots are an extra layer, not the main backup.
+- **Nightly** (03:30, on the VPS): `pg_dump` to a file, then restic to the REST server on the home Docker LXC over Tailscale. It is **append-only**, so the VPS can add snapshots but never delete them. Pruning runs weekly at home: 7 daily, 4 weekly, 6 monthly. The repository is encrypted; its password is also kept offline.
+- **Monthly restore drill** into a scratch database on staging, recorded in `deploy/backup/RESTORE_LOG.md` (runbook §5). Restoring prod for real: runbook 8.3.
+- The VPS provider's snapshots are an extra layer, not the backup. WAL archiving is worth adding once losing a day of progress would hurt real players.
 
 ## 6. Monitoring
 
-- **Uptime Kuma** (Raspberry Pi; optional, set up later): staging `/readyz` over the tailnet; prod through a **push monitor** fed every minute by `vps/health-push.sh` (runs `api healthcheck` in the container), and/or an HTTP monitor on `https://idlecrafter.rezflixtv.com/healthz`; the nightly backup's push monitor. Alerts go to Kuma's notification channel.
-- **Beszel** (existing): CPU, memory and disk of both hosts; alert on disk over 80 %.
-- **Logs**: JSON to stdout, rotated by Docker, read in **Dozzle** on the home Docker LXC, which also shows the VPS through a Dozzle agent bound to the VPS's tailnet address (Docker socket read-only).
-- **Metrics**: deferred (D52). There is no Prometheus; `METRICS_ADDR` is parsed but nothing listens on it yet. Add a `/metrics` endpoint and a scraper when there is a need for request-level dashboards.
+- **Beszel**: CPU, memory and disk of both hosts; alert over 80 % disk.
+- **Logs**: JSON to stdout, read in **Dozzle** on the Docker LXC, which also shows the VPS through an agent on its tailnet address.
+- **Uptime Kuma**: not set up, so nothing alerts when prod is down (runbook §6).
+- **Metrics**: none (D52). `METRICS_ADDR` is parsed, but nothing listens on it.
 
 ## 7. Domain (temporary, D54), email (Resend, D51) and Sign in with Apple (D59)
 
-Built so that connecting them is configuration only:
-1. **Domain**: `idlecrafter.rezflixtv.com` until the game has its own (D54). Cloudflare A record to the VPS, **DNS only** (proxied, the API would see Cloudflare's IPs and the per-IP limits would lump players together); the Caddy block (`caddy/idlecrafter.caddy`) gets its certificate by Cloudflare DNS-01 like the owner's other sites; prod `.env` `PUBLIC_BASE_URL` (`ASSET_BASE_URL` follows it); `Prod.xcconfig`. Moving to another domain repeats these four steps (runbook 6.6).
-2. **Email** (Resend over SMTP, D51):
-   - In Resend: the sending domain is verified (SPF and DKIM records come from Resend's dashboard); turn **off** open and click tracking for it; create an API key with "sending access" only.
-   - DNS: add a DMARC record if the domain has none, e.g. TXT `_dmarc.<domain>` = `v=DMARC1; p=none;` (tighten to `quarantine` once reports look clean).
-   - Env (secrets file on the host, never committed):
-     ```
-     MAILER=smtp
-     SMTP_HOST=smtp.resend.com
-     SMTP_PORT=2465           # implicit TLS; the prod VPS blocks 25/465/587 (2587 = STARTTLS also works)
-     SMTP_USER=resend
-     SMTP_PASSWORD=re_...     # the API key
-     MAIL_FROM="IdleCrafter <noreply@rezflixtv.com>"
-     ```
-   - Check: `admin-cli --operator <you> --reason "mail check" mail test <address>` waits for the relay and prints its status code on failure. Code mails are sent in the background; failures are logged as `sending code failed` with the user id and the relay's status code (never the address).
-   - Free tier limits (3,000 a month, 100 a day): watch the Resend dashboard; moving to another provider is a change of the `SMTP_*` values only.
-   - Local check without sending real mail: run a mail catcher (e.g. Mailpit) on localhost and set `SMTP_HOST=localhost`, its port, and `SMTP_TLS=none`.
-3. **Sign in with Apple** (D59): `APPLE_CLIENT_ID` (the app's bundle id), `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` (the `.p8` text) in each host's `.env`; all four or none. Portal steps: runbook 6.7. The API calls `https://appleid.apple.com` (public keys about once a day, two calls when a connected account is deleted), so outgoing 443 must be open. The mail sender must be registered with Apple, or mails to players who hide their address are dropped.
+All three are configuration only; the steps are in the runbook.
+
+1. **Domain** (runbook §3): `idlecrafter.rezflixtv.com` until the game has its own. A Cloudflare A record, **DNS only**: proxied, every player would share Cloudflare's IPs in the rate limits. Moving means DNS, the Caddy block, `PUBLIC_BASE_URL` on prod and `Prod.xcconfig`. Installed apps keep calling the old address, so keep it running until nobody uses those builds.
+2. **Email**: Resend over SMTP. Open and click tracking stay **off**, the API key has "sending access" only, and the domain needs SPF, DKIM and DMARC records. The VPS blocks outgoing 25, 465 and 587, so prod uses port 2465. Limits of the free tier: 3,000 mails a month, 100 a day. Check with `admin-cli mail test <address>`; failures are logged as `sending code failed` with the relay's status code, never the address. To try it locally, run a mail catcher (e.g. Mailpit) with `SMTP_HOST=localhost` and `SMTP_TLS=none`.
+3. **Sign in with Apple** (runbook §4): four `APPLE_*` values per host, all or none. The API needs outgoing 443 to `appleid.apple.com`. The mail sender must be registered with Apple, or mails to players who hide their address are dropped.
 
 ## 8. Operator CLI (`admin-cli`)
 
-Run on the host, inside the API container, with the API's environment (D46): `docker compose exec api /app/admin-cli <command>`. The container has no `$USER`, so writes and `mail test` need `--operator <you>` (or `-e ADMIN_OPERATOR=<you>` on `exec`) as well as `--reason`. Locally: `cargo run -p admin-cli -- <command>` (debug builds read `.env`). `admin-cli help` lists everything. Shell access plus the database credentials are the trust boundary: there is no HTTP surface.
+On a host: `docker compose exec api /app/admin-cli <command>`. Locally: `cargo run -p admin-cli -- <command>`. There is no HTTP surface: shell access plus the database credentials are the trust boundary (D46).
 
-- Every write needs `--reason`, writes an `audit_log` row `admin.<action>` (operator, reason, details; request id `admin-<uuid>`) and is a **dry run** (executed, then rolled back, so refusals show) unless `--yes`. The operator name is `--operator`, else `$ADMIN_OPERATOR`, else `$USER`.
-- `<user>` is a username or a user id.
+Every write needs `--reason` and an operator (`--operator`, else `$ADMIN_OPERATOR`, else `$USER`, which the container doesn't have). It writes an `audit_log` row `admin.<action>` and is a **dry run** (executed, then rolled back, so refusals show) unless `--yes`. `<user>` is a username or a user id.
 
 | Command | Does |
 |---|---|
@@ -146,6 +116,6 @@ docker --context colima-vps compose -f deploy/compose.vps.yml down -v && colima 
 ```
 Dev and staging only: both tools write straight to the database. Their users carry a placeholder password hash, so cleanup never touches a real account. Results go in BACKEND §9.
 
-## 10. First-time setup
+## 10. Runbook
 
-`deploy/README.md` is the runbook: Tailscale (the Docker LXC joins the tailnet, tags `ci`/`staging`, the grants and policy tests, OIDC trust credential, the sidecar key), GitHub (deploy keys, `known_hosts`, repository variables, the two environments), the `deploy` user and forced-command key on each host, backups (REST server on the Docker LXC, nightly timer on the VPS, weekly prune, monthly drill), Dozzle, optional Uptime Kuma, and the first release. Its §7 lists every file, env variable, secret and port on each host and outside, everyday commands, and how to pause and resume a stack (7.8); §8 is troubleshooting (release workflow, sidecar, backups, hosts, database, password rotation).
+`deploy/README.md`: releasing, domain, Sign in with Apple, restore drill, what lives where on each host, everyday commands, pausing a stack, troubleshooting, and where to find the first-time setup.

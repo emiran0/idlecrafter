@@ -2,7 +2,7 @@
 # host's container logs. Listens only on the VPS's Tailscale address (your own devices can reach
 # it; CI can't). The Docker socket is mounted read-only.
 # On the VPS it is /opt/idlecrafter/ops/compose.yml, with TAILSCALE_IP=<100.x> in the .env next
-# to it (deploy/README.md §5.2):  cd /opt/idlecrafter/ops && sudo docker compose up -d
+# to it (deploy/README.md §7.1):  cd /opt/idlecrafter/ops && sudo docker compose up -d
 name: idlecrafter-ops
 
 services:

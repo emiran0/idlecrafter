@@ -57,7 +57,7 @@ public final class LeaderboardModel {
             meLoadedAt = loadedAt
             pageSize = max(p.entries.count, 1)
         } catch {
-            self.error = AppError(error).message
+            self.error = AppError(error).shown ?? self.error
         }
     }
 
@@ -107,7 +107,7 @@ public final class LeaderboardModel {
             entries += p.entries.filter { !seen.contains($0.userId) }
             next = p.next
         } catch {
-            self.error = AppError(error).message
+            self.error = AppError(error).shown ?? self.error
         }
     }
 }
@@ -171,6 +171,6 @@ public struct LeaderboardView: View {
         .task { await model.refreshIfStale() }
         .onAppear { model.setVisible(true) }
         .onDisappear { model.setVisible(false) }
-        .refreshable { await model.refresh() }
+        .pullToRefresh { await model.refresh() }
     }
 }

@@ -45,7 +45,6 @@ public struct QuestsView: View {
             if let snap = store.snapshot { Purse(snap.gold) }
             Button("Done", action: onDone).buttonStyle(.game())
         } content: {
-            if let error = runner.error { ErrorBanner(error) }
             if let snap = store.snapshot {
                 let sections = QuestsLogic.sections(snap, content: content)
                 if sections.isEmpty {
@@ -67,7 +66,8 @@ public struct QuestsView: View {
                 LoadingRows()
             }
         }
-        .refreshable { await store.sync() }
+        .pullToRefresh { await store.sync() }
+        .showsErrors(of: runner)
     }
 }
 

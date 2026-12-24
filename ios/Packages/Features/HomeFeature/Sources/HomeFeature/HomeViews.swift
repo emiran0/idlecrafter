@@ -58,6 +58,19 @@ public enum HomeLogic {
         public var id: Int64 { job.id }
     }
 
+    /// Kinds of producer with at least one piece switched on.
+    public static func benches(_ snapshot: PlayerSnapshot, content: ContentStore) -> [ProducerGroup] {
+        Producers.groups(snapshot, content: content).compactMap { g in
+            let on = g.pieces.filter(\.enabled)
+            return on.isEmpty ? nil : ProducerGroup(key: g.key, pieces: on)
+        }
+    }
+
+    /// Equipment still being crafted, soonest first.
+    public static func beingCrafted(_ snapshot: PlayerSnapshot, now: Date, limit: Int = 3) -> [InstanceView] {
+        snapshot.instances.filter { $0.readyAt > now }.sorted { ($0.readyAt, $0.id) < ($1.readyAt, $1.id) }.prefix(limit).map { $0 }
+    }
+
     /// Head jobs, soonest finish first.
     public static func runningJobs(_ snapshot: PlayerSnapshot, limit: Int = 3) -> [RunningJob] {
         snapshot.instances.compactMap { i in i.queue.first.map { RunningJob(station: i, job: $0) } }
@@ -90,7 +103,6 @@ public struct HomeView: View {
             } trailing: {
                 toolbar
             } content: {
-                if let error = runner.error { ErrorBanner(error) }
                 if let snap = store.snapshot {
                     StatusHeader(snapshot: snap, runner: runner)
                     FeaturedQuest(snapshot: snap, runner: runner, openQuests: routes.openQuests)
@@ -103,7 +115,8 @@ public struct HomeView: View {
                     LoadingRows()
                 }
             }
-            .refreshable { await store.sync() }
+            .pullToRefresh { await store.sync() }
+            .showsErrors(of: runner)
             .watchesProduction()
             .sheet(isPresented: $showRecent) { RecentView().gameSheet([.medium, .large]) }
         }
@@ -191,7 +204,7 @@ private struct FeaturedQuest: View {
     }
 }
 
-/// Running producers, each a bench with its tool at work that opens its skill.
+/// Running producers by kind, each a bench with its tool at work that opens its skill.
 private struct BenchesSection: View {
     let snapshot: PlayerSnapshot
     let routes: HomeRoutes
@@ -199,7 +212,7 @@ private struct BenchesSection: View {
     @Environment(ContentStore.self) private var content
 
     var body: some View {
-        let running = snapshot.instances.filter(\.enabled)
+        let running = HomeLogic.benches(snapshot, content: content)
         GameSection("Producers") {
             if running.isEmpty {
                 Button("Start a producer in Skills", action: routes.openSkills)
@@ -207,7 +220,7 @@ private struct BenchesSection: View {
                     .tutorialHighlight("produce_items")
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
-                    ForEach(showsAll ? running : Array(running.prefix(HomeLogic.benchLimit)), id: \.id) { bench($0) }
+                    ForEach(showsAll ? running : Array(running.prefix(HomeLogic.benchLimit))) { bench($0) }
                 }
                 if running.count > HomeLogic.benchLimit {
                     Button { showsAll.toggle() } label: {
@@ -223,42 +236,69 @@ private struct BenchesSection: View {
         }
     }
 
-    private func bench(_ i: InstanceView) -> some View {
-        let outputs = content.producer(equipment: i.key, tier: Int(i.tier))?.outputs ?? []
-        let skill = content.skillOf(equipment: i.key, tier: Int(i.tier))
+    private func bench(_ g: ProducerGroup) -> some View {
+        let tier = Int(g.pieces.first?.tier ?? 1)
+        let skill = content.skillOf(equipment: g.key, tier: tier)
+        let states = g.pieces.map { Producers.status($0, snapshot: snapshot, content: content, now: snapshot.serverNow()) }
+        let works = states.contains(.working)
         return Button {
             if skill.isEmpty { routes.openSkills() } else { routes.openSkill(skill) }
         } label: {
             VStack(spacing: 8) {
-                PixelIcon(key: i.key, size: 52).working(true)
-                Text(verbatim: content.name(i.key))
+                PixelIcon(key: g.key, size: 52).working(works).producerPops(g.ids).accessibilityHidden(true)
+                Text(verbatim: content.name(g.key) + (g.pieces.count > 1 ? " ×\(g.pieces.count)" : ""))
                     .font(Typography.display(14, relativeTo: .subheadline))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                HStack(spacing: 6) {
-                    ForEach(outputs.prefix(4), id: \.item) { o in
-                        PixelIcon(key: o.item, size: 22).producedPop(o.item)
+                Group {
+                    if works {
+                        Text("Working").foregroundStyle(Palette.success)
+                    } else if case .missing(let item)? = states.first(where: { if case .missing = $0 { true } else { false } }) {
+                        Text("Waiting for \(content.name(item))").foregroundStyle(Palette.warning)
+                    } else if states.contains(.full) {
+                        Text("Storage full").foregroundStyle(Palette.warning)
+                    } else {
+                        Text("Being crafted").foregroundStyle(Palette.accent)
                     }
                 }
+                .font(.game(.caption))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity)
             .panel(.well, padding: 10)
         }
         .buttonStyle(.card)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("home.producer.\(i.key)")
+        .accessibilityIdentifier("home.producer.\(g.key)")
     }
 }
 
-/// What the stations are making.
+/// What the stations are making, and equipment on its way.
 private struct AnvilSection: View {
     let snapshot: PlayerSnapshot
     @Environment(ContentStore.self) private var content
 
     var body: some View {
         let jobs = HomeLogic.runningJobs(snapshot)
-        if !jobs.isEmpty {
+        let making = HomeLogic.beingCrafted(snapshot, now: snapshot.serverNow())
+        if !jobs.isEmpty || !making.isEmpty {
             GameSection("Crafting") {
+                ForEach(making, id: \.id) { piece in
+                    WhenReady(piece.readyAt, snapshot: snapshot) { ready in
+                        HStack(spacing: 12) {
+                            ItemTile(key: piece.key, size: 32)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(verbatim: content.name(piece.key)).font(.game(.callout))
+                                if ready {
+                                    Text("Ready").font(.game(.caption)).foregroundStyle(Palette.success)
+                                } else {
+                                    TimeLeftLine(Text("Being crafted"), end: piece.readyAt, skew: snapshot.clockSkew)
+                                }
+                            }
+                        }
+                    }
+                }
                 ForEach(jobs) { j in
                     let out = j.job.outputs.additionalProperties.keys.sorted().first ?? j.job.recipe
                     HStack(spacing: 12) {

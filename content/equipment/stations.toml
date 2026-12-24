@@ -3,6 +3,7 @@ key = "alchemy.mortar_and_pestle"
 name = "Mortar and Pestle"
 description = "Used to grind ingredients."
 kind = "station"
+untradable = true
 category = "alchemy"
 # Legacy had no recipe for the mortar (Phase 1 fill-in): stone and a few copper bars, like the
 # stove, so Alchemy opens up in the early game.
@@ -17,6 +18,7 @@ key = "cooking.stove"
 name = "Stove"
 description = "Turns raw food into meals that restore energy."
 kind = "station"
+untradable = true
 category = "cooking"
 # Tier 1 needs only copper so the tutorial reaches its first meal (main.009) quickly.
 tiers = [
@@ -29,6 +31,7 @@ key = "farming.field"
 name = "Planting Field"
 description = "The area of the planting."
 kind = "station"
+untradable = true
 category = "farming"
 max_instances = 3
 tiers = [
@@ -40,6 +43,7 @@ key = "mining.furnace"
 name = "Furnace"
 description = "Used to smelt ores into metals."
 kind = "station"
+untradable = true
 category = "mining"
 tiers = [
   { tier = 1, craft = { inputs = { "mining.stone" = 200 }, seconds = 1 }, queue_slots = 1 },
@@ -52,6 +56,7 @@ key = "woodcutting.axe"
 name = "Axe"
 description = "Used to cut trees."
 kind = "station"
+untradable = true
 category = "woodcutting"
 tiers = [
   { tier = 1, craft = { inputs = { "mining.iron_bar" = 50 }, seconds = 1 }, queue_slots = 1 },

@@ -6,7 +6,7 @@ import UIKit
 public enum Glyph: String, CaseIterable, Sendable {
     case home, skills, combat, market, social
     case coin, energy, bag, lock, clock, gear, star, heart, meal, trophy, book, quest, dice, hammer, shield
-    case left, right, up, down, check, close, plus, minus, warning, search, redo, send, chat
+    case left, right, up, down, check, close, plus, minus, warning, info, search, redo, send, chat
     case person, people, sound, haptics, exit, delete
 
     @MainActor package var image: UIImage? { BundledArt.image(rawValue) }

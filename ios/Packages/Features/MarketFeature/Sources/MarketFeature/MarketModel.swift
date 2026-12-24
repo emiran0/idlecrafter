@@ -52,6 +52,8 @@ public final class MarketModel {
     public private(set) var needsVerifiedEmail = false
 
     @ObservationIgnored private var next: String?
+    /// Pages in `listings`.
+    @ObservationIgnored private var pages = 0
     @ObservationIgnored private let service: any MarketService
     @ObservationIgnored private let store: GameStore
 
@@ -63,27 +65,45 @@ public final class MarketModel {
     public var hasMore: Bool { next != nil }
     public func isBusy(_ id: String) -> Bool { busy.contains(id) }
 
-    public func load() async {
-        await guarded("load") {
-            let page = try await self.service.browse(item: self.filter, cursor: nil)
-            self.listings = page.entries
-            self.next = page.next
-            self.loaded = true
-        }
+    /// The first page. `quiet`: refreshed on the app's own account, so a failure isn't shown
+    /// and an error the player is reading stays.
+    public func load(quiet: Bool = false) async {
+        var asked: String?
+        repeat {
+            asked = filter
+            await guarded("load", quiet: quiet) {
+                let page = try await self.service.browse(item: asked, cursor: nil)
+                self.listings = page.entries
+                self.next = page.next
+                self.pages = 1
+                self.loaded = true
+            }
+            // Another filter was chosen meanwhile: that is the list to show.
+        } while asked != filter
+    }
+
+    /// Something was sold, bought or came back while the player was elsewhere (a socket note).
+    public func changedElsewhere() async {
+        await loadMine(quiet: true)
+        // A list scrolled past its first page would jump: it refreshes when opened or pulled.
+        if loaded, pages <= 1 { await load(quiet: true) }
     }
 
     public func loadMore() async {
         guard let cursor = next, !busy.contains("more") else { return }
         await guarded("more") {
-            let page = try await self.service.browse(item: self.filter, cursor: cursor)
+            let asked = self.filter
+            let page = try await self.service.browse(item: asked, cursor: cursor)
+            guard asked == self.filter, cursor == self.next else { return }
+            self.pages += 1
             let seen = Set(self.listings.map(\.id))
             self.listings += page.entries.filter { !seen.contains($0.id) }
             self.next = page.next
         }
     }
 
-    public func loadMine() async {
-        await guarded("mine") { self.mine = try await self.service.mine() }
+    public func loadMine(quiet: Bool = false) async {
+        await guarded("mine", quiet: quiet) { self.mine = try await self.service.mine() }
     }
 
     public func loadHistory(_ item: String) async {
@@ -122,29 +142,26 @@ public final class MarketModel {
             try await body()
             ok = true
         }
-        let (failure, needsEmail) = (error, needsVerifiedEmail)
         if !ok { await store.sync() }
-        await load()
-        await loadMine()
-        // The reloads must not hide why the write failed.
-        if !ok {
-            error = failure
-            needsVerifiedEmail = needsEmail
-        }
+        // Quietly: they must not hide how the write went.
+        await load(quiet: true)
+        await loadMine(quiet: true)
         return ok
     }
 
-    private func guarded(_ id: String, _ body: @escaping () async throws -> Void) async {
+    private func guarded(_ id: String, quiet: Bool = false, _ body: @escaping () async throws -> Void) async {
         guard !busy.contains(id) else { return }
         busy.insert(id)
         defer { busy.remove(id) }
         do {
             try await body()
+            guard !quiet else { return }
             error = nil
             needsVerifiedEmail = false
         } catch {
             let e = AppError(error)
-            self.error = e.message
+            guard !quiet, let message = e.shown else { return }
+            self.error = message
             needsVerifiedEmail = e.code == "email_not_verified"
             notice = nil
         }
@@ -159,6 +176,9 @@ public final class MarketModel {
 
     public func reset() {
         listings = []
+        next = nil
+        pages = 0
+        needsVerifiedEmail = false
         mine = ([], [])
         history = [:]
         loaded = false

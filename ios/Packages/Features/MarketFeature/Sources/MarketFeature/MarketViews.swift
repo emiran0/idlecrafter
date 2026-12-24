@@ -9,6 +9,7 @@ import SwiftUI
 /// The Market tab (DESIGN_UI §4): browse and search, item price history, buy, list, mine.
 public struct MarketView: View {
     @Bindable var model: MarketModel
+    let myUserID: String?
     let onVerifyEmail: () -> Void
     @Environment(GameStore.self) private var store
     @Environment(ContentStore.self) private var content
@@ -19,8 +20,10 @@ public struct MarketView: View {
     @State private var picking = false
     @State private var picked: ListingDraft?
 
-    public init(model: MarketModel, onVerifyEmail: @escaping () -> Void) {
+    /// `myUserID` tells the player's own listings apart: those can be managed, not bought.
+    public init(model: MarketModel, myUserID: String?, onVerifyEmail: @escaping () -> Void) {
         self.model = model
+        self.myUserID = myUserID
         self.onVerifyEmail = onVerifyEmail
     }
 
@@ -43,15 +46,19 @@ public struct MarketView: View {
                 if tab == 0 { browse } else { mine }
             }
             .navigationDestination(for: String.self) { item in
-                ItemMarketScreen(item: item, model: model, buying: $buying)
+                ItemMarketScreen(item: item, model: model, isMine: isMine, open: open)
             }
-            .refreshable {
+            .pullToRefresh {
                 await model.load()
                 await model.loadMine()
             }
             .task {
-                if !model.loaded { await model.load() }
-                await model.loadMine()
+                if model.loaded {
+                    await model.changedElsewhere()
+                } else {
+                    await model.load()
+                    await model.loadMine(quiet: true)
+                }
             }
             .sheet(item: $buying) { entry in BuySheet(entry: entry, model: model).gameSheet([.medium, .large]) }
             .sheet(item: $model.draft) { d in CreateListingSheet(draft: d, model: model).gameSheet([.medium, .large]) }
@@ -71,6 +78,18 @@ public struct MarketView: View {
     private var suggestions: [ItemDef] {
         guard !search.isEmpty else { return [] }
         return content.items.filter { !$0.untradable && $0.name.localizedCaseInsensitiveContains(search) }.prefix(8).map { $0 }
+    }
+
+    private func isMine(_ e: BrowseEntry) -> Bool { e.sellerId.lowercased() == myUserID }
+
+    /// Someone else's listing can be bought; the player's own is found under "My listings".
+    private func open(_ e: BrowseEntry) {
+        if isMine(e) {
+            path = []
+            tab = 1
+        } else {
+            buying = e
+        }
     }
 
     private func filter(by item: String?) {
@@ -115,7 +134,7 @@ public struct MarketView: View {
             EmptyState("Nothing for sale", glyph: .market, message: "List something from your inventory.")
         }
         ForEach(model.listings, id: \.id) { e in
-            Button { buying = e } label: { ListingRow(entry: e) }
+            Button { open(e) } label: { ListingRow(entry: e, isMine: isMine(e)) }
                 .buttonStyle(.card)
                 .task { if e.id == model.listings.last?.id { await model.loadMore() } }
         }
@@ -180,6 +199,7 @@ public struct MarketView: View {
 
 struct ListingRow: View {
     let entry: BrowseEntry
+    let isMine: Bool
     @Environment(ContentStore.self) private var content
 
     var body: some View {
@@ -191,7 +211,11 @@ struct ListingRow: View {
                     if let i = entry.instance.map(JSONValue.init) {
                         Text("Tier \(i["tier"]?.int64Value ?? 1) +\(i["upgrade_level"]?.int64Value ?? 0)")
                     }
-                    Text(verbatim: entry.seller)
+                    if isMine {
+                        Text("Your listing").foregroundStyle(Palette.accentLight)
+                    } else {
+                        Text(verbatim: entry.seller)
+                    }
                 }
                 .font(.game(.caption)).foregroundStyle(Palette.textSecondary)
             }
@@ -207,7 +231,8 @@ struct ListingRow: View {
 struct ItemMarketScreen: View {
     let item: String
     let model: MarketModel
-    @Binding var buying: BrowseEntry?
+    let isMine: (BrowseEntry) -> Bool
+    let open: (BrowseEntry) -> Void
     @Environment(GameStore.self) private var store
     @Environment(ContentStore.self) private var content
 
@@ -226,7 +251,7 @@ struct ItemMarketScreen: View {
             }
             SectionPlate("Listings")
             ForEach(model.listings.filter { $0.item == item }, id: \.id) { e in
-                Button { buying = e } label: { ListingRow(entry: e) }
+                Button { open(e) } label: { ListingRow(entry: e, isMine: isMine(e)) }
                     .buttonStyle(.card)
             }
             if let def = content.item(item), !def.untradable, (store.snapshot?.qty(item) ?? 0) > 0 {
@@ -281,6 +306,11 @@ struct BuySheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var qty: Int64 = 1
 
+    private var canPay: Bool {
+        let (total, overflow) = entry.unitPrice.multipliedReportingOverflow(by: qty)
+        return !overflow && (store.snapshot?.gold ?? 0) >= total
+    }
+
     var body: some View {
         GameScreen(Text("Buy")) {
             Button("Close") { dismiss() }.buttonStyle(.game())
@@ -315,8 +345,10 @@ struct BuySheet: View {
             PrimaryButton("Buy", glyph: .coin, isLoading: model.isBusy("buy.\(entry.id)")) {
                 Task { if await model.buy(entry, qty: qty) { dismiss() } }
             }
+            .disabled(!canPay)
             .accessibilityIdentifier("market.buy")
         }
+        .onAppear { model.error = nil }
     }
 }
 
@@ -369,6 +401,7 @@ struct CreateListingSheet: View {
             .disabled((price ?? 0) <= 0 || (price ?? 0) > content.maxUnitPrice || have < 1)
             .accessibilityIdentifier("market.list")
         }
+        .onAppear { model.error = nil }
         .task { await model.loadHistory(key) }
         .onChange(of: model.history[key]) { _, days in
             if price == nil, let last = days?.last { price = last.avgPrice }

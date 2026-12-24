@@ -19,6 +19,19 @@ struct HomeLogicTests {
         #expect(HomeLogic.runningJobs(snap).map(\.station.id) == [2])
     }
 
+    @Test func benchesAreKindsThatAreOn() {
+        var state = StateFixture.state()
+        var second = state.instances[0]
+        second.id = 8
+        state.instances.append(second)
+        #expect(HomeLogic.benches(PlayerSnapshot(state), content: content).map(\.pieces.count) == [2])
+        state.instances[0].enabled = false
+        #expect(HomeLogic.benches(PlayerSnapshot(state), content: content).first?.pieces.map(\.id) == [8])
+        second.enabled = false
+        state.instances[3] = second
+        #expect(HomeLogic.benches(PlayerSnapshot(state), content: content).isEmpty)
+    }
+
     @Test func inventoryPreviewShowsTheBiggestStacks() {
         let snap = PlayerSnapshot(StateFixture.state())
         let owned = snap.inventory.filter { $0.value > 0 }

@@ -64,7 +64,8 @@ extension AppError {
         .server(code: "http_\(status)", status: status, detail: nil)
     }
 
-    /// Any thrown error: `AppError` passes through, network failures become `.offline`.
+    /// Any thrown error: `AppError` passes through, a cancelled request is `.cancelled`, other
+    /// network failures become `.offline`.
     public init(_ error: any Error) {
         if let e = error as? AppError {
             self = e
@@ -73,6 +74,8 @@ extension AppError {
         let underlying = (error as? ClientError)?.underlyingError ?? error
         if let e = underlying as? AppError {
             self = e
+        } else if underlying is CancellationError || RetryMiddleware.urlError(in: underlying)?.code == .cancelled {
+            self = .cancelled
         } else if RetryMiddleware.urlError(in: underlying) != nil {
             self = .offline
         } else {

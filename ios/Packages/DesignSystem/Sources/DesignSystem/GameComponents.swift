@@ -280,6 +280,39 @@ public struct TimeLeftLine: View {
     }
 }
 
+/// Time left until a server timestamp, as a ticking countdown in its own slot so it stands out
+/// in a row. The system ticks the text by itself; it reaches 0:00 half a second early
+/// (`Format.countdown`) and stays there until its owner redraws (D60).
+public struct CountdownPlate: View {
+    let label: Text
+    let end: Date
+    let skew: TimeInterval
+    let glyph: Glyph
+
+    public init(_ label: Text, end: Date, skew: TimeInterval, glyph: Glyph) {
+        self.label = label
+        self.end = end
+        self.skew = skew
+        self.glyph = glyph
+    }
+
+    public var body: some View {
+        // Server time → this device's clock.
+        let local = end.addingTimeInterval(-skew - Format.countdownShift)
+        HStack(spacing: 10) {
+            GlyphIcon(glyph, size: 20)
+            label.font(.game(.callout))
+            Spacer(minLength: 8)
+            Text(timerInterval: Date()...max(local, Date()), countsDown: true)
+                .font(.digits(.title3))
+                .multilineTextAlignment(.trailing)
+        }
+        .foregroundStyle(Palette.accent)
+        .panel(.well, padding: 9)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// A category's level and its XP bar.
 public struct XPBar: View {
     let level: Int

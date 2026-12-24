@@ -237,22 +237,19 @@ struct GameStoreTests {
         #expect(store.resyncDelay() == nil, "signed out")
     }
 
-    @Test func rollsKeepTheirRhythmBetweenSyncs() throws {
-        let snap = PlayerSnapshot(StateFixture.state())
-        var pick = try #require(snap.instance(1))
-        let at = { Self.noon.addingTimeInterval($0) }
-        // First roll at 12:00:03, then every 5 s.
-        #expect(pick.nextRoll(at: at(0)) == at(3))
-        #expect(pick.nextRoll(at: at(2.9)) == at(3))
-        #expect(pick.nextRoll(at: at(3)) == at(8), "over at the roll itself")
-        #expect(pick.nextRoll(at: at(9)) == at(13))
-        #expect(pick.nextRoll(at: at(3_600)) == at(3_603), "a long time later")
-        // An older server doesn't say how long a roll takes.
-        pick.tickSeconds = nil
-        #expect(pick.nextRoll(at: at(2)) == at(3))
-        #expect(pick.nextRoll(at: at(3)) == nil)
-        pick.enabled = false
-        #expect(pick.nextRoll(at: at(0)) == nil)
+    @Test func whatEachProducerMadeIsKeptApart() {
+        let store = GameStore(service: FixedStateService())
+        store.apply(StateFixture.response(events: #"""
+            [{"type":"item_produced","instance":1,"item":"mining.stone","qty":2},
+             {"type":"item_produced","instance":5,"item":"mining.stone","qty":3},
+             {"type":"item_produced","instance":5,"item":"mining.ore","qty":9}]
+            """#))
+        #expect(store.production.id == 1)
+        #expect(store.production.gained(by: [1]).map(\.qty) == [2])
+        let both = store.production.gained(by: [1, 5])
+        #expect(both.map(\.key) == ["mining.ore", "mining.stone"], "the most first")
+        #expect(both.map(\.qty) == [9, 5])
+        #expect(store.production.gained(by: [7]).isEmpty)
     }
 
     @Test func echoesOfOurOwnEventsAreNotFetchedAgain() async {
@@ -287,7 +284,7 @@ struct GameStoreTests {
         #expect(snap.nextProductionChange(skipping: { _ in true }) == nil, "a full producer can't change anything")
 
         let store = GameStore(service: CountingService())
-        store.setProducerIsFull { _, _ in true }
+        store.setProducerIsStuck { _, _ in true }
         store.apply(state: StateFixture.state(json), events: [], at: Self.noon)
         store.watchProduction(true)
         #expect(store.resyncDelay(now: Self.noon.addingTimeInterval(8)) == nil)

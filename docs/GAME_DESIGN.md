@@ -36,7 +36,7 @@ Gather (producers) → process (converters) → cook (meals) → eat (energy) �
 - Crafting is paid at once and the instance is usable `craft.seconds` later. Tier 1 creates a new instance (up to `max_instances`); tier N upgrades an owned tier N−1 instance in place, keeping its upgrade level (D27).
 - Stats = `tier stats × (1 + stat_growth_pct_per_level / 100 × upgrade_level)`. Upgrading to level n costs `round(base × growth^(n−1))` gold and materials, plus `special[n]`.
 - An upgrade costs gold + materials (quest materials included), may need a category level, and can have a max level per tier.
-- **Tradable** on the market, unless it's flagged `untradable`. Listed items are unequipped or disabled and held in escrow.
+- Only weapons and armour are **tradable** on the market; tools and stations are `untradable` (D64). Listed items are unequipped or disabled and held in escrow.
 - Multi-instance limits (e.g. at most 3 drills) come from content.
 
 ## 6. Energy and cooking

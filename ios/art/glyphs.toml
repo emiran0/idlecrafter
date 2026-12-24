@@ -96,6 +96,12 @@ rect white 6,2 10,14
 rect white 2,6 14,10
 """
 minus16 = "rect white 2,6 14,10"
+info16 = """
+rect bone 6,1 10,4
+rect bone 5,6 10,8
+rect bone 7,6 10,13
+rect bone 5,13 12,15
+"""
 warn16 = """
 poly fire 8,1 15,14 1,14
 rect ink.d 7,5 9,10
@@ -226,6 +232,7 @@ close = "cross16"
 plus = "plus16"
 minus = "minus16"
 warning = "warn16"
+info = "info16"
 trophy = "cup16"
 book = "book16"
 quest = "scroll16"

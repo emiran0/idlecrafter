@@ -3,6 +3,7 @@
 key = "mining.kiln"
 name = "Kiln"
 kind = "station"
+untradable = true
 category = "mining"
 tiers = [
   { tier = 1, queue_slots = 1, craft = { inputs = { "mining.stone" = 1 }, seconds = 1 } },

@@ -16,6 +16,9 @@
     "%@ XP to level %lld" : {
 
     },
+    "%@ goes from %@ to %@" : {
+
+    },
     "%@ gold" : {
 
     },
@@ -35,7 +38,7 @@
 
     },
     "%@ items" : {
-
+      "extractionState" : "stale"
     },
     "%@ landed a critical hit for %lld!" : {
 
@@ -53,7 +56,7 @@
 
     },
     "%@ reached tier %lld" : {
-
+      "extractionState" : "stale"
     },
     "%@ stunned the foe for %lld turns" : {
 
@@ -83,6 +86,9 @@
 
     },
     "%lld of %lld HP" : {
+
+    },
+    "%lld of %lld working" : {
 
     },
     "%lld turns · %lld energy" : {
@@ -154,6 +160,9 @@
     "Add job" : {
       "extractionState" : "stale"
     },
+    "All" : {
+
+    },
     "All quests" : {
 
     },
@@ -161,6 +170,9 @@
 
     },
     "Already at the maximum level." : {
+
+    },
+    "Amount" : {
 
     },
     "An account with that email already exists." : {
@@ -553,6 +565,12 @@
     "Lv %lld" : {
 
     },
+    "Makes" : {
+
+    },
+    "Makes at tier %lld" : {
+
+    },
     "Market" : {
 
     },
@@ -592,6 +610,9 @@
     "My listings" : {
 
     },
+    "Name" : {
+
+    },
     "Needs %@" : {
 
     },
@@ -629,7 +650,7 @@
 
     },
     "Next roll" : {
-
+      "extractionState" : "stale"
     },
     "No achievements" : {
 
@@ -676,6 +697,9 @@
     "Not enough materials" : {
 
     },
+    "Not equipped" : {
+
+    },
     "Not that many are left." : {
 
     },
@@ -691,6 +715,9 @@
     "Nothing for this slot" : {
 
     },
+    "Nothing found" : {
+
+    },
     "Nothing here yet" : {
 
     },
@@ -702,6 +729,9 @@
     },
     "Nothing yet. Things you make, sell and win show up here." : {
       "extractionState" : "stale"
+    },
+    "Off" : {
+
     },
     "Offline" : {
       "extractionState" : "stale"
@@ -802,6 +832,9 @@
     "Reach %@ level %lld" : {
 
     },
+    "Ready" : {
+
+    },
     "Reason" : {
       "extractionState" : "stale"
     },
@@ -851,6 +884,9 @@
 
     },
     "Run %@" : {
+
+    },
+    "Run every %@" : {
 
     },
     "Running" : {
@@ -916,6 +952,9 @@
     "Show less" : {
 
     },
+    "Shows each one" : {
+
+    },
     "Sign in with Apple" : {
 
     },
@@ -952,6 +991,9 @@
     "Something went wrong. Please try again." : {
 
     },
+    "Sort by" : {
+
+    },
     "Sound and touch" : {
 
     },
@@ -970,6 +1012,9 @@
     "Start playing" : {
 
     },
+    "Started crafting %@" : {
+
+    },
     "Stations" : {
 
     },
@@ -977,6 +1022,12 @@
 
     },
     "Stops at %@ of each item" : {
+      "extractionState" : "stale"
+    },
+    "Stops when you have %@ of an item" : {
+
+    },
+    "Storage full" : {
 
     },
     "Takes %@" : {
@@ -1063,6 +1114,9 @@
     "The quest isn't finished yet." : {
 
     },
+    "The server is busy. Please try again in a moment." : {
+
+    },
     "Things you make, sell and win show up here." : {
 
     },
@@ -1126,6 +1180,9 @@
     "Upgrade %@ to +%lld" : {
 
     },
+    "Upgrade level %d" : {
+
+    },
     "Upgrade to +%d" : {
 
     },
@@ -1136,6 +1193,9 @@
 
     },
     "Upgrades" : {
+
+    },
+    "Upgrading %@ to tier %lld" : {
 
     },
     "Use" : {
@@ -1160,6 +1220,9 @@
 
     },
     "Usernames are 3–20 characters: letters, digits and _." : {
+
+    },
+    "Uses %@" : {
 
     },
     "Value" : {
@@ -1189,19 +1252,34 @@
     "Waiting" : {
       "extractionState" : "stale"
     },
+    "Waiting for %@" : {
+
+    },
     "Waiting · takes %@" : {
 
     },
     "We'll email you a 6-digit code." : {
 
     },
-    "What this skill produces shows up here." : {
+    "What %@ makes" : {
 
+    },
+    "What this skill makes shows up here." : {
+
+    },
+    "What this skill produces shows up here." : {
+      "extractionState" : "stale"
     },
     "Whole queue done in" : {
 
     },
     "Win fights in %@ (%@)" : {
+
+    },
+    "Work" : {
+
+    },
+    "Working" : {
 
     },
     "Wrong username, email or password." : {
@@ -1255,6 +1333,9 @@
     "You get %@ gold after the %lld%% fee" : {
 
     },
+    "You have %@" : {
+
+    },
     "You have %@ gold" : {
 
     },
@@ -1285,7 +1366,13 @@
     "Your email is already verified." : {
 
     },
+    "Your gear" : {
+
+    },
     "Your level is too low for that." : {
+
+    },
+    "Your listing" : {
 
     },
     "Your market access is frozen." : {

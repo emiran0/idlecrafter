@@ -1,3 +1,4 @@
+import Foundation
 import GameContent
 import GameState
 import Testing
@@ -33,11 +34,25 @@ struct SkillsLogicTests {
         #expect(SkillsLogic.recipeBlockers(bar, stationTier: 0, snapshot: snap) == [.stationTier(needed: 1)])
     }
 
-    @Test func producersAndStationsByCategory() {
-        let producers = SkillsLogic.producers(category: "mining", snapshot: snap, content: content)
-        #expect(producers.map(\.0.id) == [1])
+    @Test func stationsByCategory() {
         #expect(SkillsLogic.stations(category: "mining", snapshot: snap, content: content).map(\.id) == [2])
-        #expect(SkillsLogic.producers(category: "cooking", snapshot: snap, content: content).isEmpty)
+    }
+
+    /// A piece being crafted keeps its row although no more can be crafted; done, it is gear.
+    @Test func whatIsBeingCraftedKeepsItsRow() throws {
+        #expect(SkillsLogic.gear(category: "combat", snapshot: snap, content: content).map(\.id) == [3])
+        #expect(SkillsLogic.gear(category: "mining", snapshot: snap, content: content).isEmpty)
+        var state = StateFixture.state()
+        var second = state.instances[2]
+        second.id = 9
+        second.readyAt = state.serverTime.addingTimeInterval(60)
+        state.instances.append(second)
+        let busy = PlayerSnapshot(state)
+        let def = try #require(content.equipment(second.key))
+        #expect(SkillsLogic.gear(category: "combat", snapshot: busy, content: content).map(\.id) == [3])
+        #expect(SkillsLogic.inProgress(def, snapshot: busy).map(\.id) == [9])
+        #expect(SkillsLogic.craftable(category: "combat", snapshot: busy, content: content).map(\.key).contains(second.key))
+        #expect(!SkillsLogic.craftOptions(def, snapshot: busy).contains { $0.instance == 9 }, "not while it is on the anvil")
     }
 
     @Test func runnerAppliesAndReportsErrors() async {

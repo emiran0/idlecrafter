@@ -76,6 +76,10 @@ pub struct InstanceView {
     pub tick_seconds: Option<u64>,
     /// Station jobs, head first.
     pub queue: Vec<JobView>,
+    /// Combat stats this piece gives when worn, its upgrades included (D44). Left out for
+    /// equipment without stats.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stats: Option<BTreeMap<String, f64>>,
     /// Cost of the next upgrade level; absent at the maximum level or when the equipment has
     /// no upgrade table (D44). Left out rather than `null`, as the spec says.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -88,6 +92,9 @@ pub struct UpgradeCostView {
     pub level: u32,
     pub gold: i64,
     pub items: BTreeMap<String, u64>,
+    /// The stats the piece gives after the upgrade. Left out for equipment without stats.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stats: Option<BTreeMap<String, f64>>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -210,7 +217,8 @@ impl StateView {
                         outputs: keys(&j.outputs),
                     })
                     .collect(),
-                next_upgrade: next_upgrade(rules, &i.key, i.upgrade_level),
+                stats: gear_stats(rules, &i.key, i.tier, i.upgrade_level),
+                next_upgrade: next_upgrade(rules, &i.key, i.tier, i.upgrade_level),
             })
             .collect();
         let effects = s
@@ -278,7 +286,22 @@ impl StateView {
     }
 }
 
-fn next_upgrade(rules: &Rules, key: &domain::ContentKey, level: u32) -> Option<UpgradeCostView> {
+fn gear_stats(
+    rules: &Rules,
+    key: &domain::ContentKey,
+    tier: u32,
+    level: u32,
+) -> Option<BTreeMap<String, f64>> {
+    let stats = domain::combat::gear_stats(rules, key, tier, level);
+    (!stats.is_empty()).then_some(stats)
+}
+
+fn next_upgrade(
+    rules: &Rules,
+    key: &domain::ContentKey,
+    tier: u32,
+    level: u32,
+) -> Option<UpgradeCostView> {
     let table = rules
         .equipment
         .get(key)?
@@ -291,5 +314,6 @@ fn next_upgrade(rules: &Rules, key: &domain::ContentKey, level: u32) -> Option<U
         level: next,
         gold: gold.get(),
         items: keys(&items),
+        stats: gear_stats(rules, key, tier, next),
     })
 }

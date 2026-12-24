@@ -9,6 +9,7 @@ use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
 
+use crate::ContentKey;
 use crate::modifiers::Acc;
 use crate::num;
 use crate::rng::GameRng;
@@ -178,6 +179,25 @@ fn add_stats(stats: &mut Stats, bonus: &Stats, scale: f64) {
     }
 }
 
+/// The combat stats one piece of gear gives at `tier` and `upgrade_level`: the tier's stats
+/// grown by the upgrade table. Empty for equipment without stats.
+pub fn gear_stats(rules: &Rules, key: &ContentKey, tier: u32, upgrade_level: u32) -> Stats {
+    let mut stats = Stats::new();
+    let Some(eq) = rules.equipment.get(key) else {
+        return stats;
+    };
+    let growth = eq
+        .upgrade_table
+        .as_ref()
+        .and_then(|t| rules.upgrade_tables.get(t))
+        .map_or(0.0, |t| t.stat_growth_pct_per_level);
+    let scale = 1.0 + growth / 100.0 * f64::from(upgrade_level);
+    if let Some(t) = eq.tier(tier) {
+        add_stats(&mut stats, &t.stats, scale);
+    }
+    stats
+}
+
 /// Player stats at `now`: `base + per_level × combat level + gear + active buffs`.
 pub fn player_stats(s: &PlayerState, rules: &Rules, now: Timestamp) -> Stats {
     let cfg = &rules.config.combat;
@@ -191,18 +211,8 @@ pub fn player_stats(s: &PlayerState, rules: &Rules, now: Timestamp) -> Stats {
         if inst.ready_at > now {
             continue;
         }
-        let Some(eq) = rules.equipment.get(&inst.key) else {
-            continue;
-        };
-        let growth = eq
-            .upgrade_table
-            .as_ref()
-            .and_then(|t| rules.upgrade_tables.get(t))
-            .map_or(0.0, |t| t.stat_growth_pct_per_level);
-        let scale = 1.0 + growth / 100.0 * f64::from(inst.upgrade_level);
-        if let Some(t) = eq.tier(inst.tier) {
-            add_stats(&mut stats, &t.stats, scale);
-        }
+        let gear = gear_stats(rules, &inst.key, inst.tier, inst.upgrade_level);
+        add_stats(&mut stats, &gear, 1.0);
     }
     let mut buffs: std::collections::BTreeMap<&str, Acc> = std::collections::BTreeMap::new();
     for e in &s.effects {

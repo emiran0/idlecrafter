@@ -8,12 +8,17 @@ public enum AppError: Error, Equatable, Sendable {
     case unauthorized
     case offline
     case unexpected(String)
+    /// The request was dropped by the app itself (its screen went away): nothing went wrong.
+    case cancelled
+
+    /// What to show the player, if anything: a dropped request is no news.
+    public var shown: String? { self == .cancelled ? nil : message }
 
     public var code: String? {
         switch self {
         case .server(let code, _, _): code
         case .unauthorized: "unauthorized"
-        case .offline, .unexpected: nil
+        case .offline, .unexpected, .cancelled: nil
         }
     }
 
@@ -23,7 +28,7 @@ public enum AppError: Error, Equatable, Sendable {
             return String(localized: "You're offline. Check your connection and try again.", bundle: .module)
         case .unauthorized:
             return String(localized: "Your session ended. Please log in again.", bundle: .module)
-        case .unexpected:
+        case .unexpected, .cancelled:
             return String(localized: "Something went wrong. Please try again.", bundle: .module)
         case .server(let code, _, let detail):
             return Self.message(for: code) ?? detail
@@ -53,6 +58,8 @@ public enum AppError: Error, Equatable, Sendable {
             String(localized: "Your email is already verified.", bundle: .module)
         case "rate_limited":
             String(localized: "Too many attempts. Wait a moment and try again.", bundle: .module)
+        case "unavailable":
+            String(localized: "The server is busy. Please try again in a moment.", bundle: .module)
         case "insufficient_items":
             String(localized: "You don't have enough of the items needed.", bundle: .module)
         case "insufficient_gold":

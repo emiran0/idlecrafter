@@ -103,7 +103,7 @@ public final class ChatModel {
             loaded = true
             error = nil
         } catch {
-            self.error = AppError(error).message
+            self.error = AppError(error).shown ?? self.error
         }
     }
 
@@ -116,7 +116,7 @@ public final class ChatModel {
             nextBefore = page.nextBefore
             hasOlder = page.nextBefore != nil
         } catch {
-            self.error = AppError(error).message
+            self.error = AppError(error).shown ?? self.error
         }
     }
 
@@ -138,7 +138,7 @@ public final class ChatModel {
             draft = ""
             error = nil
         } catch {
-            self.error = AppError(error).message
+            self.error = AppError(error).shown ?? self.error
         }
     }
 
@@ -185,7 +185,7 @@ public final class ChatModel {
             await muteChanged(userID: line.userID, muted: true)
             notice = String(localized: "\(line.username) is muted. You won't see their messages.")
         } catch {
-            self.error = AppError(error).message
+            self.error = AppError(error).shown ?? self.error
         }
     }
 
@@ -194,7 +194,7 @@ public final class ChatModel {
             try await service.unmute(userID: user.userId)
             await muteChanged(userID: user.userId, muted: false)
         } catch {
-            self.error = AppError(error).message
+            self.error = AppError(error).shown ?? self.error
         }
     }
 
@@ -205,7 +205,7 @@ public final class ChatModel {
             notice = String(localized: "Thanks. A moderator will look at it.")
             return true
         } catch {
-            self.error = AppError(error).message
+            self.error = AppError(error).shown ?? self.error
             return false
         }
     }

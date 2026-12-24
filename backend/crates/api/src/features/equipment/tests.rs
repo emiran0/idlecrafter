@@ -70,6 +70,12 @@ async fn equip_unequip_and_upgrade_a_weapon(pool: db::PgPool) {
     assert_eq!(next["level"], 2);
     let (gold, _) = domain::actions::equipment::upgrade_cost(&t, 2).unwrap();
     assert_eq!(next["gold"], gold.get());
+    // What the piece gives now, and what the next level would make of it.
+    let stat = |v: &serde_json::Value| v["stats"]["attack"].as_f64().unwrap();
+    let base = rules().equipment[&key("combat.copper_sword")].tiers[0].stats["attack"];
+    let grown = |level: f64| base * (1.0 + t.stat_growth_pct_per_level / 100.0 * level);
+    assert!((stat(&r.instance(sword)) - grown(1.0)).abs() < 1e-9);
+    assert!((stat(&next) - grown(2.0)).abs() < 1e-9);
     let before = r.gold();
     let r = app
         .post(

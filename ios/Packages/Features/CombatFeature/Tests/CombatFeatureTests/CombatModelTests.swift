@@ -47,6 +47,14 @@ struct CombatModelTests {
         #expect(report.monsterMaxHP == 9)
     }
 
+    @Test func aRefusedFightStaysOutOfTheLoadout() async {
+        let tired = RecordingActions(failure: .server(code: "not_enough_energy", status: 409, detail: nil))
+        let model = CombatModel(service: StubCombat(), runner: ActionRunner(store: GameStore(service: FixedStateService()), actions: tired))
+        _ = await model.fight(biome: "forest", difficulty: "normal")
+        #expect(model.runner.error != nil)
+        #expect(model.gear.error == nil)
+    }
+
     @Test func fightUsesTheRunnerAndReloadsBiomes() async {
         let actions = RecordingActions(response: StateFixture.response())
         let model = CombatModel(service: StubCombat(), runner: ActionRunner(store: GameStore(service: FixedStateService()), actions: actions))

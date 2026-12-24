@@ -86,11 +86,56 @@ impl ApiError {
             "Internal server error",
         )
     }
+
+    /// A passing problem on our side: logged, and the client may send the same request again.
+    pub fn unavailable(err: &dyn std::fmt::Display) -> Self {
+        tracing::error!(error = %err, "temporarily unavailable");
+        Self {
+            retry_after: Some(UNAVAILABLE_RETRY_SECS),
+            ..Self::new(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "unavailable",
+                "Temporarily unavailable",
+            )
+        }
+    }
+}
+
+/// Seconds a client should wait before repeating a request refused by [`ApiError::unavailable`].
+const UNAVAILABLE_RETRY_SECS: u64 = 1;
+
+/// Whether a database error is about the moment, not the request: the pool is full, the
+/// connection was lost, Postgres is starting or stopping, or this transaction lost a lock race.
+/// The transaction was rolled back (or its idempotency key answers the retry), so the same
+/// request can be sent again.
+fn is_transient(e: &sqlx::Error) -> bool {
+    match e {
+        sqlx::Error::PoolTimedOut
+        | sqlx::Error::PoolClosed
+        | sqlx::Error::WorkerCrashed
+        | sqlx::Error::Io(_)
+        | sqlx::Error::Tls(_) => true,
+        sqlx::Error::Database(db) => db.code().is_some_and(|c| {
+            // SQLSTATE classes: 08 connection, 53 out of resources, 57P server shutdown or
+            // startup; then deadlock, serialization failure, lock timeout, idle transaction.
+            c.starts_with("08")
+                || c.starts_with("53")
+                || c.starts_with("57P")
+                || matches!(c.as_ref(), "40P01" | "40001" | "55P03" | "25P03")
+        }),
+        _ => false,
+    }
 }
 
 impl From<sqlx::Error> for ApiError {
+    /// A passing database problem is a `503` the app repeats by itself; anything else is a bug
+    /// and stays a `500` (D63).
     fn from(e: sqlx::Error) -> Self {
-        Self::internal(&e)
+        if is_transient(&e) {
+            Self::unavailable(&e)
+        } else {
+            Self::internal(&e)
+        }
     }
 }
 
@@ -212,4 +257,23 @@ pub async fn render_problems(req: Request, next: Next) -> Response {
 /// Fallback for unknown routes.
 pub async fn not_found() -> ApiError {
     ApiError::not_found()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn passing_database_errors_can_be_retried() {
+        for e in [
+            sqlx::Error::PoolTimedOut,
+            sqlx::Error::Io(std::io::ErrorKind::ConnectionReset.into()),
+        ] {
+            let e = ApiError::from(e);
+            assert_eq!(e.status, StatusCode::SERVICE_UNAVAILABLE);
+            assert_eq!((e.code, e.retry_after), ("unavailable", Some(1)));
+        }
+        let bug = ApiError::from(sqlx::Error::RowNotFound);
+        assert_eq!(bug.status, StatusCode::INTERNAL_SERVER_ERROR);
+    }
 }

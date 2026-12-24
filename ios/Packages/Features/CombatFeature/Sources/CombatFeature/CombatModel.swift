@@ -104,12 +104,15 @@ public final class CombatModel {
     /// Chosen difficulty per biome.
     public var difficulty: [String: String] = [:]
 
+    /// Fights. Gear has its own runner, so a refused fight never shows in the loadout.
     @ObservationIgnored public let runner: ActionRunner
+    @ObservationIgnored public let gear: ActionRunner
     @ObservationIgnored private let service: any CombatService
 
     public init(service: any CombatService, runner: ActionRunner) {
         self.service = service
         self.runner = runner
+        gear = ActionRunner(store: runner.store, actions: runner.actions)
     }
 
     public func load() async {
@@ -117,7 +120,7 @@ public final class CombatModel {
             biomes = try await service.biomes()
             loadError = nil
         } catch {
-            loadError = AppError(error).message
+            loadError = AppError(error).shown ?? loadError
         }
     }
 
@@ -142,6 +145,9 @@ public final class CombatModel {
 
     public func reset() {
         biomes = nil
+        loadError = nil
+        runner.error = nil
+        gear.error = nil
         lastBattle = nil
         isReplaying = false
         difficulty = [:]

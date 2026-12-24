@@ -69,7 +69,7 @@ public final class ProfileModel {
             me = try await service.me()
             error = nil
         } catch {
-            self.error = AppError(error).message
+            self.error = AppError(error).shown ?? self.error
         }
     }
 
@@ -90,7 +90,7 @@ public final class ProfileModel {
             notice = String(localized: "Password changed. Other devices were signed out.")
             return c
         } catch {
-            self.error = AppError(error).message
+            self.error = AppError(error).shown ?? self.error
             return nil
         }
     }
@@ -116,7 +116,7 @@ public final class ProfileModel {
             self.error = AppleSignIn.error(e)?.message
             return false
         } catch {
-            self.error = AppError(error).message
+            self.error = AppError(error).shown ?? self.error
             return false
         }
     }
@@ -245,7 +245,7 @@ public struct ProfileView: View {
                 }
             }
             .task { await model.load() }
-            .refreshable { await model.load() }
+            .pullToRefresh { await model.load() }
             .confirmationDialog(Text("Log out on all devices?"), isPresented: $confirmLogoutAll, titleVisibility: .visible) {
                 Button("Log out everywhere", role: .destructive) { Task { await actions.logOut(true) } }
             }

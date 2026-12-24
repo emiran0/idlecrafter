@@ -41,6 +41,16 @@ private final class Stub: MarketService {
     }
 }
 
+private struct FailingMarket: MarketService {
+    let error: any Error
+    func browse(item: String?, cursor: String?) async throws -> (entries: [BrowseEntry], next: String?) { throw error }
+    func history(item: String) async throws -> [PriceDay] { throw error }
+    func mine() async throws -> (listings: [ListingView], trades: [MyTrade]) { throw error }
+    func create(item: String?, qty: Int64?, instance: Int64?, unitPrice: Int64) async throws -> GameResponse { throw error }
+    func cancel(listing: String) async throws -> GameResponse { throw error }
+    func buy(listing: String, qty: Int64) async throws -> GameResponse { throw error }
+}
+
 @MainActor
 struct MarketModelTests {
     @Test func browsesAndPages() async {
@@ -70,6 +80,35 @@ struct MarketModelTests {
         #expect(!(await model.buy(listing("a"), qty: 1)))
         #expect(model.needsVerifiedEmail)
         #expect(model.error == "Verify your email first.")
+    }
+
+    /// A redraw drops the request it caused; a refresh nobody asked for can fail in silence.
+    @Test func droppedAndQuietRefreshesShowNoError() async {
+        for quiet in [CancellationError() as any Error, URLError(.cancelled)] {
+            let model = MarketModel(service: FailingMarket(error: quiet), store: GameStore(service: FixedStateService()))
+            await model.load()
+            await model.loadMine()
+            #expect(model.error == nil)
+        }
+        let model = MarketModel(service: FailingMarket(error: URLError(.notConnectedToInternet)), store: GameStore(service: FixedStateService()))
+        await model.changedElsewhere()
+        #expect(model.error == nil)
+        await model.loadMine()
+        #expect(model.error != nil, "asked for: the player should know")
+    }
+
+    @Test func aSaleRefreshesTheFirstPageOnly() async {
+        let stub = Stub()
+        let model = MarketModel(service: stub, store: GameStore(service: FixedStateService()))
+        await model.changedElsewhere()
+        #expect(stub.calls.withLock { $0 }.isEmpty, "never opened")
+        await model.load()
+        await model.changedElsewhere()
+        #expect(stub.calls.withLock { $0 }.count == 2)
+        await model.loadMore()
+        await model.changedElsewhere()
+        #expect(stub.calls.withLock { $0 }.count == 3, "a scrolled list doesn't jump")
+        #expect(model.listings.count == 3)
     }
 
     @Test func feeRoundsDownLikeTheServer() {

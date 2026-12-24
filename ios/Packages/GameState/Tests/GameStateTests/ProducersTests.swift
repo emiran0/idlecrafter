@@ -1,0 +1,87 @@
+import Core
+import Foundation
+import GameContent
+import Testing
+
+import GameState
+
+/// Producer groups, their status, and a skill's items by type.
+@MainActor
+struct ProducersTests {
+    /// The fixture's pick as a drill: everything it makes takes one oil.
+    private static let drill: ContentStore = {
+        let json = String(decoding: try! JSONEncoder().encode(ContentBundle.fixture), as: UTF8.self)
+        var bundle = try! JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))
+        guard case .object(var root) = bundle, case .object(var entries)? = root["entries"] else { fatalError() }
+        entries["producer"] = try! JSONDecoder().decode(JSONValue.self, from: Data(#"""
+            [{"equipment":"mining.pick","tier":1,"tick_seconds":5,"storage_cap":500,
+              "outputs":[{"item":"mining.stone","chance":0.5,"qty":1,"inputs":{"mining.bar":1}},
+                         {"item":"mining.ore","chance":0.25,"qty":1,"inputs":{"mining.bar":2}}]}]
+            """#.utf8))
+        root["entries"] = .object(entries)
+        bundle = .object(root)
+        return ContentStore(preview: try! JSONDecoder().decode(ContentBundle.self, from: JSONEncoder().encode(bundle)))
+    }()
+
+    private func snapshot(_ edit: (inout StateView) -> Void = { _ in }) -> PlayerSnapshot {
+        var s = StateFixture.state()
+        edit(&s)
+        return PlayerSnapshot(s, receivedAt: s.serverTime)
+    }
+
+    private func status(_ snap: PlayerSnapshot, _ content: ContentStore) -> ProducerStatus {
+        Producers.status(snap.instance(1)!, snapshot: snap, content: content, now: snap.raw.serverTime)
+    }
+
+    @Test func piecesOfAKindAreOneGroup() throws {
+        let content = ContentStore(preview: .fixture)
+        let snap = snapshot { s in
+            var second = s.instances[0]
+            second.id = 8
+            second.readyAt = s.serverTime.addingTimeInterval(30)
+            s.instances.append(second)
+        }
+        let groups = Producers.groups(snap, content: content, category: "mining")
+        #expect(groups.map(\.key) == ["mining.pick"])
+        let group = try #require(groups.first)
+        #expect(group.pieces.map(\.id) == [1, 8])
+        #expect(group.ready(at: snap.raw.serverTime).map(\.id) == [1])
+        #expect(group.nextReady(after: snap.raw.serverTime) == snap.raw.serverTime.addingTimeInterval(30))
+        #expect(Producers.groups(snap, content: content, category: "cooking").isEmpty)
+    }
+
+    @Test func statusTellsWhyNothingComes() {
+        let plain = ContentStore(preview: .fixture)
+        #expect(status(snapshot(), plain) == .working)
+        #expect(status(snapshot { $0.instances[0].enabled = false }, plain) == .off)
+        #expect(status(snapshot { $0.instances[0].readyAt = $0.serverTime.addingTimeInterval(5) }, plain) == .beingCrafted)
+        #expect(status(snapshot { s in
+            s.inventory.additionalProperties["mining.stone"] = 500
+        }, plain) == .working, "ore still fits")
+        #expect(status(snapshot { s in
+            s.inventory.additionalProperties["mining.stone"] = 500
+            s.inventory.additionalProperties["mining.ore"] = 500
+        }, plain) == .full)
+
+        #expect(status(snapshot(), Self.drill) == .missing("mining.bar"))
+        #expect(status(snapshot { $0.inventory.additionalProperties["mining.bar"] = 1 }, Self.drill) == .working, "enough for one output")
+    }
+
+    @Test func needsAreTheMostOneOutputTakes() {
+        let group = Producers.groups(snapshot(), content: Self.drill)[0]
+        let needs = Producers.needs(group, content: Self.drill)
+        #expect(needs.map(\.key) == ["mining.bar"])
+        #expect(needs.map(\.qty) == [2])
+        #expect(Producers.needs(group, content: ContentStore(preview: .fixture)).isEmpty)
+    }
+
+    @Test func itemsByType() {
+        let content = ContentStore(preview: .fixture)
+        let snap = snapshot { $0.inventory.additionalProperties["mining.bar"] = 90 }
+        let types = ItemGroups.types(snap, content: content, category: "mining")
+        #expect(types.map(\.tag) == ["rock", "ore", "", "quest_material"], "content order; untagged items too")
+        #expect(types.first?.items == [.init(key: "mining.stone", qty: 42)])
+        #expect(ItemGroups.types(snap, content: content, category: "mining", search: "sto").map(\.tag) == ["rock"])
+        #expect(ItemGroups.types(snap, content: content, category: "combat").isEmpty)
+    }
+}

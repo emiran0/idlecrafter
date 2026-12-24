@@ -126,11 +126,15 @@ extension View {
     }
 }
 
-/// "+3" rising off whatever it is attached to, each time `trigger` changes.
-public struct GainPop: ViewModifier {
-    let amount: Int64
+/// "+3" with the item's icon, one line per item, rising off whatever it is attached to each
+/// time `trigger` changes.
+public struct ItemPops: ViewModifier {
+    /// More lines than this would hide the screen; the biggest come first.
+    static let limit = 3
+
+    let gains: [(key: String, qty: Int64)]
     let trigger: Int
-    @State private var shown = false
+    @State private var shown: [(key: String, qty: Int64)] = []
     @State private var up = false
     /// Which pop is showing, so an earlier one's end can't hide it.
     @State private var current = 0
@@ -138,29 +142,36 @@ public struct GainPop: ViewModifier {
 
     public func body(content: Content) -> some View {
         content
-            .scaleEffect(shown && !up && !reduceMotion ? 1.25 : 1)
-            .overlay(alignment: .top) {
-                if shown {
-                    Text(verbatim: "+\(Format.number(amount, compact: true))")
-                        .font(.digits(.callout))
-                        .foregroundStyle(Palette.energy)
-                        .shadow(color: Palette.outline, radius: 0, x: 1.5, y: 1.5)
-                        .fixedSize()
-                        .offset(y: reduceMotion ? -14 : (up ? -30 : -8))
-                        .opacity(up ? 0 : 1)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+            .scaleEffect(!shown.isEmpty && !up && !reduceMotion ? 1.15 : 1)
+            .overlay(alignment: .bottom) {
+                if !shown.isEmpty {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(shown, id: \.key) { g in
+                            HStack(spacing: 4) {
+                                Text(verbatim: "+\(Format.number(g.qty, compact: true))")
+                                    .font(.digits(.callout))
+                                    .foregroundStyle(Palette.energy)
+                                    .shadow(color: Palette.outline, radius: 0, x: 1.5, y: 1.5)
+                                PixelIcon(key: g.key, size: 20)
+                            }
+                        }
+                    }
+                    .fixedSize()
+                    .offset(y: reduceMotion ? 0 : (up ? -44 : -8))
+                    .opacity(up ? 0 : 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 }
             }
             .onChange(of: trigger) { _, new in
-                guard amount > 0 else { return }
+                guard !gains.isEmpty else { return }
                 current = new
-                shown = true
+                shown = Array(gains.prefix(Self.limit))
                 up = false
                 withAnimation(.easeOut(duration: 0.15)) {} completion: {
                     guard current == new else { return }
-                    withAnimation(.easeOut(duration: 0.9)) { up = true } completion: {
-                        if current == new { shown = false }
+                    withAnimation(.easeIn(duration: 1.3)) { up = true } completion: {
+                        if current == new { shown = [] }
                     }
                 }
             }
@@ -168,8 +179,8 @@ public struct GainPop: ViewModifier {
 }
 
 extension View {
-    public func gainPop(_ amount: Int64, trigger: Int) -> some View {
-        modifier(GainPop(amount: amount, trigger: trigger))
+    public func itemPops(_ gains: [(key: String, qty: Int64)], trigger: Int) -> some View {
+        modifier(ItemPops(gains: gains, trigger: trigger))
     }
 
     /// Sparks off the view each time `trigger` changes (a hammer strike, an upgrade).

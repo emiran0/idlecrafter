@@ -38,9 +38,7 @@ struct ProducerGroupRow: View {
                         // Already producing: the step now just waits for output.
                         satisfied: group.pieces.contains(where: \.enabled))
                 }
-                CycleStrip(
-                    group.pieces, content: content, snapshot: snapshot,
-                    working: group.pieces.contains { Producers.status($0, snapshot: snapshot, content: content, now: now) == .working })
+                CycleStrip(group.pieces, content: content, snapshot: snapshot)
                 if let next = group.nextReady(after: now) { CraftCountdown(next, snapshot: snapshot) }
             }
             .panel()
@@ -115,14 +113,12 @@ private struct CycleStrip: View {
     let cycles: [Producers.Cycle]
     /// Shows the player's stock under each input when given.
     var snapshot: PlayerSnapshot?
-    var working = false
     var size: CGFloat = 28
     @Environment(ContentStore.self) private var content
 
-    init(_ pieces: [InstanceView], content: ContentStore, snapshot: PlayerSnapshot? = nil, working: Bool, size: CGFloat = 28) {
+    init(_ pieces: [InstanceView], content: ContentStore, snapshot: PlayerSnapshot? = nil, size: CGFloat = 28) {
         cycles = Producers.cycles(pieces, content: content)
         self.snapshot = snapshot
-        self.working = working
         self.size = size
     }
 
@@ -148,7 +144,7 @@ private struct CycleStrip: View {
             }
             if !c.uses.isEmpty { arrow }
             HStack(spacing: 3) {
-                GlyphIcon(.clock, size: 16).working(working)
+                GlyphIcon(.clock, size: 16)
                 Text(verbatim: Self.time(c.seconds)).font(.digits(.caption)).foregroundStyle(Palette.textPrimary)
             }
             .fixedSize()
@@ -252,7 +248,7 @@ struct ProducerPiecesSheet: View {
         } content: {
             if let snap = store.snapshot,
                let group = Producers.groups(snap, content: content, category: category).first(where: { $0.key == key }) {
-                CycleStrip(group.pieces, content: content, snapshot: snap, working: false).panel(.well)
+                CycleStrip(group.pieces, content: content, snapshot: snap).panel(.well)
                 ForEach(Array(group.pieces.enumerated()), id: \.element.id) { i, piece in
                     WhenReady(piece.readyAt, snapshot: snap) { ready in
                         let status = Producers.status(piece, snapshot: snap, content: content, now: snap.serverNow())
@@ -276,7 +272,7 @@ struct ProducerPiecesSheet: View {
                                 ProducerLever(pieces: ready ? [piece] : [], name: "\(content.name(key)) \(i + 1)", all: false, runner: runner)
                                     .accessibilityIdentifier("producer.piece.\(piece.id)")
                             }
-                            CycleStrip([piece], content: content, working: status == .working, size: 24)
+                            CycleStrip([piece], content: content, size: 24)
                             CraftCountdown(piece.readyAt, snapshot: snap)
                         }
                         .panel()

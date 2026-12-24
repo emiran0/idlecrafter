@@ -265,6 +265,17 @@ struct GameStoreTests {
         #expect(service.calls.withLock { $0 } == 1)
     }
 
+    @Test func askingTooOftenIsNotFollowedByMoreRequests() async {
+        let service = CountingService()
+        let store = GameStore(service: service)
+        _ = await store.perform { throw AppError.server(code: "rate_limited", status: 429, detail: nil) }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(service.calls.withLock { $0 } == 0)
+        _ = await store.perform { throw AppError.server(code: "not_enough_energy", status: 409, detail: nil) }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(service.calls.withLock { $0 } == 1)
+    }
+
     @Test func oldBatchesNeverSwallowANewPush() async {
         let service = CountingService()
         let store = GameStore(service: service)

@@ -213,7 +213,7 @@ impl Default for Limits {
             login_backoff_max_secs: 15 * 60,
             signups_per_hour: 200,
             refresh_per_ip_per_min: 30,
-            user_per_min: 120,
+            user_per_min: 300,
             public_per_ip_per_min: 600,
             max_concurrent_hashes: 4,
             chat_per_window: 5,

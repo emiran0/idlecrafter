@@ -59,9 +59,15 @@ extension AppError {
         self = .server(code: problem.code, status: Int(problem.status), detail: problem.detail)
     }
 
-    /// A status the spec doesn't list for this operation.
+    /// A status the spec doesn't list for this operation. Any operation can be refused for
+    /// asking too often or while the server is busy, so those keep their meaning.
     public static func undocumented(_ status: Int) -> AppError {
-        .server(code: "http_\(status)", status: status, detail: nil)
+        let code = switch status {
+        case 429: "rate_limited"
+        case 502, 503, 504: "unavailable"
+        default: "http_\(status)"
+        }
+        return .server(code: code, status: status, detail: nil)
     }
 
     /// Any thrown error: `AppError` passes through, a cancelled request is `.cancelled`, other

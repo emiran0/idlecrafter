@@ -58,7 +58,7 @@ public struct CombatView: View {
                 await model.load()
             }
             .task { if model.biomes == nil { await model.load() } }
-            .onChange(of: store.snapshot?.energy) { _, _ in Task { await model.load() } }
+            .onChange(of: CombatModel.Conditions(store.snapshot)) { old, _ in if old != nil { Task { await model.load() } } }
         }
         .popsToRoot { path = [] }
     }
@@ -186,6 +186,7 @@ struct BiomeScreen: View {
 /// The replay and its loot summary.
 struct BattleScreen: View {
     let model: CombatModel
+    @Environment(GameStore.self) private var store
     /// The battle whose replay has ended.
     @State private var finished: String?
 
@@ -200,13 +201,15 @@ struct BattleScreen: View {
                 if finished == report.id {
                     LootSummary(report: report)
                     if let e = model.runner.error { ErrorBanner(e) }
+                    let cost = model.energyCost(biome: report.biome, difficulty: report.difficulty) ?? 0
+                    let enough = (store.snapshot?.energy ?? 0) >= cost
                     Button {
                         Task { _ = await model.fight(biome: report.biome, difficulty: report.difficulty) }
                     } label: {
-                        GlyphLabel("Fight again", .redo)
+                        GlyphLabel(enough ? "Fight again" : "Not enough energy", .redo)
                     }
                     .buttonStyle(.game(wide: true))
-                    .disabled(model.runner.isBusy("fight"))
+                    .disabled(!enough || model.runner.isBusy("fight"))
                     .accessibilityIdentifier("battle.again")
                 }
             }

@@ -124,6 +124,26 @@ public final class CombatModel {
         }
     }
 
+    /// What unlocks and energy costs depend on. Energy itself doesn't: a fight leaves the list
+    /// as it was, unless it brought a level.
+    public struct Conditions: Equatable {
+        let levels: [String: Int64]
+        let quests: Set<String>
+        let effects: [EffectView]
+
+        public init?(_ snapshot: PlayerSnapshot?) {
+            guard let snapshot else { return nil }
+            levels = snapshot.raw.categories.additionalProperties.mapValues { Int64($0.level) }
+            quests = snapshot.claimedQuests
+            effects = snapshot.effects
+        }
+    }
+
+    /// The energy a fight costs, as far as the loaded list tells.
+    public func energyCost(biome: String, difficulty: String) -> Int? {
+        biomes?.biomes.first { $0.key == biome }?.difficulties.first { $0.key == difficulty }.map { Int($0.energyCost) }
+    }
+
     public func selectedDifficulty(_ biome: BiomeView) -> DifficultyView? {
         let chosen = difficulty[biome.key]
         return biome.difficulties.first { $0.key == chosen && $0.unlocked }
@@ -137,7 +157,7 @@ public final class CombatModel {
             isReplaying = false
             return nil
         }
-        // Biomes reload when the state's energy changes (CombatView).
+        // Biomes reload when their conditions change (CombatView).
         lastBattle = BattleReport(r.battle)
         if lastBattle == nil { isReplaying = false }
         return lastBattle

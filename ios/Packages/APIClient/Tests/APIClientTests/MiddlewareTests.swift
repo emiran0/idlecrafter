@@ -132,6 +132,14 @@ struct MiddlewareTests {
         #expect(transport.sent.withLock { $0.count } == 3)
     }
 
+    /// Most operations don't list these in the spec, but any can get them.
+    @Test func refusalsKeepTheirMeaningWhenUndocumented() {
+        #expect(AppError.undocumented(429).code == "rate_limited")
+        #expect(AppError.undocumented(503).code == "unavailable")
+        #expect(AppError.undocumented(500).code == "http_500")
+        #expect(AppError.undocumented(429).message != AppError.undocumented(500).message)
+    }
+
     @Test func networkErrorsMapToOffline() {
         #expect(AppError(URLError(.notConnectedToInternet) as any Error) == .offline)
         #expect(AppError(AppError.unauthorized as any Error) == .unauthorized)

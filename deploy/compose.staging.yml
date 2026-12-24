@@ -85,7 +85,7 @@ services:
     restart: unless-stopped
     hostname: idlecrafter-staging
     environment:
-      # A one-off (not reusable), pre-approved key tagged tag:staging (deploy/README.md §1.7);
+      # A one-off (not reusable), pre-approved key tagged tag:staging (deploy/README.md §1, setup 1.7);
       # only used on first start, the node identity then lives in the state volume.
       TS_AUTHKEY: ${TS_AUTHKEY:?set TS_AUTHKEY in .env}
       TS_HOSTNAME: idlecrafter-staging

@@ -15,40 +15,27 @@
 
 ```
  iPhone app ──HTTPS/WSS──▶ Caddy (VPS) ──▶ api (Rust) ──▶ PostgreSQL
-                             │                 │  ▲
-                             └─ /assets/* ◀────┘  └─ LISTEN/NOTIFY (realtime fan-out)
-                                (static icons, immutable cache)
+                                                  ▲
+                                                  └─ LISTEN/NOTIFY (realtime fan-out)
+ The api also serves /assets/<hash>.png (icons and scenes, immutable cache).
  Home server (tailnet): staging stack, backups, monitoring
 ```
 
 ## 3. Repository layout
 
 ```
-idlecrafter/                      # Cargo workspace root: members backend/crates/*, tools/*
-├── CLAUDE.md
-├── docs/
-├── content/
-│   ├── config.toml
-│   ├── categories/  items/  equipment/  producers/  recipes/  upgrades/
-│   ├── consumables/ combat/  quests/  achievements/  modifiers/
-│   └── assets/{icons,scenes}/<key>.png
-├── backend/
-│   └── crates/
-│       ├── domain/        # pure engine: state, settle, actions, battle sim, events
-│       ├── content/       # TOML schemas, loader, validator, simulator CLI
-│       ├── db/            # sqlx repositories + migrations
-│       ├── auth/          # Argon2id, sessions, email codes
-│       ├── api/           # axum app, middleware, OpenAPI, WS gateway
-│       │   └── src/features/{auth,player,production,crafting,equipment,combat,
-│       │                     consumables,quests,achievements,leaderboard,friends,
-│       │                     market,chat}/
-│       └── admin-cli/
-├── ios/
-│   ├── IdleCrafter.xcodeproj
-│   └── Packages/{APIClient, Core, AssetCache, DesignSystem, Features/*}
-├── openapi/openapi.json
-├── tools/{gen-icons, gen-sounds, csv2toml, ws-load, api-load}
-└── deploy/
+content/                   # game data and art (CONTENT §1)
+backend/crates/            # Cargo workspace members, with tools/*
+├── domain/                # pure engine: state, settle, actions, battle sim, events
+├── content/               # TOML schemas, loader, validator, simulator CLI
+├── db/                    # sqlx repositories + migrations
+├── auth/                  # Argon2id, sessions, email codes, Apple tokens, throttles
+├── api/                   # axum app: core/ (pipeline, realtime, config), features/*, admin/, OpenAPI
+└── admin-cli/             # operator CLI
+ios/                       # app target + Packages/{APIClient, Core, AssetCache, DesignSystem, GameContent, GameState, Realtime, Features/*}
+openapi/openapi.json       # generated
+tools/                     # gen-icons, gen-sounds, ws-load, api-load
+deploy/                    # stacks, deploy.sh, backups, runbook
 ```
 
 ### Crate dependency rules

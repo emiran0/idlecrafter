@@ -70,7 +70,7 @@ Gather (producers) → process (converters) → cook (meals) → eat (energy) �
   A quest with no `unlock` is open from the start.
 - Every open quest is tracked at once. When all of its **objectives** are met, the app shows **"Quest complete: claim reward"**: the `QuestReady` event, sent when the goals become met (again, if spent items are gathered back). A quest with no goals never completes. The player **claims** the reward (`POST /quests/{key}/claim`). Claiming can open the next quests in the tree (`QuestUnlocked`).
 - Content puts quests in **groups** (`[[quest_group]]`, e.g. Tutorial, Guide), so the app can show tabs or tree sections. The tutorial comes first; late-game "guide" quests show the long-term goals.
-- **Progress is derived, never stored.** Counted objectives read lifetime stats (GAME_DESIGN §9). A quest's `count` picks which part counts:
+- **Progress is derived, never stored.** Counted objectives read lifetime stats (§9). A quest's `count` picks which part counts:
   - `lifetime` (the default): everything the player ever did. It can be ready the moment it opens, and it can't softlock.
   - `since_unlock`: only what happens after it opened. Each stat is snapshotted when the quest opens; a goal added later by a patch counts from when it was first seen.
 - Objective types (a quest can list several; all must be met):
@@ -114,7 +114,7 @@ Gather (producers) → process (converters) → cook (meals) → eat (energy) �
 
 ## 13. Starting state
 
-Comes from `config.starting_kit`: gold, items, equipment instances and the first main quest.
+Comes from `config.starting_kit`: gold, energy, items and equipment instances.
 
 ## 14. Invariants (tested)
 

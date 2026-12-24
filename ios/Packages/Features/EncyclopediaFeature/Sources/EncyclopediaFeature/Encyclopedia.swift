@@ -2,7 +2,7 @@ import DesignSystem
 import GameContent
 import SwiftUI
 
-/// Cross-references in the content bundle (LEGACY: "Info/encyclopaedia"). Content only, no
+/// Cross-references in the content bundle. Content only, no
 /// player data.
 @MainActor
 public enum EncyclopediaLogic {

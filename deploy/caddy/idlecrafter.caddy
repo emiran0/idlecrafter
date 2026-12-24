@@ -1,5 +1,5 @@
 # The prod site block in the VPS's existing Caddyfile (/home/<you>/caddy/Caddyfile, bind-mounted
-# into the `caddy` container; runbook 6.6, D54). Paste it there; the host name is written out
+# into the `caddy` container; runbook §3, D54). Paste it there; the host name is written out
 # rather than read from Caddy's environment, so adding it is a reload, not a container restart.
 # The API joins `caddy_default` under the alias `idlecrafter-api` (deploy/compose.prod.yml).
 # Icons (/assets) are served by the API with immutable cache headers (D52); WebSocket upgrades

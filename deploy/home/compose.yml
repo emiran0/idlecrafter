@@ -1,4 +1,4 @@
-# Ops stack on the home Docker LXC, next to staging (INFRA §5–6, D52; deploy/README.md §4):
+# Ops stack on the home Docker LXC, next to staging (INFRA §5–6, D52; deploy/README.md §7.2):
 #   - rest-server: the restic backup target, append-only, one private repo per user.
 #   - dozzle: container logs of this LXC and of the VPS (through its agent).
 # The LXC is on the tailnet; both ports are for your LAN and tailnet, not the internet.

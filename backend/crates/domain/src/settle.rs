@@ -16,7 +16,7 @@ use crate::modifiers::{Ctx, factor};
 use crate::num;
 use crate::progression::grant_xp;
 use crate::rng::GameRng;
-use crate::rules::{ModifierStat, Rules};
+use crate::rules::{Equipment, ModifierStat, ProducerOutput, Rules};
 use crate::state::{ActiveEffect, PlayerState, ProducerClock};
 use crate::types::{InstanceId, QtyMap, Quantity, Timestamp};
 
@@ -187,21 +187,7 @@ fn tick(state: &mut PlayerState, rules: &Rules, id: InstanceId, t: Timestamp, to
         }
         let mut rng = GameRng::new(slot_seed, clock.tick_index);
         for out in &producer.outputs {
-            let item_cat = rules.items.get(&out.item).map(|i| &i.category);
-            let ctx = Ctx {
-                categories: [eq.category.as_ref(), item_cat],
-                equipment: Some(&key),
-                item: Some(&out.item),
-                biome: None,
-            };
-            let p = out.chance
-                * factor(
-                    rules,
-                    &state.effects,
-                    ModifierStat::ProductionChance,
-                    &ctx,
-                    t,
-                );
+            let p = output_chance(rules, &state.effects, &key, eq, out, t);
             if !rng.chance(p) {
                 continue;
             }
@@ -248,27 +234,61 @@ pub fn roll_seconds(
     Some(tick_duration(producer.tick_seconds, speed))
 }
 
-/// What a producer uses up per minute while it works, boosts at `t` included. Empty when it
-/// needs nothing.
-pub fn input_rates(
+/// Chance that a roll at `t` makes this output, boosts included (1 or more: always).
+fn output_chance(
+    rules: &Rules,
+    effects: &[ActiveEffect],
+    key: &ContentKey,
+    eq: &Equipment,
+    out: &ProducerOutput,
+    t: Timestamp,
+) -> f64 {
+    let ctx = Ctx {
+        categories: [
+            eq.category.as_ref(),
+            rules.items.get(&out.item).map(|i| &i.category),
+        ],
+        equipment: Some(key),
+        item: Some(&out.item),
+        biome: None,
+    };
+    out.chance * factor(rules, effects, ModifierStat::ProductionChance, &ctx, t)
+}
+
+/// What a producer uses and makes per minute.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Rates {
+    pub uses: BTreeMap<ContentKey, f64>,
+    /// The average, as rolls are random.
+    pub makes: BTreeMap<ContentKey, f64>,
+}
+
+/// A producer's rates while nothing holds it back, boosts at `t` included. Empty when the
+/// equipment produces nothing at this tier.
+pub fn rates(
     rules: &Rules,
     effects: &[ActiveEffect],
     key: &ContentKey,
     tier: u32,
     t: Timestamp,
-) -> BTreeMap<ContentKey, f64> {
-    let (Some(producer), Some(seconds)) = (
+) -> Rates {
+    let mut r = Rates::default();
+    let (Some(producer), Some(eq), Some(seconds)) = (
         rules.producers.get(&(key.clone(), tier)),
+        rules.equipment.get(key),
         roll_seconds(rules, effects, key, tier, t),
     ) else {
-        return BTreeMap::new();
+        return r;
     };
     let rolls = 60.0 / num::f(seconds);
-    producer
-        .inputs
-        .iter()
-        .map(|(item, qty)| (item.clone(), num::f(*qty) * rolls))
-        .collect()
+    for (item, qty) in &producer.inputs {
+        r.uses.insert(item.clone(), num::f(*qty) * rolls);
+    }
+    for out in &producer.outputs {
+        let p = output_chance(rules, effects, key, eq, out, t).clamp(0.0, 1.0);
+        *r.makes.entry(out.item.clone()).or_default() += p * num::f(out.qty) * rolls;
+    }
+    r
 }
 
 /// `tick_seconds / speed`, rounded up, at least 1 s. A speed of 0 stops nothing: it falls back
@@ -477,7 +497,8 @@ mod tests {
     fn every_roll_costs_its_inputs() {
         let mut r = rules();
         let hands = k("hands");
-        assert!(input_rates(&r, &[], &hands, 1, ts(0)).is_empty());
+        assert!(rates(&r, &[], &hands, 1, ts(0)).uses.is_empty());
+        assert_eq!(rates(&r, &[], &k("nothing"), 1, ts(0)), Rates::default());
         let p = r.producers.get_mut(&(hands.clone(), 1)).unwrap();
         p.outputs[0].chance = 0.0;
         p.inputs = [(k("bar"), 2)].into_iter().collect();
@@ -487,11 +508,12 @@ mod tests {
         // One roll every 10 s: two find nothing and still cost 2 each.
         settle(&mut s, &r, ts(20));
         assert_eq!((s.qty(&k("bar")), s.qty(&k("ore"))), (3, ore));
-        assert!((input_rates(&r, &[], &hands, 1, ts(0))[&k("bar")] - 12.0).abs() < 1e-9);
+        assert!((rates(&r, &[], &hands, 1, ts(0)).uses[&k("bar")] - 12.0).abs() < 1e-9);
         // Without enough for a roll nothing is rolled, even a sure find.
         r.producers.get_mut(&(hands.clone(), 1)).unwrap().outputs[0].chance = 1.0;
         settle(&mut s, &r, ts(60));
         assert_eq!((s.qty(&k("bar")), s.qty(&k("ore"))), (1, ore + 1));
+        assert!((rates(&r, &[], &hands, 1, ts(0)).makes[&k("ore")] - 6.0).abs() < 1e-9);
         // With no room for anything it makes, a roll costs nothing.
         s.add_item(&k("bar"), 9).unwrap();
         r.producers.get_mut(&(hands, 1)).unwrap().storage_cap = Some(ore + 1);

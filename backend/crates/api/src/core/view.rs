@@ -78,6 +78,9 @@ pub struct InstanceView {
     /// is off (D44, D67). Left out for equipment that uses nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub uses_per_minute: Option<BTreeMap<String, f64>>,
+    /// Items a producer makes per minute on average, on the same terms.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub makes_per_minute: Option<BTreeMap<String, f64>>,
     /// Station jobs, head first.
     pub queue: Vec<JobView>,
     /// Combat stats this piece gives when worn, its upgrades included (D44). Left out for
@@ -169,6 +172,14 @@ fn keys<V: Copy>(m: &BTreeMap<domain::ContentKey, V>) -> BTreeMap<String, V> {
     m.iter().map(|(k, v)| (k.as_str().to_owned(), *v)).collect()
 }
 
+fn per_minute(m: BTreeMap<domain::ContentKey, f64>) -> Option<BTreeMap<String, f64>> {
+    (!m.is_empty()).then(|| {
+        m.into_iter()
+            .map(|(k, v)| (k.as_str().to_owned(), v))
+            .collect()
+    })
+}
+
 impl StateView {
     #[allow(clippy::too_many_lines)] // one flat mapping, clearer in one place
     pub fn new(s: &PlayerState, rules: &Rules, now: OffsetDateTime) -> Self {
@@ -193,49 +204,48 @@ impl StateView {
         let instances = s
             .equipment
             .iter()
-            .map(|(id, i)| InstanceView {
-                id: id.0,
-                key: i.key.as_str().to_owned(),
-                tier: i.tier,
-                upgrade_level: i.upgrade_level,
-                ready_at: to_datetime(i.ready_at),
-                enabled: i.enabled,
-                next_tick_at: i
-                    .clock
-                    .filter(|_| i.enabled)
-                    .map(|c| to_datetime(c.next_tick_at)),
-                tick_seconds: i.clock.filter(|_| i.enabled).and_then(|c| {
-                    domain::settle::roll_seconds(rules, &s.effects, &i.key, i.tier, c.next_tick_at)
-                }),
-                uses_per_minute: Some(domain::settle::input_rates(
-                    rules,
-                    &s.effects,
-                    &i.key,
-                    i.tier,
-                    s.last_settled_at,
-                ))
-                .filter(|r| !r.is_empty())
-                .map(|r| {
-                    r.into_iter()
-                        .map(|(k, v)| (k.as_str().to_owned(), v))
-                        .collect()
-                }),
-                queue: i
-                    .queue
-                    .iter()
-                    .map(|j| JobView {
-                        id: j.id.0,
-                        recipe: j.recipe.as_str().to_owned(),
-                        count: j.count,
-                        done: j.done,
-                        unit_seconds: j.unit_seconds,
-                        unit_started_at: to_datetime(j.unit_started_at),
-                        inputs: keys(&j.inputs),
-                        outputs: keys(&j.outputs),
-                    })
-                    .collect(),
-                stats: gear_stats(rules, &i.key, i.tier, i.upgrade_level),
-                next_upgrade: next_upgrade(rules, &i.key, i.tier, i.upgrade_level),
+            .map(|(id, i)| {
+                let rates =
+                    domain::settle::rates(rules, &s.effects, &i.key, i.tier, s.last_settled_at);
+                InstanceView {
+                    id: id.0,
+                    key: i.key.as_str().to_owned(),
+                    tier: i.tier,
+                    upgrade_level: i.upgrade_level,
+                    ready_at: to_datetime(i.ready_at),
+                    enabled: i.enabled,
+                    next_tick_at: i
+                        .clock
+                        .filter(|_| i.enabled)
+                        .map(|c| to_datetime(c.next_tick_at)),
+                    tick_seconds: i.clock.filter(|_| i.enabled).and_then(|c| {
+                        domain::settle::roll_seconds(
+                            rules,
+                            &s.effects,
+                            &i.key,
+                            i.tier,
+                            c.next_tick_at,
+                        )
+                    }),
+                    uses_per_minute: per_minute(rates.uses),
+                    makes_per_minute: per_minute(rates.makes),
+                    queue: i
+                        .queue
+                        .iter()
+                        .map(|j| JobView {
+                            id: j.id.0,
+                            recipe: j.recipe.as_str().to_owned(),
+                            count: j.count,
+                            done: j.done,
+                            unit_seconds: j.unit_seconds,
+                            unit_started_at: to_datetime(j.unit_started_at),
+                            inputs: keys(&j.inputs),
+                            outputs: keys(&j.outputs),
+                        })
+                        .collect(),
+                    stats: gear_stats(rules, &i.key, i.tier, i.upgrade_level),
+                    next_upgrade: next_upgrade(rules, &i.key, i.tier, i.upgrade_level),
+                }
             })
             .collect();
         let effects = s

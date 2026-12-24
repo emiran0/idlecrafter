@@ -60,32 +60,57 @@ public enum Producers {
         return def.inputs.entries.first { snapshot.qty($0.key) < $0.qty }.map { .missing($0.key) } ?? .working
     }
 
-    /// An item some pieces use up: how much per minute (server-computed, D44), and
-    /// the most one roll takes, below which there is too little.
-    public struct Need: Equatable, Sendable {
-        public let item: String
-        public let perMinute: Double?
-        public let atOnce: Int64
+    /// What some pieces do together every so many seconds.
+    public struct Cycle: Equatable, Sendable, Identifiable {
+        public struct Amount: Equatable, Sendable, Identifiable {
+            public let item: String
+            public let qty: Int64
+            public var id: String { item }
 
-        public init(item: String, perMinute: Double?, atOnce: Int64) {
-            self.item = item
-            self.perMinute = perMinute
-            self.atOnce = atOnce
+            public init(item: String, qty: Int64) {
+                self.item = item
+                self.qty = qty
+            }
         }
+
+        public let seconds: Int64
+        public let uses: [Amount]
+        /// Made every time; lucky finds aren't told here.
+        public let makes: [Amount]
+        public var id: Int64 { seconds }
     }
 
-    /// What `pieces` use up together: the ones switched on, or all of them while none is.
-    public static func needs(_ pieces: [InstanceView], content: ContentStore) -> [Need] {
+    /// The cycles of the pieces switched on, or of all while none is. Pieces of different speeds
+    /// are told apart, the quickest first.
+    public static func cycles(_ pieces: [InstanceView], content: ContentStore) -> [Cycle] {
         let on = pieces.filter(\.enabled)
-        var most: [String: Int64] = [:]
-        var rate: [String: Double] = [:]
+        var bySpeed: [Int64: [ProducerDef]] = [:]
         for piece in on.isEmpty ? pieces : on {
-            for i in content.producer(equipment: piece.key, tier: Int(piece.tier))?.inputs.entries ?? [] {
-                most[i.key] = max(most[i.key] ?? 0, i.qty)
-            }
-            for (item, use) in piece.usesPerMinute?.additionalProperties ?? [:] { rate[item, default: 0] += use }
+            guard let def = content.producer(equipment: piece.key, tier: Int(piece.tier)) else { continue }
+            // The server's speed counts boosts; it is sent while the piece is on.
+            bySpeed[piece.tickSeconds ?? def.tickSeconds, default: []].append(def)
         }
-        return most.sorted { $0.key < $1.key }.map { Need(item: $0.key, perMinute: rate[$0.key], atOnce: $0.value) }
+        return bySpeed.sorted { $0.key < $1.key }.map { cycle($0.value, seconds: $0.key) }
+    }
+
+    public static func cycle(_ defs: [ProducerDef], seconds: Int64) -> Cycle {
+        func sum(_ amounts: [(String, Int64)]) -> [Cycle.Amount] {
+            Dictionary(amounts, uniquingKeysWith: +).sorted { $0.key < $1.key }.map { .init(item: $0.key, qty: $0.value) }
+        }
+        let sure = defs.flatMap(\.outputs).filter { $0.chance >= 1 }
+        return Cycle(
+            seconds: seconds,
+            uses: sum(defs.flatMap { $0.inputs.entries.map { ($0.key, $0.qty) } }),
+            makes: sum(sure.map { ($0.item, $0.qty) }))
+    }
+
+    /// What all the player's running producers make and use of an item per minute
+    /// (server-computed, D44), whatever their speeds. `nil` while none of them uses it.
+    public static func balance(_ item: String, snapshot: PlayerSnapshot) -> (makes: Double, uses: Double)? {
+        let on = snapshot.instances.filter(\.enabled)
+        let uses = on.compactMap { $0.usesPerMinute?.additionalProperties[item] }.reduce(0, +)
+        let makes = on.compactMap { $0.makesPerMinute?.additionalProperties[item] }.reduce(0, +)
+        return uses > 0 ? (makes, uses) : nil
     }
 }
 

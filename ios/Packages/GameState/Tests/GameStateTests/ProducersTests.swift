@@ -67,21 +67,41 @@ struct ProducersTests {
         #expect(status(snapshot { $0.inventory.additionalProperties["mining.bar"] = 2 }, Self.drill) == .working)
     }
 
-    @Test func needsAddUpThePiecesThatAreOn() {
+    @Test func cyclesAddUpThePiecesThatAreOn() {
         var one = snapshot().instance(1)!
-        one.usesPerMinute = .init(additionalProperties: ["mining.bar": 11])
+        one.tickSeconds = nil
         var two = one
         two.id = 8
-        func needs(_ pieces: [InstanceView]) -> [Producers.Need] { Producers.needs(pieces, content: Self.drill) }
-        #expect(needs([one]) == [.init(item: "mining.bar", perMinute: 11, atOnce: 2)])
-        #expect(needs([one, two]).map(\.perMinute) == [22])
+        func cycles(_ pieces: [InstanceView]) -> [Producers.Cycle] { Producers.cycles(pieces, content: Self.drill) }
+        func used(_ pieces: [InstanceView]) -> [Int64] { cycles(pieces).flatMap(\.uses).map(\.qty) }
+        #expect(cycles([one]).map(\.seconds) == [5])
+        #expect(cycles([one]).first?.uses == [.init(item: "mining.bar", qty: 2)])
+        #expect(cycles([one]).first?.makes.isEmpty == true, "only what is certain")
+        #expect(used([one, two]) == [4])
         two.enabled = false
-        #expect(needs([one, two]).map(\.perMinute) == [11], "only what is running")
+        #expect(used([one, two]) == [2], "only what is running")
         one.enabled = false
-        #expect(needs([one, two]).map(\.perMinute) == [22], "all of it while everything is off")
-        one.usesPerMinute = nil
-        #expect(needs([one]) == [.init(item: "mining.bar", perMinute: nil, atOnce: 2)], "an older server")
-        #expect(Producers.needs([one], content: ContentStore(preview: .fixture)).isEmpty)
+        #expect(used([one, two]) == [4], "all of it while everything is off")
+        two.tickSeconds = 10
+        #expect(cycles([one, two]).map(\.seconds) == [5, 10], "different speeds stay apart")
+        #expect(used([one, two]) == [2, 2])
+    }
+
+    @Test func balanceCountsEveryRunningProducer() throws {
+        let snap = snapshot { s in
+            s.instances[0].usesPerMinute = .init(additionalProperties: ["mining.bar": 24])
+            var maker = s.instances[0]
+            maker.id = 8
+            maker.usesPerMinute = nil
+            maker.makesPerMinute = .init(additionalProperties: ["mining.bar": 6])
+            var off = maker
+            off.id = 9
+            off.enabled = false
+            s.instances += [maker, off]
+        }
+        let b = try #require(Producers.balance("mining.bar", snapshot: snap))
+        #expect(b.makes == 6 && b.uses == 24)
+        #expect(Producers.balance("mining.stone", snapshot: snap) == nil)
     }
 
     @Test func itemsByType() {

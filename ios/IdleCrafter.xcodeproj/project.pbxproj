@@ -429,7 +429,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.14.0;
+				MARKETING_VERSION = 0.15.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(IC_BUNDLE_ID_PREFIX).app";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
@@ -453,7 +453,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.14.0;
+				MARKETING_VERSION = 0.15.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(IC_BUNDLE_ID_PREFIX).app";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
@@ -477,7 +477,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.14.0;
+				MARKETING_VERSION = 0.15.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(IC_BUNDLE_ID_PREFIX).app";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};

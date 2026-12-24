@@ -94,12 +94,12 @@ Effects answer **real events**, never idle time:
 |---|---|---|
 | Reward claimed, item sold | Coins fly to the gold counter, the number rolls | `claim`, `coin` |
 | Item produced | "+n" with its icon rises off the producer | none (D65) |
-| Craft finished, upgrade | Sparks | `hammer` (stations: only on that skill's page), `upgrade` |
+| Craft finished, upgrade | Sparks | `hammer` when you start a craft; a station's finished items are only felt, on that skill's page; `upgrade` |
 | Level up, achievement, quest ready | A plaque drops in from the top; waits for battles and sheets to end | `levelUp`, `quest` |
 | Battle turn | Lunge, hit flash, damage number; a critical hit shakes the arena and throws sparks; the loser falls | `hit`, `crit`, `hurt`, `victory`, `defeat` |
 | Action refused | Error banner | `refuse` |
 
-- **Quiet by default**: the sounds of crafted items belong to the page of the skill that makes them (`.hearsSkill`). Home has no button clicks either (`quietTaps`; haptics stay): only big moments are heard there (claims, plaques, meals, sales, refusals).
+- **Quiet by default**: items a station finishes make no sound, and their haptic belongs to the page of the skill that makes them (`.hearsSkill`). Home has no button clicks either (`quietTaps`; haptics stay): only big moments are heard there (claims, plaques, meals, sales, refusals).
 - **Countdowns** open on their full length and end on 0:00, each for half a second (`Format.countdown`).
 - **Battle** replays the server's log at about 0.4 s a turn; tap to skip.
 - **Ambience**: scenes have embers, leaves, bubbles, dust or steam at 12 fps, and working tools rock. It stops off screen, in the background, in Low Power Mode and with Reduce Motion, and never causes a request.

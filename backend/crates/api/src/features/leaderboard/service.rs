@@ -66,7 +66,9 @@ pub async fn page(state: &AppState, q: PageQuery) -> Result<LeaderboardPage, Api
         return Ok(page);
     }
 
-    let mut conn = state.pool.acquire().await?;
+    // One moment for all queries: a player gaining XP in between would count as ahead of
+    // their own row, and the board would start at 2.
+    let mut conn = db::snapshot(&state.pool).await?;
     let rows = db::leaderboard::page(&mut conn, after, i64::from(limit) + 1).await?;
     let more = rows.len() > usize::try_from(limit).unwrap_or(usize::MAX);
     let rows = &rows[..rows.len().min(usize::try_from(limit).unwrap_or(usize::MAX))];
@@ -116,7 +118,7 @@ pub async fn page(state: &AppState, q: PageQuery) -> Result<LeaderboardPage, Api
 pub async fn me(state: &AppState, user: AuthUser) -> Result<MyRank, ApiError> {
     // Settling creates the player (and its rank row) on first use.
     gameplay::settled(state, user).await?;
-    let mut conn = state.pool.acquire().await?;
+    let mut conn = db::snapshot(&state.pool).await?;
     let row = db::leaderboard::of_user(&mut conn, user.user_id)
         .await?
         .ok_or_else(ApiError::not_found)?;

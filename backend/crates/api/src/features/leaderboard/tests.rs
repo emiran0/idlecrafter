@@ -184,3 +184,20 @@ async fn my_rank_and_deleted_accounts(pool: db::PgPool) {
     assert!(names(&board).iter().all(|(n, _)| n != "top_level"));
     assert_eq!(names(&board)[0].1, 1, "ranks close up");
 }
+
+/// Someone gaining XP between the board's queries must not push their own row down.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_player_is_never_ahead_of_themself(pool: db::PgPool) {
+    let top = ranked(&pool, "top", None, 17, 1000, t(0)).await;
+    let mut conn = db::snapshot(&pool).await.unwrap();
+    let rows = db::leaderboard::page(&mut conn, None, 10).await.unwrap();
+    sqlx::query("UPDATE player_rank SET total_xp = 2000 WHERE user_id = $1")
+        .bind(top)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let ahead = db::leaderboard::ahead_of(&mut conn, &rows[0].key())
+        .await
+        .unwrap();
+    assert_eq!(ahead, 0);
+}

@@ -8,15 +8,14 @@ import GameState
 /// Producer groups, their status, and a skill's items by type.
 @MainActor
 struct ProducersTests {
-    /// The fixture's pick as a drill: everything it makes takes one oil.
+    /// The fixture's pick as a drill: every roll takes two bars.
     private static let drill: ContentStore = {
         let json = String(decoding: try! JSONEncoder().encode(ContentBundle.fixture), as: UTF8.self)
         var bundle = try! JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))
         guard case .object(var root) = bundle, case .object(var entries)? = root["entries"] else { fatalError() }
         entries["producer"] = try! JSONDecoder().decode(JSONValue.self, from: Data(#"""
-            [{"equipment":"mining.pick","tier":1,"tick_seconds":5,"storage_cap":500,
-              "outputs":[{"item":"mining.stone","chance":0.5,"qty":1,"inputs":{"mining.bar":1}},
-                         {"item":"mining.ore","chance":0.25,"qty":1,"inputs":{"mining.bar":2}}]}]
+            [{"equipment":"mining.pick","tier":1,"tick_seconds":5,"storage_cap":500,"inputs":{"mining.bar":2},
+              "outputs":[{"item":"mining.stone","chance":0.5,"qty":1},{"item":"mining.ore","chance":0.25,"qty":1}]}]
             """#.utf8))
         root["entries"] = .object(entries)
         bundle = .object(root)
@@ -64,15 +63,25 @@ struct ProducersTests {
         }, plain) == .full)
 
         #expect(status(snapshot(), Self.drill) == .missing("mining.bar"))
-        #expect(status(snapshot { $0.inventory.additionalProperties["mining.bar"] = 1 }, Self.drill) == .working, "enough for one output")
+        #expect(status(snapshot { $0.inventory.additionalProperties["mining.bar"] = 1 }, Self.drill) == .missing("mining.bar"), "too little for a roll")
+        #expect(status(snapshot { $0.inventory.additionalProperties["mining.bar"] = 2 }, Self.drill) == .working)
     }
 
-    @Test func needsAreTheMostOneOutputTakes() {
-        let group = Producers.groups(snapshot(), content: Self.drill)[0]
-        let needs = Producers.needs(group, content: Self.drill)
-        #expect(needs.map(\.key) == ["mining.bar"])
-        #expect(needs.map(\.qty) == [2])
-        #expect(Producers.needs(group, content: ContentStore(preview: .fixture)).isEmpty)
+    @Test func needsAddUpThePiecesThatAreOn() {
+        var one = snapshot().instance(1)!
+        one.usesPerMinute = .init(additionalProperties: ["mining.bar": 11])
+        var two = one
+        two.id = 8
+        func needs(_ pieces: [InstanceView]) -> [Producers.Need] { Producers.needs(pieces, content: Self.drill) }
+        #expect(needs([one]) == [.init(item: "mining.bar", perMinute: 11, atOnce: 2)])
+        #expect(needs([one, two]).map(\.perMinute) == [22])
+        two.enabled = false
+        #expect(needs([one, two]).map(\.perMinute) == [11], "only what is running")
+        one.enabled = false
+        #expect(needs([one, two]).map(\.perMinute) == [22], "all of it while everything is off")
+        one.usesPerMinute = nil
+        #expect(needs([one]) == [.init(item: "mining.bar", perMinute: nil, atOnce: 2)], "an older server")
+        #expect(Producers.needs([one], content: ContentStore(preview: .fixture)).isEmpty)
     }
 
     @Test func itemsByType() {

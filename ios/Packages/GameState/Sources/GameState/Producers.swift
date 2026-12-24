@@ -9,7 +9,7 @@ public enum ProducerStatus: Equatable, Sendable {
     case beingCrafted
     case off
     case working
-    /// Switched on, but nothing it makes can be made: this item has run out.
+    /// Switched on, but there is too little of this item for a roll.
     case missing(String)
     /// Switched on, but everything it makes is at its storage limit.
     case full
@@ -57,23 +57,35 @@ public enum Producers {
         guard let def = content.producer(equipment: piece.key, tier: Int(piece.tier)), !def.outputs.isEmpty else { return .working }
         let open = def.outputs.filter { o in def.storageCap.map { snapshot.qty(o.item) < $0 } ?? true }
         if open.isEmpty { return .full }
-        var short: String?
-        for o in open {
-            guard let item = o.inputs.entries.first(where: { snapshot.qty($0.key) < $0.qty })?.key else { return .working }
-            short = short ?? item
-        }
-        return short.map(ProducerStatus.missing) ?? .working
+        return def.inputs.entries.first { snapshot.qty($0.key) < $0.qty }.map { .missing($0.key) } ?? .working
     }
 
-    /// Everything a group's pieces use up, with the most one roll of an output takes.
-    public static func needs(_ group: ProducerGroup, content: ContentStore) -> [(key: String, qty: Int64)] {
-        var most: [String: Int64] = [:]
-        for tier in Set(group.pieces.map { Int($0.tier) }) {
-            for o in content.producer(equipment: group.key, tier: tier)?.outputs ?? [] {
-                for i in o.inputs.entries { most[i.key] = max(most[i.key] ?? 0, i.qty) }
-            }
+    /// An item some pieces use up: how much per minute (server-computed, D44), and
+    /// the most one roll takes, below which there is too little.
+    public struct Need: Equatable, Sendable {
+        public let item: String
+        public let perMinute: Double?
+        public let atOnce: Int64
+
+        public init(item: String, perMinute: Double?, atOnce: Int64) {
+            self.item = item
+            self.perMinute = perMinute
+            self.atOnce = atOnce
         }
-        return most.sorted { $0.key < $1.key }.map { (key: $0.key, qty: $0.value) }
+    }
+
+    /// What `pieces` use up together: the ones switched on, or all of them while none is.
+    public static func needs(_ pieces: [InstanceView], content: ContentStore) -> [Need] {
+        let on = pieces.filter(\.enabled)
+        var most: [String: Int64] = [:]
+        var rate: [String: Double] = [:]
+        for piece in on.isEmpty ? pieces : on {
+            for i in content.producer(equipment: piece.key, tier: Int(piece.tier))?.inputs.entries ?? [] {
+                most[i.key] = max(most[i.key] ?? 0, i.qty)
+            }
+            for (item, use) in piece.usesPerMinute?.additionalProperties ?? [:] { rate[item, default: 0] += use }
+        }
+        return most.sorted { $0.key < $1.key }.map { Need(item: $0.key, perMinute: rate[$0.key], atOnce: $0.value) }
     }
 }
 

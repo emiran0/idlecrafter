@@ -74,6 +74,10 @@ pub struct InstanceView {
     /// countdown going between syncs. Left out while disabled.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tick_seconds: Option<u64>,
+    /// Items a producer uses up per minute while it works, boosts included; also sent while it
+    /// is off (D44, D67). Left out for equipment that uses nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uses_per_minute: Option<BTreeMap<String, f64>>,
     /// Station jobs, head first.
     pub queue: Vec<JobView>,
     /// Combat stats this piece gives when worn, its upgrades included (D44). Left out for
@@ -202,6 +206,19 @@ impl StateView {
                     .map(|c| to_datetime(c.next_tick_at)),
                 tick_seconds: i.clock.filter(|_| i.enabled).and_then(|c| {
                     domain::settle::roll_seconds(rules, &s.effects, &i.key, i.tier, c.next_tick_at)
+                }),
+                uses_per_minute: Some(domain::settle::input_rates(
+                    rules,
+                    &s.effects,
+                    &i.key,
+                    i.tier,
+                    s.last_settled_at,
+                ))
+                .filter(|r| !r.is_empty())
+                .map(|r| {
+                    r.into_iter()
+                        .map(|(k, v)| (k.as_str().to_owned(), v))
+                        .collect()
                 }),
                 queue: i
                     .queue

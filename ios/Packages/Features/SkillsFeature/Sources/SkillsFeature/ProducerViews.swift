@@ -38,9 +38,7 @@ struct ProducerGroupRow: View {
                         // Already producing: the step now just waits for output.
                         satisfied: group.pieces.contains(where: \.enabled))
                 }
-                ForEach(Producers.needs(group, content: content), id: \.key) { need in
-                    NeedLine(item: need.key, need: need.qty, have: snapshot.qty(need.key))
-                }
+                NeedLines(pieces: group.pieces, snapshot: snapshot)
                 if let next = group.nextReady(after: now) { CraftCountdown(next, snapshot: snapshot) }
             }
             .panel()
@@ -109,24 +107,50 @@ struct StatusText: View {
     }
 }
 
-/// What a producer uses up, and whether the player has it.
-private struct NeedLine: View {
-    let item: String
-    let need: Int64
-    let have: Int64
+/// What some pieces use up together, and whether the player has it.
+private struct NeedLines: View {
+    let pieces: [InstanceView]
+    let snapshot: PlayerSnapshot
     @Environment(ContentStore.self) private var content
 
     var body: some View {
-        HStack(spacing: 8) {
-            PixelIcon(key: item, size: 22).accessibilityHidden(true)
-            Text("Uses \(content.name(item))").font(.game(.callout))
-            Spacer(minLength: 0)
-            Text("You have \(Format.number(have, compact: true))")
-                .font(.game(.callout))
-                .foregroundStyle(have >= need ? Palette.textSecondary : Palette.warning)
+        ForEach(Producers.needs(pieces, content: content), id: \.item) { need in
+            let have = snapshot.qty(need.item)
+            HStack(spacing: 8) {
+                PixelIcon(key: need.item, size: 26).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    UseText(need: need, on: pieces.contains(where: \.enabled)).font(.game(.callout))
+                    Text("You have \(Format.number(have, compact: true))")
+                        .font(.game(.caption))
+                        .foregroundStyle(have >= need.atOnce ? Palette.textSecondary : Palette.warning)
+                }
+                Spacer(minLength: 0)
+            }
+            .panel(.well, padding: 8)
+            .accessibilityElement(children: .combine)
         }
-        .panel(.well, padding: 8)
-        .accessibilityElement(children: .combine)
+    }
+}
+
+/// "Uses 12 Oil a minute".
+private struct UseText: View {
+    let need: Producers.Need
+    let on: Bool
+    @Environment(ContentStore.self) private var content
+
+    var body: some View {
+        let name = content.name(need.item)
+        if let rate = need.perMinute {
+            let amount = rate.formatted(.number.precision(.fractionLength(0...1)))
+            if on {
+                Text("Uses \(amount) \(name) a minute")
+            } else {
+                Text("Uses \(amount) \(name) a minute when on")
+            }
+        } else {
+            // A server from before `uses_per_minute`.
+            Text("Uses \(name)")
+        }
     }
 }
 
@@ -176,6 +200,9 @@ struct ProducerPiecesSheet: View {
         } content: {
             if let snap = store.snapshot,
                let group = Producers.groups(snap, content: content, category: category).first(where: { $0.key == key }) {
+                if !Producers.needs(group.pieces, content: content).isEmpty {
+                    GameSection(text: Text("All together")) { NeedLines(pieces: group.pieces, snapshot: snap) }
+                }
                 ForEach(Array(group.pieces.enumerated()), id: \.element.id) { i, piece in
                     WhenReady(piece.readyAt, snapshot: snap) { ready in
                         let status = Producers.status(piece, snapshot: snap, content: content, now: snap.serverNow())
@@ -191,6 +218,10 @@ struct ProducerPiecesSheet: View {
                                     Text(verbatim: "\(content.name(key)) \(i + 1)").font(Typography.display(16, relativeTo: .headline))
                                     StatusText(status: status)
                                     Text("Tier \(piece.tier)").font(.game(.caption)).foregroundStyle(Palette.textSecondary)
+                                    ForEach(Producers.needs([piece], content: content), id: \.item) { need in
+                                        UseText(need: need, on: piece.enabled)
+                                            .font(.game(.caption)).foregroundStyle(Palette.textSecondary)
+                                    }
                                 }
                                 .accessibilityElement(children: .combine)
                                 Spacer(minLength: 0)
@@ -230,6 +261,12 @@ struct ProducerInfoSheet: View {
                     if let def = content.producer(equipment: key, tier: tier) {
                         GameSection(text: tiers.count > 1 ? Text("Makes at tier \(tier)") : Text("Makes")) {
                             ForEach(def.outputs, id: \.item) { OutputLine(output: $0) }
+                            if !def.inputs.isEmpty {
+                                let uses = def.inputs.entries.map { "\($0.qty) \(content.name($0.key))" }.formatted(.list(type: .and))
+                                Groove()
+                                Text("Every roll uses \(uses), whatever it finds")
+                                    .font(.game(.caption)).foregroundStyle(Palette.textSecondary)
+                            }
                             if let cap = def.storageCap {
                                 Groove()
                                 Text("Stops when you have \(Format.number(cap)) of an item")
@@ -250,13 +287,7 @@ private struct OutputLine: View {
     var body: some View {
         HStack(spacing: 12) {
             PixelIcon(key: output.item, size: 30).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: content.name(output.item) + (output.qty > 1 ? " ×\(output.qty)" : ""))
-                if !output.inputs.isEmpty {
-                    let uses = output.inputs.entries.map { "\($0.qty) \(content.name($0.key))" }.formatted(.list(type: .and))
-                    Text("Uses \(uses)").font(.game(.caption)).foregroundStyle(Palette.textSecondary)
-                }
-            }
+            Text(verbatim: content.name(output.item) + (output.qty > 1 ? " ×\(output.qty)" : ""))
             Spacer(minLength: 0)
             Text(verbatim: Self.chance(output.chance)).font(.digits(.callout)).foregroundStyle(Palette.energy)
         }

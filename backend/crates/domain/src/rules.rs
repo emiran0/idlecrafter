@@ -212,6 +212,8 @@ pub struct Craft {
 pub struct Producer {
     pub tick_seconds: u64,
     pub storage_cap: Option<u64>,
+    /// What every roll uses up, whatever it finds.
+    pub inputs: QtyMap,
     pub outputs: Vec<ProducerOutput>,
 }
 
@@ -220,7 +222,6 @@ pub struct ProducerOutput {
     pub item: ContentKey,
     pub chance: f64,
     pub qty: u64,
-    pub inputs: QtyMap,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

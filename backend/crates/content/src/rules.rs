@@ -137,6 +137,7 @@ fn producer(p: &schema::Producer) -> Producer {
     Producer {
         tick_seconds: u64::from(p.tick_seconds),
         storage_cap: p.storage_cap,
+        inputs: p.inputs.clone(),
         outputs: p
             .outputs
             .iter()
@@ -144,7 +145,6 @@ fn producer(p: &schema::Producer) -> Producer {
                 item: o.item.clone(),
                 chance: o.chance,
                 qty: o.qty,
-                inputs: o.inputs.clone(),
             })
             .collect(),
     }

@@ -104,12 +104,15 @@ public final class CombatModel {
     /// Chosen difficulty per biome.
     public var difficulty: [String: String] = [:]
 
+    /// Fights. Gear has its own runner, so a refused fight never shows in the loadout.
     @ObservationIgnored public let runner: ActionRunner
+    @ObservationIgnored public let gear: ActionRunner
     @ObservationIgnored private let service: any CombatService
 
     public init(service: any CombatService, runner: ActionRunner) {
         self.service = service
         self.runner = runner
+        gear = ActionRunner(store: runner.store, actions: runner.actions)
     }
 
     public func load() async {
@@ -117,8 +120,28 @@ public final class CombatModel {
             biomes = try await service.biomes()
             loadError = nil
         } catch {
-            loadError = AppError(error).message
+            loadError = AppError(error).shown ?? loadError
         }
+    }
+
+    /// What unlocks and energy costs depend on. Energy itself doesn't: a fight leaves the list
+    /// as it was, unless it brought a level.
+    public struct Conditions: Equatable {
+        let levels: [String: Int64]
+        let quests: Set<String>
+        let effects: [EffectView]
+
+        public init?(_ snapshot: PlayerSnapshot?) {
+            guard let snapshot else { return nil }
+            levels = snapshot.raw.categories.additionalProperties.mapValues { Int64($0.level) }
+            quests = snapshot.claimedQuests
+            effects = snapshot.effects
+        }
+    }
+
+    /// The energy a fight costs, as far as the loaded list tells.
+    public func energyCost(biome: String, difficulty: String) -> Int? {
+        biomes?.biomes.first { $0.key == biome }?.difficulties.first { $0.key == difficulty }.map { Int($0.energyCost) }
     }
 
     public func selectedDifficulty(_ biome: BiomeView) -> DifficultyView? {
@@ -134,7 +157,7 @@ public final class CombatModel {
             isReplaying = false
             return nil
         }
-        // Biomes reload when the state's energy changes (CombatView).
+        // Biomes reload when their conditions change (CombatView).
         lastBattle = BattleReport(r.battle)
         if lastBattle == nil { isReplaying = false }
         return lastBattle
@@ -142,6 +165,9 @@ public final class CombatModel {
 
     public func reset() {
         biomes = nil
+        loadError = nil
+        runner.error = nil
+        gear.error = nil
         lastBattle = nil
         isReplaying = false
         difficulty = [:]

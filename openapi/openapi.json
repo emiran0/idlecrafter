@@ -796,6 +796,20 @@
             "format": "date-time",
             "type": "string"
           },
+          "stats": {
+            "additionalProperties": {
+              "format": "double",
+              "type": "number"
+            },
+            "description": "Combat stats this piece gives when worn, its upgrades included (D44). Left out for\nequipment without stats.",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "tick_seconds": {
             "description": "Seconds from that roll to the one after, boosts included (D60), so the app can keep its\ncountdown going between syncs. Left out while disabled.",
             "format": "int64",
@@ -1818,6 +1832,20 @@
             "format": "int32",
             "minimum": 0,
             "type": "integer"
+          },
+          "stats": {
+            "additionalProperties": {
+              "format": "double",
+              "type": "number"
+            },
+            "description": "The stats the piece gives after the upgrade. Left out for equipment without stats.",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
           }
         },
         "required": [

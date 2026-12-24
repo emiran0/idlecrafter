@@ -553,6 +553,14 @@ impl V<'_> {
                 }
                 _ => {}
             }
+            if !wearable && !e.untradable {
+                self.err(
+                    "untradable",
+                    f,
+                    k,
+                    "only weapons and armour can be sold: tools and stations must be `untradable = true` (D64)",
+                );
+            }
             if e.max_instances == 0 {
                 self.err("bad-value", f, k, "max_instances must be ≥ 1");
             }

@@ -14,7 +14,13 @@ public struct SkillsView: View {
     /// A skill another screen asked for; taken as soon as it is shown.
     @Binding private var requested: String?
 
-    public init(runner: ActionRunner, requested: Binding<String?> = .constant(nil)) {
+    /// Opens an item's sheet (use, sell, list); the app owns it.
+    private let openItem: (String) -> Void
+
+    public init(
+        runner: ActionRunner, requested: Binding<String?> = .constant(nil), openItem: @escaping (String) -> Void
+    ) {
+        self.openItem = openItem
         _runner = State(initialValue: runner)
         _requested = requested
     }
@@ -40,9 +46,9 @@ public struct SkillsView: View {
                 }
             }
             .navigationDestination(for: String.self) { key in
-                CategoryScreen(category: key, runner: runner)
+                CategoryScreen(category: key, runner: runner, openItem: openItem).id(key)
             }
-            .refreshable { await store.sync() }
+            .pullToRefresh { await store.sync() }
             .watchesProduction()
         }
         .popsToRoot { path = [] }
@@ -61,7 +67,12 @@ struct SkillDoor: View {
     @Environment(ContentStore.self) private var content
 
     var body: some View {
-        let working = snapshot.instances.contains { $0.enabled && content.categoryOf($0.key) == category.key }
+        let now = snapshot.serverNow()
+        let working = snapshot.instances.contains { i in
+            guard content.skillOf(equipment: i.key, tier: Int(i.tier)) == category.key else { return false }
+            return !i.queue.isEmpty
+                || (i.enabled && Producers.status(i, snapshot: snapshot, content: content, now: now) == .working)
+        }
         SceneHeader(
             scene: category.scene, ambience: category.ambience.flatMap(Ambience.init), height: 84
         ) {
@@ -92,59 +103,117 @@ struct SkillDoor: View {
     }
 }
 
-/// One category: producers, stations, equipment to craft.
+/// One category: the work (producers, stations, equipment to craft) and the items it made.
 struct CategoryScreen: View {
+    private enum Page { case work, items }
+
+    /// The one sheet over this page.
+    private enum Panel: Identifiable {
+        case recipes(station: Int64)
+        case pieces(String)
+        case info(String)
+
+        var id: String {
+            switch self {
+            case .recipes(let s): "recipes.\(s)"
+            case .pieces(let k): "pieces.\(k)"
+            case .info(let k): "info.\(k)"
+            }
+        }
+    }
+
     let category: String
     let runner: ActionRunner
+    let openItem: (String) -> Void
     @Environment(GameStore.self) private var store
     @Environment(ContentStore.self) private var content
-    @State private var recipeStation: Int64?
-    @State private var showItems = false
+    @State private var page = Page.work
+    @State private var panel: Panel?
 
     var body: some View {
         GameScreen(Text(verbatim: content.name(category)), back: true) {
-            GlyphButton("Items", .bag) { showItems = true }
-                .accessibilityIdentifier("skill.items")
-        } content: {
-            if let error = runner.error { ErrorBanner(error) }
             if let snap = store.snapshot {
-                let def = content.categories.first { $0.key == category }
-                SceneHeader(scene: def?.scene, ambience: def?.ambience.flatMap(Ambience.init), height: 130) {
-                    LevelHeader(category: category, snapshot: snap)
-                }
-                let producers = SkillsLogic.producers(category: category, snapshot: snap, content: content)
-                if !producers.isEmpty {
-                    SectionPlate("Producers")
-                    ForEach(producers, id: \.0.id) { inst, def in
-                        ProducerRow(instance: inst, producer: def, snapshot: snap, runner: runner)
-                    }
-                }
-                let stations = SkillsLogic.stations(category: category, snapshot: snap, content: content)
-                if !stations.isEmpty {
-                    SectionPlate("Stations")
-                    ForEach(stations, id: \.id) { inst in
-                        StationRow(instance: inst, snapshot: snap, runner: runner) { recipeStation = inst.id }
-                    }
-                }
-                let gear = SkillsLogic.craftable(category: category, snapshot: snap, content: content)
-                if !gear.isEmpty {
-                    SectionPlate("Craft equipment")
-                    ForEach(gear) { def in
-                        EquipmentCraftRow(def: def, snapshot: snap, runner: runner)
-                    }
-                }
-                if producers.isEmpty && stations.isEmpty && gear.isEmpty {
-                    EmptyState("Nothing here yet", glyph: .hammer, message: "Craft equipment in other skills to unlock this one.")
+                NotchedPicker(selection: $page, [.init(.work, "Work"), .init(.items, "Items")])
+                    .accessibilityIdentifier("skill.pages")
+                switch page {
+                case .work: work(snap)
+                case .items: SkillItems(category: category, snapshot: snap, onOpen: openItem)
                 }
             }
         }
-        .refreshable { await store.sync() }
+        .pullToRefresh { await store.sync() }
+        .showsErrors(of: runner)
         .watchesProduction()
         .hearsSkill(category)
-        .sheet(item: Binding(get: { recipeStation.map(StationID.init) }, set: { recipeStation = $0?.id })) { s in
-            RecipeSheet(station: s.id, runner: runner).gameSheet()
+        .sheet(item: $panel) { p in
+            switch p {
+            case .recipes(let station): RecipeSheet(station: station, runner: runner).gameSheet()
+            case .pieces(let key): ProducerPiecesSheet(category: category, key: key, runner: runner).gameSheet([.medium, .large])
+            case .info(let key): ProducerInfoSheet(category: category, key: key).gameSheet([.medium, .large])
+            }
         }
-        .sheet(isPresented: $showItems) { SkillItemsSheet(category: category).gameSheet([.medium, .large]) }
+    }
+
+    @ViewBuilder
+    private func work(_ snap: PlayerSnapshot) -> some View {
+        let def = content.categories.first { $0.key == category }
+        SceneHeader(scene: def?.scene, ambience: def?.ambience.flatMap(Ambience.init), height: 130) {
+            LevelHeader(category: category, snapshot: snap)
+        }
+        let producers = Producers.groups(snap, content: content, category: category)
+        if !producers.isEmpty {
+            SectionPlate("Producers")
+            ForEach(producers) { g in
+                ProducerGroupRow(
+                    group: g, snapshot: snap, runner: runner, onInfo: { panel = .info(g.key) }, onOpen: { panel = .pieces(g.key) })
+            }
+        }
+        let stations = SkillsLogic.stations(category: category, snapshot: snap, content: content)
+        if !stations.isEmpty {
+            SectionPlate("Stations")
+            ForEach(stations, id: \.id) { inst in
+                StationRow(instance: inst, snapshot: snap, runner: runner) { panel = .recipes(station: inst.id) }
+            }
+        }
+        let owned = SkillsLogic.gear(category: category, snapshot: snap, content: content)
+        if !owned.isEmpty {
+            SectionPlate("Your gear")
+            ForEach(owned, id: \.id) { GearRow(piece: $0, snapshot: snap) }
+        }
+        let craftable = SkillsLogic.craftable(category: category, snapshot: snap, content: content)
+        if !craftable.isEmpty {
+            SectionPlate("Craft equipment")
+            ForEach(craftable) { def in
+                EquipmentCraftRow(def: def, snapshot: snap, runner: runner)
+            }
+        }
+        if producers.isEmpty && stations.isEmpty && owned.isEmpty && craftable.isEmpty {
+            EmptyState("Nothing here yet", glyph: .hammer, message: "Craft equipment in other skills to unlock this one.")
+        }
+    }
+}
+
+/// A finished weapon or armour the player owns.
+private struct GearRow: View {
+    let piece: InstanceView
+    let snapshot: PlayerSnapshot
+    @Environment(ContentStore.self) private var content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                PixelIcon(key: piece.key, size: 40).padding(5).plate(.well).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: content.name(piece.key) + (piece.upgradeLevel > 0 ? " +\(piece.upgradeLevel)" : ""))
+                        .font(Typography.display(16, relativeTo: .headline))
+                    GearState(piece, snapshot: snapshot)
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .panel(padding: 10)
+        .accessibilityIdentifier("skill.gear.\(piece.key)")
     }
 }
 
@@ -177,119 +246,6 @@ struct LevelHeader: View {
     }
 }
 
-/// The player's items of one skill, like the inventory but scoped (device-check follow-up).
-struct SkillItemsSheet: View {
-    let category: String
-    @Environment(GameStore.self) private var store
-    @Environment(ContentStore.self) private var content
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        GameScreen(Text("\(content.name(category)) items")) {
-            Button("Done") { dismiss() }.buttonStyle(.game())
-        } content: {
-            if let snap = store.snapshot {
-                let items = ItemGroups.groups(snap, content: content, category: category).first?.items ?? []
-                if items.isEmpty {
-                    EmptyState("No items yet", glyph: .bag, message: "What this skill produces shows up here.")
-                } else {
-                    GameSection {
-                        ForEach(items, id: \.key) { item in
-                            HStack(spacing: 12) {
-                                ItemTile(key: item.key, size: 32)
-                                Text(verbatim: content.name(item.key))
-                                Spacer(minLength: 0)
-                                Text(verbatim: Format.number(item.qty)).font(.digits(.callout)).foregroundStyle(Palette.textSecondary)
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-private struct StationID: Identifiable {
-    let id: Int64
-}
-
-/// Time left until a server timestamp, as a ticking countdown in its own slot so it stands out
-/// in the row (device-check follow-up). The system ticks the text by itself; it reaches 0:00
-/// half a second early (`Format.countdown`) and stays there until the rows below redraw it when
-/// their timer turns over (D60).
-struct Countdown: View {
-    let label: LocalizedStringKey
-    let end: Date
-    let skew: TimeInterval
-    let glyph: Glyph
-    var tint: Color = Palette.accent
-
-    var body: some View {
-        // Server time → this device's clock.
-        let local = end.addingTimeInterval(-skew - Format.countdownShift)
-        HStack(spacing: 10) {
-            GlyphIcon(glyph, size: 20)
-            Text(label).font(.game(.callout))
-            Spacer(minLength: 8)
-            Text(timerInterval: Date()...max(local, Date()), countsDown: true)
-                .font(.digits(.title3))
-                .multilineTextAlignment(.trailing)
-        }
-        .foregroundStyle(tint)
-        .panel(.well, padding: 9)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-struct ReadyOverlay: View {
-    let instance: InstanceView
-    let snapshot: PlayerSnapshot
-
-    var body: some View {
-        WhenReady(instance: instance, snapshot: snapshot) { ready in
-            if !ready {
-                Countdown(label: "Being crafted", end: instance.readyAt, skew: snapshot.clockSkew, glyph: .hammer)
-            }
-        }
-    }
-}
-
-/// Content that depends on whether something has finished being crafted, redrawn at that moment.
-private struct WhenReady<Content: View>: View {
-    let instance: InstanceView
-    let snapshot: PlayerSnapshot
-    @ViewBuilder let content: (Bool) -> Content
-
-    var body: some View {
-        if instance.readyAt > snapshot.serverNow() {
-            TimelineView(TurnoverSchedule(next: instance.readyAt.addingTimeInterval(-snapshot.clockSkew))) { ctx in
-                content(instance.readyAt <= snapshot.serverNow(ctx.date))
-            }
-        } else {
-            content(true)
-        }
-    }
-}
-
-/// "Next roll", starting over at every roll without asking the server (D60).
-private struct RollCountdown: View {
-    let instance: InstanceView
-    let snapshot: PlayerSnapshot
-
-    var body: some View {
-        if let next = instance.nextTickAt {
-            let schedule = TurnoverSchedule(
-                next: next.addingTimeInterval(-snapshot.clockSkew), every: instance.tickSeconds.map(TimeInterval.init))
-            TimelineView(schedule) { ctx in
-                if let roll = instance.nextRoll(at: snapshot.serverNow(ctx.date)) {
-                    Countdown(label: "Next roll", end: roll, skew: snapshot.clockSkew, glyph: .dice, tint: Palette.success)
-                }
-            }
-        }
-    }
-}
-
 /// Name and tier of something the player owns.
 private struct GearTitle: View {
     let key: String
@@ -312,59 +268,6 @@ private struct GearTitle: View {
     }
 }
 
-struct ProducerRow: View {
-    let instance: InstanceView
-    let producer: ProducerDef
-    let snapshot: PlayerSnapshot
-    let runner: ActionRunner
-    @Environment(ContentStore.self) private var content
-
-    var body: some View {
-        let busy = runner.isBusy("enable.\(instance.id)")
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                GearTitle(key: instance.key, detail: Text("Tier \(instance.tier)"), working: instance.enabled)
-                Spacer(minLength: 0)
-                Toggle(isOn: Binding(
-                    get: { instance.enabled },
-                    set: { on in Task { await runner.run("enable.\(instance.id)") { try await $0.setEnabled(instance: instance.id, enabled: on) } } }
-                )) {
-                    Text("Run \(content.name(instance.key))")
-                }
-                .toggleStyle(.lever)
-                .disabled(busy)
-                .accessibilityIdentifier("producer.toggle.\(instance.key)")
-                .tutorialHighlight(
-                    "produce_items", subjects: producer.outputs.map(\.item),
-                    // Already producing: the step now just waits for output.
-                    satisfied: snapshot.instances.contains { $0.key == instance.key && $0.enabled })
-            }
-            ReadyOverlay(instance: instance, snapshot: snapshot)
-            if instance.enabled { RollCountdown(instance: instance, snapshot: snapshot) }
-            ForEach(producer.outputs, id: \.item) { o in
-                HStack(spacing: 10) {
-                    PixelIcon(key: o.item, size: 26).producedPop(o.item)
-                    Text(verbatim: content.name(o.item)).font(.game(.callout))
-                    Spacer(minLength: 0)
-                    Text(verbatim: "\(o.qty) × \(Format.percent(o.chance))")
-                        .font(.digits(.caption)).foregroundStyle(Palette.textSecondary)
-                    Text(verbatim: Format.number(snapshot.qty(o.item), compact: true))
-                        .font(.digits(.callout))
-                        .contentTransition(.numericText(value: Double(snapshot.qty(o.item))))
-                        .animation(.easeOut(duration: 0.4), value: snapshot.qty(o.item))
-                        .foregroundStyle(producer.storageCap.map { snapshot.qty(o.item) >= $0 } == true ? Palette.warning : Palette.textPrimary)
-                        .frame(minWidth: 40, alignment: .trailing)
-                }
-                .accessibilityElement(children: .combine)
-            }
-            if let cap = producer.storageCap {
-                Text("Stops at \(Format.number(cap)) of each item").font(.game(.caption)).foregroundStyle(Palette.textSecondary)
-            }
-        }
-        .panel()
-    }
-}
-
 struct StationRow: View {
     let instance: InstanceView
     let snapshot: PlayerSnapshot
@@ -380,14 +283,14 @@ struct StationRow: View {
                     key: instance.key, detail: Text("Tier \(instance.tier) · queue \(instance.queue.count)/\(slots)"),
                     working: !instance.queue.isEmpty)
                 Spacer(minLength: 0)
-                WhenReady(instance: instance, snapshot: snapshot) { ready in
+                WhenReady(instance.readyAt, snapshot: snapshot) { ready in
                     GlyphButton(text: Text("Add a job to \(content.name(instance.key))"), .plus, action: onAdd)
                         .disabled(instance.queue.count >= slots || !ready)
                         .accessibilityIdentifier("station.add.\(instance.key)")
                         .tutorialHighlight("craft_items", subjects: content.recipes.filter { $0.station == instance.key }.flatMap { $0.outputs.entries.map(\.key) })
                 }
             }
-            ReadyOverlay(instance: instance, snapshot: snapshot)
+            CraftCountdown(instance.readyAt, snapshot: snapshot)
             ForEach(Array(instance.queue.enumerated()), id: \.element.id) { index, job in
                 JobRow(station: instance.id, job: job, isHead: index == 0, snapshot: snapshot, runner: runner)
             }
@@ -469,6 +372,7 @@ struct EquipmentCraftRow: View {
         let owned = snapshot.instances(of: def.key).count
         VStack(alignment: .leading, spacing: 10) {
             GearTitle(key: def.key, detail: Text("Owned \(owned)/\(def.maxInstances)"))
+            ForEach(SkillsLogic.inProgress(def, snapshot: snapshot), id: \.id) { CraftCountdown($0.readyAt, snapshot: snapshot) }
             ForEach(SkillsLogic.craftOptions(def, snapshot: snapshot)) { option in
                 Groove()
                 CraftOptionView(option: option, snapshot: snapshot, runner: runner)
@@ -587,6 +491,7 @@ struct RecipeSheet: View {
                 }
             }
         }
+        .clearsErrors(of: runner)
     }
 }
 

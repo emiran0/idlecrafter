@@ -54,7 +54,7 @@ public final class FriendsModel {
             loaded = true
             error = nil
         } catch {
-            self.error = AppError(error).message
+            self.error = AppError(error).shown ?? self.error
         }
     }
 
@@ -216,7 +216,7 @@ public struct FriendsView: View {
             }
         }
         .task { if !model.loaded { await model.load() } }
-        .refreshable {
+        .pullToRefresh {
             model.clearNotice()
             await model.load()
         }

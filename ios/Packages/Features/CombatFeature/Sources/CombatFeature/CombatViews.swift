@@ -1,3 +1,4 @@
+import APIClient
 import DesignSystem
 import GameContent
 import GameState
@@ -49,15 +50,15 @@ public struct CombatView: View {
                 switch route {
                 case .biome(let key): BiomeScreen(key: key, model: model, path: $path)
                 case .battle: BattleScreen(model: model)
-                case .loadout: LoadoutScreen(runner: model.runner)
+                case .loadout: LoadoutScreen(runner: model.gear)
                 }
             }
-            .refreshable {
+            .pullToRefresh {
                 await store.sync()
                 await model.load()
             }
             .task { if model.biomes == nil { await model.load() } }
-            .onChange(of: store.snapshot?.energy) { _, _ in Task { await model.load() } }
+            .onChange(of: CombatModel.Conditions(store.snapshot)) { old, _ in if old != nil { Task { await model.load() } } }
         }
         .popsToRoot { path = [] }
     }
@@ -178,12 +179,14 @@ struct BiomeScreen: View {
                 }
             }
         }
+        .clearsErrors(of: model.runner)
     }
 }
 
 /// The replay and its loot summary.
 struct BattleScreen: View {
     let model: CombatModel
+    @Environment(GameStore.self) private var store
     /// The battle whose replay has ended.
     @State private var finished: String?
 
@@ -198,13 +201,15 @@ struct BattleScreen: View {
                 if finished == report.id {
                     LootSummary(report: report)
                     if let e = model.runner.error { ErrorBanner(e) }
+                    let cost = model.energyCost(biome: report.biome, difficulty: report.difficulty) ?? 0
+                    let enough = (store.snapshot?.energy ?? 0) >= cost
                     Button {
                         Task { _ = await model.fight(biome: report.biome, difficulty: report.difficulty) }
                     } label: {
-                        GlyphLabel("Fight again", .redo)
+                        GlyphLabel(enough ? "Fight again" : "Not enough energy", .redo)
                     }
                     .buttonStyle(.game(wide: true))
-                    .disabled(model.runner.isBusy("fight"))
+                    .disabled(!enough || model.runner.isBusy("fight"))
                     .accessibilityIdentifier("battle.again")
                 }
             }
@@ -457,6 +462,8 @@ struct LootSummary: View {
     }
 }
 
+typealias UpgradeCost = Components.Schemas.UpgradeCostView
+
 /// Worn equipment around the hero, combat stats and upgrades.
 struct LoadoutScreen: View {
     let runner: ActionRunner
@@ -466,7 +473,6 @@ struct LoadoutScreen: View {
 
     var body: some View {
         GameScreen(Text("Loadout"), back: true) {
-            if let e = runner.error { ErrorBanner(e) }
             if let snap = store.snapshot {
                 let slots = content.equipmentSlots
                 let half = (slots.count + 1) / 2
@@ -480,7 +486,7 @@ struct LoadoutScreen: View {
                 GameSection("Stats") {
                     let stats = snap.combatStats
                     ForEach(content.statNames.filter { stats[$0] != nil }, id: \.self) { s in
-                        StatRow(label: s.replacingOccurrences(of: "_", with: " ").capitalized, value: Format.stat(stats[s] ?? 0))
+                        StatRow(label: StatText.name(s), value: Format.stat(stats[s] ?? 0))
                     }
                 }
                 let wearable = snap.instances.filter { content.equipment($0.key)?.isWearable == true }
@@ -492,6 +498,7 @@ struct LoadoutScreen: View {
                 }
             }
         }
+        .showsErrors(of: runner)
         .sheet(item: Binding(get: { pickingSlot.map(SlotID.init) }, set: { pickingSlot = $0?.id })) { s in
             SlotPicker(slot: s.id, runner: runner).gameSheet([.medium, .large])
         }
@@ -541,11 +548,28 @@ struct UpgradeRow: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 PixelIcon(key: instance.key, size: 40).padding(5).plate(.well).accessibilityHidden(true)
-                Text(verbatim: content.name(instance.key)).font(Typography.display(16, relativeTo: .headline))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: content.name(instance.key)).font(Typography.display(16, relativeTo: .headline))
+                    GearState(instance, snapshot: snapshot)
+                }
                 Spacer(minLength: 0)
-                Text(verbatim: "+\(instance.upgradeLevel)").font(.digits(.title3)).foregroundStyle(Palette.energy)
+                Text(verbatim: "+\(instance.upgradeLevel)")
+                    .font(.digits(.title3)).foregroundStyle(Palette.energy)
+                    .contentTransition(.numericText(value: Double(instance.upgradeLevel)))
+                    .animation(.easeOut(duration: 0.4), value: instance.upgradeLevel)
+                    .accessibilityLabel(Text("Upgrade level \(instance.upgradeLevel)"))
+                    .accessibilityIdentifier("upgrade.level.\(instance.key)")
             }
-            if let next = instance.nextUpgrade {
+            if instance.readyAt > snapshot.serverNow() {
+                CraftCountdown(instance.readyAt, snapshot: snapshot)
+            } else if let next = instance.nextUpgrade {
+                let now = instance.stats?.additionalProperties ?? [:]
+                let after = next.stats?.additionalProperties ?? [:]
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(content.statNames.filter { after[$0] != nil }, id: \.self) { s in
+                        StatChange(name: StatText.name(s), now: now[s] ?? 0, after: after[s] ?? 0)
+                    }
+                }
                 CostView(
                     next.items.additionalProperties.sorted { $0.key < $1.key }.map {
                         CostView.Line(key: $0.key, need: $0.value, have: snapshot.qty($0.key))
@@ -559,14 +583,56 @@ struct UpgradeRow: View {
                     GlyphLabel("Upgrade to +\(next.level)", .up)
                 }
                 .buttonStyle(.game(.primary, wide: true))
-                .disabled(runner.isBusy("upgrade.\(instance.id)"))
+                .disabled(runner.isBusy("upgrade.\(instance.id)") || !Self.canPay(next, snapshot))
+                .accessibilityIdentifier("upgrade.\(instance.key)")
                 .tutorialHighlight("upgrade_equipment", subjects: [instance.key])
                 .sparks(trigger: strikes, count: 20)
+                if !Self.canPay(next, snapshot) {
+                    Text(snapshot.gold < next.gold ? "Not enough gold" : "Not enough materials")
+                        .font(.game(.caption)).foregroundStyle(Palette.warning)
+                }
             } else {
+                if let stats = instance.stats?.additionalProperties, !stats.isEmpty {
+                    Text(verbatim: StatText.line(stats, order: content.statNames)).font(.game(.callout))
+                }
                 Text("Maximum level").font(.game(.caption)).foregroundStyle(Palette.textSecondary)
             }
         }
         .panel()
+    }
+
+    /// Greys the button out; the server decides.
+    private static func canPay(_ next: UpgradeCost, _ snapshot: PlayerSnapshot) -> Bool {
+        snapshot.gold >= next.gold && next.items.additionalProperties.allSatisfy { snapshot.qty($0.key) >= $0.value }
+    }
+}
+
+/// "Attack 4 → 4.32".
+private struct StatChange: View {
+    let name: String
+    let now: Double
+    let after: Double
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(verbatim: name).foregroundStyle(Palette.textSecondary)
+            Spacer(minLength: 0)
+            Text(verbatim: Format.stat(now)).font(.digits(.callout))
+            GlyphIcon(.right, size: 12)
+            Text(verbatim: Format.stat(after)).font(.digits(.callout)).foregroundStyle(Palette.success)
+        }
+        .font(.game(.callout))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(name) goes from \(Format.stat(now)) to \(Format.stat(after))"))
+    }
+}
+
+/// Stat keys as words, and lists of them in the content's order.
+enum StatText {
+    static func name(_ key: String) -> String { key.replacingOccurrences(of: "_", with: " ").capitalized }
+
+    static func line(_ stats: [String: Double], order: [String]) -> String {
+        order.compactMap { k in stats[k].map { "\(name(k)) \(Format.stat($0))" } }.joined(separator: " · ")
     }
 }
 
@@ -581,7 +647,6 @@ struct SlotPicker: View {
         GameScreen(Text(verbatim: slot.capitalized), spacing: 10) {
             Button("Close") { dismiss() }.buttonStyle(.game())
         } content: {
-            if let e = runner.error { ErrorBanner(e) }
             if let snap = store.snapshot {
                 let options = snap.instances.filter { content.equipment($0.key)?.slot == slot }
                 if options.isEmpty {
@@ -597,10 +662,13 @@ struct SlotPicker: View {
                         HStack(spacing: 12) {
                             PixelIcon(key: inst.key, size: 40)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: content.name(inst.key)).font(Typography.display(16, relativeTo: .headline))
-                                let stats = content.equipment(inst.key)?.tier(Int(inst.tier))?.stats ?? [:]
-                                Text(verbatim: stats.sorted { $0.key < $1.key }.map { "\($0.key) \(Format.stat($0.value))" }.joined(separator: " · "))
+                                Text(verbatim: content.name(inst.key) + (inst.upgradeLevel > 0 ? " +\(inst.upgradeLevel)" : ""))
+                                    .font(Typography.display(16, relativeTo: .headline))
+                                Text(verbatim: StatText.line(inst.stats?.additionalProperties ?? [:], order: content.statNames))
                                     .font(.game(.caption)).foregroundStyle(Palette.textSecondary)
+                                if inst.readyAt > snap.serverNow() {
+                                    TimeLeftLine(Text("Being crafted"), end: inst.readyAt, skew: snap.clockSkew)
+                                }
                             }
                             Spacer(minLength: 0)
                             if worn { GlyphIcon(.check) }
@@ -622,5 +690,6 @@ struct SlotPicker: View {
                 }
             }
         }
+        .showsErrors(of: runner)
     }
 }

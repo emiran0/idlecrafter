@@ -45,7 +45,8 @@ public enum SkillsLogic {
             let b = costBlockers(cost, levelReq: first.levelReq, level: level, category: def.category, snapshot: snapshot)
             out.append(CraftOption(equipment: def.key, tier: 1, instance: nil, cost: cost, levelReq: first.levelReq, blockers: b))
         }
-        for inst in owned.sorted(by: { $0.id < $1.id }) {
+        let now = snapshot.serverNow()
+        for inst in owned.sorted(by: { $0.id < $1.id }) where inst.readyAt <= now {
             let nextTier = Int(inst.tier) + 1
             guard let t = def.tier(nextTier), let cost = t.craft else { continue }
             let b = costBlockers(cost, levelReq: t.levelReq, level: level, category: def.category, snapshot: snapshot)
@@ -79,28 +80,33 @@ public enum SkillsLogic {
         return min(limits.min() ?? cap, cap)
     }
 
-    /// Equipment of a category with something to craft, craftable-now first, then by level.
+    /// The pieces of one kind still being crafted, soonest done first.
+    public static func inProgress(_ def: EquipmentDef, snapshot: PlayerSnapshot) -> [InstanceView] {
+        let now = snapshot.serverNow()
+        return snapshot.instances(of: def.key).filter { $0.readyAt > now }.sorted { ($0.readyAt, $0.id) < ($1.readyAt, $1.id) }
+    }
+
+    /// Equipment of a category being crafted or with something to craft: what is under way or
+    /// craftable now first (so a row stays where it was tapped), then by level.
     public static func craftable(category: String, snapshot: PlayerSnapshot, content: ContentStore) -> [EquipmentDef] {
         content.equipment
             .filter { $0.category == category }
-            .map { ($0, craftOptions($0, snapshot: snapshot)) }
-            .filter { !$0.1.isEmpty }
+            .map { ($0, craftOptions($0, snapshot: snapshot), !inProgress($0, snapshot: snapshot).isEmpty) }
+            .filter { !$0.1.isEmpty || $0.2 }
             .sorted { a, b in
-                let ka = (a.1.contains(where: \.isAvailable) ? 0 : 1, a.1.map(\.levelReq).min() ?? 0, a.0.name)
-                let kb = (b.1.contains(where: \.isAvailable) ? 0 : 1, b.1.map(\.levelReq).min() ?? 0, b.0.name)
+                let ka = (a.2 || a.1.contains(where: \.isAvailable) ? 0 : 1, a.0.tiers.map(\.levelReq).min() ?? 0, a.0.name)
+                let kb = (b.2 || b.1.contains(where: \.isAvailable) ? 0 : 1, b.0.tiers.map(\.levelReq).min() ?? 0, b.0.name)
                 return ka < kb
             }
             .map(\.0)
     }
 
-    /// Instances that produce (have a producer at their tier) for this category: the
-    /// equipment's category, or for category-less equipment (`core.*`) its first output's.
-    public static func producers(category: String, snapshot: PlayerSnapshot, content: ContentStore) -> [(InstanceView, ProducerDef)] {
-        snapshot.instances.compactMap { i in
-            guard let p = content.producer(equipment: i.key, tier: Int(i.tier)) else { return nil }
-            return content.skillOf(equipment: i.key, tier: Int(i.tier)) == category ? (i, p) : nil
-        }
-        .sorted { ($0.0.key, $0.0.id) < ($1.0.key, $1.0.id) }
+    /// Finished weapons and armour of this category, by name.
+    public static func gear(category: String, snapshot: PlayerSnapshot, content: ContentStore) -> [InstanceView] {
+        let now = snapshot.serverNow()
+        return snapshot.instances
+            .filter { $0.readyAt <= now && content.equipment($0.key)?.isWearable == true && content.categoryOf($0.key) == category }
+            .sorted { (content.name($0.key), $0.id) < (content.name($1.key), $1.id) }
     }
 
     /// Station instances whose recipes belong to this category, or whose equipment does.

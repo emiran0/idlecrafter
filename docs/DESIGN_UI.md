@@ -58,10 +58,10 @@ cargo run -p content -- seed-icons --out ios/IdleCrafter/Resources/IconSeed   # 
 
 | Tab | Contents |
 |---|---|
-| **Home** | Workshop scene with gold, total level and energy; the current quest; running producers as working tools (the first 4, then "Show all"; a tap opens the skill); what is being crafted; the 8 biggest stacks and "Open inventory". The clock button at the top left opens recent events |
-| **Skills** | A door per skill (scene, level plate, XP bar) → scene header with level and XP; producers (lever, rate, storage, next roll); stations (queue, with the time left for the batch and, with several jobs, for all of them; Home shows the same); recipes (sheet: list → detail with inputs, outputs, time, count and a pinned Queue button); equipment; the bag button opens that skill's items |
-| **Combat** | Energy and loadout; biome cards with their scene (locked ones are grey with the reason) → difficulty, costs, monsters, Fight → battle → loot |
-| **Market** | Browse and search, item detail with price history, new listing (**+**, or from an inventory item), my listings |
+| **Home** | Workshop scene with gold, total level and energy; the current quest; running producers by kind as working tools (the first 4, then "Show all"; a tap opens the skill); what is being crafted; the 8 biggest stacks and "Open inventory". The clock button at the top left opens recent events |
+| **Skills** | A door per skill (scene, level plate, XP bar) → scene header with level and XP, then two tabs (D66). **Work**: producers, one row per kind ("Drill ×3": status such as "2 of 3 working", "Waiting for Oil" or "Storage full", what it uses up, an info button with outputs and chances, one lever for all; a tap opens each piece); stations (queue, with the time left for the batch and, with several jobs, for all of them; Home shows the same); recipes (sheet: list → detail with inputs, outputs, time, count and a pinned Queue button); weapons and armour owned; equipment to craft (a piece being crafted keeps its row, with a countdown). **Items**: that skill's items by type (their first content tag), with search, a type filter and sorting; a tap opens the item |
+| **Combat** | Energy and loadout (worn gear, stats, upgrades with each stat now → after); biome cards with their scene (locked ones are grey with the reason) → difficulty, costs, monsters, Fight → battle → loot |
+| **Market** | Browse and search, item detail with price history, new listing (**+**, or from an inventory item), my listings (own entries are marked while browsing and open here) |
 | **Social** | Chat (long-press a message: Copy, Add as a friend, Mute, Report), friends (requests and list), leaderboard (refreshes on appear after 30 s) |
 | **Profile** (avatar on Home) | Account, inventory, achievements, encyclopaedia, sound and haptics, password (if there is one), log out, delete account, privacy policy |
 
@@ -93,13 +93,13 @@ Effects answer **real events**, never idle time:
 | Event | What happens | Sound (`Feedback.Cue`) |
 |---|---|---|
 | Reward claimed, item sold | Coins fly to the gold counter, the number rolls | `claim`, `coin` |
-| Item produced | Its icon pops with "+n" | `produce` (quiet; only on that skill's page) |
+| Item produced | "+n" with its icon rises off the producer | none (D65) |
 | Craft finished, upgrade | Sparks | `hammer` (stations: only on that skill's page), `upgrade` |
 | Level up, achievement, quest ready | A plaque drops in from the top; waits for battles and sheets to end | `levelUp`, `quest` |
 | Battle turn | Lunge, hit flash, damage number; a critical hit shakes the arena and throws sparks; the loser falls | `hit`, `crit`, `hurt`, `victory`, `defeat` |
 | Action refused | Error banner | `refuse` |
 
-- **Quiet by default**: the sounds of made items belong to the page of the skill that makes them (`.hearsSkill`). Home has no button clicks either (`quietTaps`; haptics stay): only big moments are heard there (claims, plaques, meals, sales, refusals).
+- **Quiet by default**: the sounds of crafted items belong to the page of the skill that makes them (`.hearsSkill`). Home has no button clicks either (`quietTaps`; haptics stay): only big moments are heard there (claims, plaques, meals, sales, refusals).
 - **Countdowns** open on their full length and end on 0:00, each for half a second (`Format.countdown`).
 - **Battle** replays the server's log at about 0.4 s a turn; tap to skip.
 - **Ambience**: scenes have embers, leaves, bubbles, dust or steam at 12 fps, and working tools rock. It stops off screen, in the background, in Low Power Mode and with Reduce Motion, and never causes a request.

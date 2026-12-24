@@ -16,6 +16,12 @@ public final class OpenSheets {
 }
 
 extension View {
+    /// Pull to refresh. The work runs in a task of its own: SwiftUI cancels a `refreshable`
+    /// when the screen redraws, which the refreshed data itself causes.
+    public func pullToRefresh(_ action: @escaping @MainActor @Sendable () async -> Void) -> some View {
+        refreshable { await Task { await action() }.value }
+    }
+
     /// Runs `pop` on a second tap of the current tab.
     public func popsToRoot(_ pop: @escaping () -> Void) -> some View {
         modifier(PopsToRoot(pop: pop))

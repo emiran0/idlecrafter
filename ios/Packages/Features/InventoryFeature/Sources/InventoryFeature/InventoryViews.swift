@@ -95,7 +95,7 @@ public struct InventoryView: View {
                 LoadingRows()
             }
         }
-        .refreshable { await store.sync() }
+        .pullToRefresh { await store.sync() }
         .sheet(item: Binding(get: { selected.map(ItemKey.init) }, set: { selected = $0?.id })) { k in
             ItemSheet(key: k.id, runner: runner, routes: routes).gameSheet([.medium, .large])
         }
@@ -104,28 +104,6 @@ public struct InventoryView: View {
 
 private struct ItemKey: Identifiable {
     let id: String
-}
-
-/// A slot of the bag: icon, count, name.
-struct ItemSlot: View {
-    let key: String
-    let qty: Int64
-    @Environment(ContentStore.self) private var content
-
-    var body: some View {
-        VStack(spacing: 4) {
-            ItemTile(key: key, qty: qty, size: 52)
-            Text(verbatim: content.name(key))
-                .font(.game(.caption))
-                .foregroundStyle(Palette.textSecondary)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: content.name(key)))
-        .accessibilityValue(Text(verbatim: Format.number(qty)))
-    }
 }
 
 struct InstanceRow: View {
@@ -143,6 +121,13 @@ struct InstanceRow: View {
                 Text(verbatim: content.name(instance.key))
                 Text(instance.upgradeLevel > 0 ? "Tier \(instance.tier) · +\(instance.upgradeLevel)" : "Tier \(instance.tier)")
                     .font(.game(.caption)).foregroundStyle(Palette.textSecondary)
+                if content.equipment(instance.key)?.isWearable == true {
+                    GearState(instance, snapshot: snapshot)
+                } else {
+                    WhenReady(instance.readyAt, snapshot: snapshot) { ready in
+                        if !ready { Text("Being crafted").font(.game(.caption)).foregroundStyle(Palette.accent) }
+                    }
+                }
             }
             Spacer(minLength: 0)
             if tradable {
@@ -155,8 +140,8 @@ struct InstanceRow: View {
     }
 }
 
-/// An item: details, quick-sell, use/eat, list on the market.
-struct ItemSheet: View {
+/// An item: details, quick-sell, use/eat, list on the market. Also opened from a skill's items.
+public struct ItemSheet: View {
     let key: String
     let runner: ActionRunner
     let routes: InventoryRoutes
@@ -167,7 +152,13 @@ struct ItemSheet: View {
     @State private var useQty: Int64 = 1
     @State private var notice: String?
 
-    var body: some View {
+    public init(key: String, runner: ActionRunner, routes: InventoryRoutes) {
+        self.key = key
+        self.runner = runner
+        self.routes = routes
+    }
+
+    public var body: some View {
         let have = store.snapshot?.qty(key) ?? 0
         let item = content.item(key)
         GameScreen(Text(verbatim: content.name(key))) {
@@ -228,6 +219,7 @@ struct ItemSheet: View {
                 Text("Quest material: it can't be traded or sold.").font(.game(.caption)).foregroundStyle(Palette.textSecondary)
             }
         }
+        .clearsErrors(of: runner)
         .onChange(of: store.snapshot?.qty(key)) { _, new in
             let have = new ?? 0
             sellQty = min(sellQty, max(have, 1))

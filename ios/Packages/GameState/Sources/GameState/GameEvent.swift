@@ -69,12 +69,16 @@ extension GameEvent {
                 produced[item, default: 0] += e.int("qty")
             case "item_crafted":
                 out.append(.init(text: String(localized: "Crafted \(e.int("qty")) \(name(item))"), icon: item, tone: .neutral, at: at))
-            case "equipment_crafted", "equipment_granted":
+            // The event comes when the craft starts; it is usable later.
+            case "equipment_crafted":
+                let key = e.string("equipment") ?? ""
+                out.append(.init(text: String(localized: "Started crafting \(name(key))"), icon: key, tone: .neutral, at: at))
+            case "equipment_granted":
                 let key = e.string("equipment") ?? ""
                 out.append(.init(text: String(localized: "New \(name(key))"), icon: key, tone: .good, at: at))
             case "equipment_tier_up":
                 let key = e.string("equipment") ?? ""
-                out.append(.init(text: String(localized: "\(name(key)) reached tier \(e.int("tier"))"), icon: key, tone: .good, at: at))
+                out.append(.init(text: String(localized: "Upgrading \(name(key)) to tier \(e.int("tier"))"), icon: key, tone: .good, at: at))
             case "equipment_upgraded":
                 let key = e.string("equipment") ?? ""
                 out.append(.init(text: String(localized: "\(name(key)) upgraded to +\(e.int("level"))"), icon: key, tone: .good, at: at))

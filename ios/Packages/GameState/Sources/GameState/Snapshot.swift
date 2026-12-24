@@ -83,9 +83,9 @@ public struct PlayerSnapshot: Sendable, Equatable {
     /// Earliest server time production can have moved on (D49): an enabled producer's next
     /// roll, or the end of the unit a station is working on. Only honoured while a screen that
     /// shows production is on screen, and at most every `GameStore.productionFloor` (D60). Producers
-    /// `full` says can't produce (storage cap reached) are left out.
-    public func nextProductionChange(skipping full: (InstanceView) -> Bool = { _ in false }) -> Date? {
-        var dates: [Date] = raw.instances.compactMap { $0.enabled && !full($0) ? $0.nextTickAt : nil }
+    /// `stuck` says can't produce (storage full, inputs missing) are left out.
+    public func nextProductionChange(skipping stuck: (InstanceView) -> Bool = { _ in false }) -> Date? {
+        var dates: [Date] = raw.instances.compactMap { $0.enabled && !stuck($0) ? $0.nextTickAt : nil }
         for i in raw.instances {
             if let head = i.queue.first, head.count > head.done {
                 dates.append(head.unitEndsAt)
@@ -96,19 +96,6 @@ public struct PlayerSnapshot: Sendable, Equatable {
 }
 
 extension InstanceView {
-    /// When this producer rolls next, as seen at server time `now`: rolls keep their rhythm
-    /// between syncs. Display only (D60): what a roll makes is known at the next sync. `nil`
-    /// when it isn't running, or its last known roll has passed and the server didn't say how
-    /// long one takes.
-    public func nextRoll(at now: Date) -> Date? {
-        guard enabled, let next = nextTickAt else { return nil }
-        if next > now { return next }
-        guard let seconds = tickSeconds, seconds > 0 else { return nil }
-        let length = TimeInterval(seconds)
-        let passed = (now.timeIntervalSince(next) / length).rounded(.down) + 1
-        return next.addingTimeInterval(passed * length)
-    }
-
     /// Server time a station's last queued job ends; `nil` with an empty queue. Unit times are
     /// fixed when a job is queued and each job starts the moment the one before it ends.
     public var queueEndsAt: Date? {

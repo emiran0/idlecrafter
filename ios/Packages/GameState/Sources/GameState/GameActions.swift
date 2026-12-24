@@ -34,8 +34,9 @@ extension GameStore {
             return .success(r)
         } catch {
             let e = AppError(error)
-            // A refused write still settled on the server: catch up quietly.
-            if case .server = e { Task { await sync() } }
+            // A refused write still settled on the server: catch up quietly. One refused for
+            // asking too often didn't, and asking again would only make it worse.
+            if case .server(let code, _, _) = e, code != "rate_limited" { Task { await sync() } }
             return .failure(e)
         }
     }

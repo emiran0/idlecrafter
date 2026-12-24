@@ -66,6 +66,10 @@ What was decided and why, in a line or two. How it works is in the topic docs; t
 | D57 | 2026-12-22 | Art as text | Pixel art is described in `art.toml` and rendered by `gen-icons`; hand-drawn PNGs win. Scenes are content too, so a new biome needs no app release. |
 | D58 | 2026-12-22 | Sound and haptics | Short synthesised effects for real events, on by default, respecting the silent switch. No background music. |
 | D59 | 2026-12-22 | Sign in with Apple | Paid Apple account. The server checks Apple's token itself and connects accounts by an email **both** sides verified. Deletion revokes access at Apple; no Apple tokens are stored. |
-| D60 | 2026-12-22 | Timers | Countdowns run on the device from server times. Production on screen syncs about every 5 s, and automatic syncs are at least 2 s apart. |
+| D60 | 2026-12-22 | Timers | Countdowns run on the device from server times (producers show none → D65). Production on screen syncs about every 5 s, and automatic syncs are at least 2 s apart. |
 | D61 | 2026-12-23 | Action history | `audit_log` is kept 12 months, also after an account is deleted. The privacy policy must state the same periods (SECURITY §4). |
 | D62 | 2026-12-24 | Leaner docs before v1 | Removed the legacy doc and its converter, the game brief template and the first-time server setup; shortened this log. Room for the v1 game design, which is worked out with the owner and then written down. |
+| D63 | 2026-12-24 | Passing database trouble is a 503 | A full pool, a lost connection, a lock timeout or a deadlock answers `503 unavailable`, which every app version already repeats by itself; `500` is left for bugs. Lock waits end after 4 s, so one stuck request can't block the pool. |
+| D64 | 2026-12-24 | Only combat gear is for sale | Tools and stations are `untradable`, checked by the content validator. Listings from before can't be bought; the item goes back on cancel or expiry. |
+| D65 | 2026-12-24 | Producers without timers | Future producers differ in period and outputs, so a "next roll" countdown and a sound per item don't scale. A working tool moves, says "Working" (or what it waits for), and "+n" rises silently when items arrive. |
+| D66 | 2026-12-24 | Skill pages | Two tabs, Work and Items. Producers of a kind share one row and one lever; a tap opens each piece. Outputs and chances are behind an info button. |

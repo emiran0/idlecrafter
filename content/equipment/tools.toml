@@ -3,6 +3,7 @@ key = "farming.rake"
 name = "Rake"
 description = "Used to rake the ground."
 kind = "tool"
+untradable = true
 category = "farming"
 tiers = [
   { tier = 1, craft = { inputs = { "mining.iron_bar" = 40, "woodcutting.oak_log" = 100 }, seconds = 1 } },
@@ -16,6 +17,7 @@ key = "fishing.rod"
 name = "Fishing Rod"
 description = "Used to catch fish."
 kind = "tool"
+untradable = true
 category = "fishing"
 # Legacy had no recipe for the rod (Phase 1 fill-in). Tier 1 is cheap because the tutorial
 # (main.007) crafts it right after the first copper bars; higher tiers follow the pickaxe's
@@ -32,6 +34,7 @@ key = "mining.drill"
 name = "Drill"
 description = "Used to drill into the ground."
 kind = "tool"
+untradable = true
 category = "mining"
 max_instances = 3
 tiers = [
@@ -43,6 +46,7 @@ key = "mining.oil_extractor"
 name = "Oil Extractor"
 description = "Used to extract oil from the ground."
 kind = "tool"
+untradable = true
 category = "mining"
 tiers = [
   { tier = 1, level_req = 2, craft = { inputs = { "mining.copper_bar" = 100, "mining.iron_bar" = 200 }, seconds = 1 } },
@@ -55,6 +59,7 @@ key = "mining.pickaxe"
 name = "Pickaxe"
 description = "The classic mining tool, used for many things."
 kind = "tool"
+untradable = true
 category = "mining"
 tiers = [
   { tier = 1, craft = { inputs = { "mining.stone" = 10 }, seconds = 1 } },

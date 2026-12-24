@@ -216,47 +216,67 @@ async fn instances_trade_when_idle(pool: db::PgPool) {
     let app = TestApp::new(pool);
     let (alice, alice_id) = trader(&app, "alice", 0, 0).await;
     let (bob, _) = trader(&app, "bob", 1_000, 0).await;
-    let pick = app.craft_ready(&alice, alice_id, "mining.pickaxe").await;
-    app.send(
-        Method::PATCH,
-        &format!("/v1/equipment/{pick}"),
-        Some(json!({ "enabled": true })),
-        &alice,
+    let sword = app
+        .craft_ready(&alice, alice_id, "combat.copper_sword")
+        .await;
+    app.post(
+        &format!("/v1/equipment/{sword}/equip"),
+        json!({}),
+        Some(&alice),
     )
     .await
     .assert(StatusCode::OK);
-    let body = json!({ "instance": pick, "unit_price": 200 });
+    let body = json!({ "instance": sword, "unit_price": 200 });
     app.post("/v1/market/listings", body.clone(), Some(&alice))
         .await
         .assert_problem(StatusCode::CONFLICT, "instance_in_use");
-    app.send(
-        Method::PATCH,
-        &format!("/v1/equipment/{pick}"),
-        Some(json!({ "enabled": false })),
-        &alice,
+    app.post(
+        &format!("/v1/equipment/{sword}/unequip"),
+        json!({}),
+        Some(&alice),
     )
     .await
     .assert(StatusCode::OK);
     let r = app.post("/v1/market/listings", body, Some(&alice)).await;
     r.assert(StatusCode::OK);
-    assert_eq!(r.instances("mining.pickaxe"), Vec::<u64>::new());
-    assert_eq!(r.body["listing"]["instance"]["equipment"], "mining.pickaxe");
+    assert_eq!(r.instances("combat.copper_sword"), Vec::<u64>::new());
+    assert_eq!(
+        r.body["listing"]["instance"]["equipment"],
+        "combat.copper_sword"
+    );
     let id = listing_id(&r);
     buy(&app, &bob, &id, 2)
         .await
         .assert_problem(StatusCode::CONFLICT, "insufficient_quantity");
     let r = buy(&app, &bob, &id, 1).await;
     r.assert(StatusCode::OK);
-    let got = r.instances("mining.pickaxe");
+    let got = r.instances("combat.copper_sword");
     assert_eq!(got.len(), 1);
-    app.send(
-        Method::PATCH,
-        &format!("/v1/equipment/{}", got[0]),
-        Some(json!({ "enabled": true })),
-        &bob,
+    app.post(
+        &format!("/v1/equipment/{}/equip", got[0]),
+        json!({}),
+        Some(&bob),
     )
     .await
     .assert(StatusCode::OK);
+}
+
+/// Only combat equipment is for sale (D64): tools and stations are refused.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn tools_and_stations_cant_be_listed(pool: db::PgPool) {
+    let app = TestApp::new(pool);
+    let (alice, alice_id) = trader(&app, "alice", 0, 0).await;
+    for key in ["mining.pickaxe", "mining.furnace"] {
+        let id = app.craft_ready(&alice, alice_id, key).await;
+        app.post(
+            "/v1/market/listings",
+            json!({ "instance": id, "unit_price": 200 }),
+            Some(&alice),
+        )
+        .await
+        .assert_problem(StatusCode::CONFLICT, "untradable");
+        assert_eq!(app.state(&alice).await.instances(key), vec![id]);
+    }
 }
 
 #[sqlx::test(migrator = "MIGRATOR")]

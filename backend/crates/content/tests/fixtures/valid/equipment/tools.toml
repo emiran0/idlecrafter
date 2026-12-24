@@ -9,6 +9,7 @@ tiers = [{ tier = 1 }]
 key = "mining.pickaxe"
 name = "Pickaxe"
 kind = "tool"
+untradable = true
 category = "mining"
 tiers = [
   { tier = 1, craft = { inputs = { "mining.stone" = 10 }, seconds = 1 } },

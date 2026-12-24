@@ -13,7 +13,15 @@ public protocol StateService: Sendable {
 /// Items producers made between two syncs; `id` goes up with each batch.
 public struct ProductionBatch: Sendable, Equatable {
     public let id: Int
-    public let gained: [String: Int64]
+    /// Producer instance → item → quantity.
+    public let made: [Int64: [String: Int64]]
+
+    /// What these producers made together, the most first.
+    public func gained(by pieces: Set<Int64>) -> [(key: String, qty: Int64)] {
+        var sum: [String: Int64] = [:]
+        for p in pieces { sum.merge(made[p] ?? [:], uniquingKeysWith: +) }
+        return sum.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map { (key: $0.key, qty: $0.value) }
+    }
 }
 
 /// The latest settled state and what just happened (IOS §5). Every feature reads it; every
@@ -31,7 +39,7 @@ public final class GameStore {
     public private(set) var syncError: AppError?
     public private(set) var isSyncing = false
     /// What the latest sync brought in from producers, for the "+n" pops.
-    public private(set) var production = ProductionBatch(id: 0, gained: [:])
+    public private(set) var production = ProductionBatch(id: 0, made: [:])
 
     @ObservationIgnored private let service: any StateService
     @ObservationIgnored private var seen: [Int64] = []
@@ -53,8 +61,9 @@ public final class GameStore {
     /// our own requests' events over the socket, and those need no second fetch. They expire
     /// after `echoWindow`, so a later, identical batch from elsewhere is never mistaken for one.
     @ObservationIgnored private var appliedBatches: [(at: Date, events: [JSONValue])] = []
-    /// Tells which enabled producers can't produce (storage full), so they don't drive syncs.
-    @ObservationIgnored private var producerIsFull: @MainActor (InstanceView, PlayerSnapshot) -> Bool = { _, _ in false }
+    /// Tells which enabled producers can't produce (storage full, nothing to use), so they don't
+    /// drive syncs.
+    @ObservationIgnored private var producerIsStuck: @MainActor (InstanceView, PlayerSnapshot) -> Bool = { _, _ in false }
     /// After a failed sync, wait at least this long before the next automatic one.
     public static let retryDelay: TimeInterval = 15
     public static let echoWindow: TimeInterval = 10
@@ -76,9 +85,9 @@ public final class GameStore {
         self.service = service
     }
 
-    /// Producers at their storage cap (the app passes a content check, display-only).
-    public func setProducerIsFull(_ full: @escaping @MainActor (InstanceView, PlayerSnapshot) -> Bool) {
-        producerIsFull = full
+    /// Producers that can't make anything now (the app passes a content check, display-only).
+    public func setProducerIsStuck(_ stuck: @escaping @MainActor (InstanceView, PlayerSnapshot) -> Bool) {
+        producerIsStuck = stuck
     }
 
     /// Display names for event lines (the app passes `ContentStore.name`).
@@ -175,7 +184,7 @@ public final class GameStore {
                 max(max(due.timeIntervalSince(serverNow), 0) + Self.margin, gap - sinceLast)
             }
             if let d = snap.nextDeadline { delays.append(wait(until: d, gap: Self.syncGap)) }
-            if productionWatchers > 0, let d = snap.nextProductionChange(skipping: { producerIsFull($0, snap) }) {
+            if productionWatchers > 0, let d = snap.nextProductionChange(skipping: { producerIsStuck($0, snap) }) {
                 delays.append(wait(until: d, gap: Self.productionFloor - Self.floorSlack))
             }
         }
@@ -233,9 +242,11 @@ public final class GameStore {
         guard !events.isEmpty else { return }
         let lines = GameEvent.lines(events, name: namer)
         recent = Array((lines + recent).prefix(Self.recentLimit))
-        let gained = events.filter { $0.type == "item_produced" }
-            .reduce(into: [String: Int64]()) { sum, e in sum[e.string("item") ?? "", default: 0] += e.int("qty") }
-        if !gained.isEmpty { production = ProductionBatch(id: production.id + 1, gained: gained) }
+        let made = events.filter { $0.type == "item_produced" }
+            .reduce(into: [Int64: [String: Int64]]()) { sum, e in
+                sum[e.int("instance"), default: [:]][e.string("item") ?? "", default: 0] += e.int("qty")
+            }
+        if !made.isEmpty { production = ProductionBatch(id: production.id + 1, made: made) }
         for l in listeners { l(events) }
     }
 
@@ -279,20 +290,8 @@ private struct HearsSkill: ViewModifier {
     }
 }
 
-/// "+n" rising off an item when producers made some.
-private struct ProducedPop: ViewModifier {
-    let item: String
-    @Environment(GameStore.self) private var store
-
-    func body(content: Content) -> some View {
-        content.gainPop(store.production.gained[item] ?? 0, trigger: store.production.id)
-    }
-}
-
 extension View {
-    public func producedPop(_ item: String) -> some View { modifier(ProducedPop(item: item)) }
-
-    /// Marks a skill's page: what it makes is heard while the page is on screen.
+    /// Marks a skill's page: what its stations make is heard while the page is on screen.
     public func hearsSkill(_ category: String) -> some View { modifier(HearsSkill(category: category)) }
 
     public func watchesProduction() -> some View {

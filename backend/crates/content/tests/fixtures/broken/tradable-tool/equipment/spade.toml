@@ -1,0 +1,6 @@
+[[equipment]]
+key = "mining.spade"
+name = "Spade"
+kind = "tool"
+category = "mining"
+tiers = [{ tier = 1, craft = { inputs = { "mining.stone" = 1 }, seconds = 1 } }]

@@ -416,12 +416,18 @@ async fn reversing_an_instance_trade_moves_it_back(pool: db::PgPool) {
     let app = TestApp::new(pool);
     let (alice, alice_id) = trader(&app, "alice", 0, 0).await;
     let (bob, _) = trader(&app, "bob", 1_000, 0).await;
-    let pick = app.craft_ready(&alice, alice_id, "mining.pickaxe").await;
-    let before = app.state(&alice).await.instances("mining.pickaxe").len();
+    let sword = app
+        .craft_ready(&alice, alice_id, "combat.copper_sword")
+        .await;
+    let before = app
+        .state(&alice)
+        .await
+        .instances("combat.copper_sword")
+        .len();
     let r = app
         .post(
             "/v1/market/listings",
-            json!({ "instance": pick, "unit_price": 200 }),
+            json!({ "instance": sword, "unit_price": 200 }),
             Some(&alice),
         )
         .await;
@@ -436,16 +442,15 @@ async fn reversing_an_instance_trade_moves_it_back(pool: db::PgPool) {
         .await;
     r.assert(StatusCode::OK);
     let trade_id: uuid::Uuid = r.body["trade"]["id"].as_str().unwrap().parse().unwrap();
-    let bobs = r.instances("mining.pickaxe");
+    let bobs = r.instances("combat.copper_sword");
     assert_eq!(bobs.len(), 1);
     app.state(&alice).await;
 
-    // Equipped or enabled, it can't be taken back.
-    app.send(
-        Method::PATCH,
-        &format!("/v1/equipment/{}", bobs[0]),
-        Some(json!({ "enabled": true })),
-        &bob,
+    // Equipped, it can't be taken back.
+    app.post(
+        &format!("/v1/equipment/{}/equip", bobs[0]),
+        json!({}),
+        Some(&bob),
     )
     .await
     .assert(StatusCode::OK);
@@ -456,11 +461,10 @@ async fn reversing_an_instance_trade_moves_it_back(pool: db::PgPool) {
             .code,
         "instance_in_use"
     );
-    app.send(
-        Method::PATCH,
-        &format!("/v1/equipment/{}", bobs[0]),
-        Some(json!({ "enabled": false })),
-        &bob,
+    app.post(
+        &format!("/v1/equipment/{}/unequip", bobs[0]),
+        json!({}),
+        Some(&bob),
     )
     .await
     .assert(StatusCode::OK);
@@ -468,15 +472,15 @@ async fn reversing_an_instance_trade_moves_it_back(pool: db::PgPool) {
         .await
         .unwrap();
     let b = app.state(&bob).await;
-    assert_eq!(b.instances("mining.pickaxe"), Vec::<u64>::new());
+    assert_eq!(b.instances("combat.copper_sword"), Vec::<u64>::new());
     assert_eq!(b.gold(), 1_000);
     let a = app.state(&alice).await;
-    assert_eq!(a.instances("mining.pickaxe").len(), before);
+    assert_eq!(a.instances("combat.copper_sword").len(), before);
     assert_eq!(a.gold(), 0);
     let snap: InstanceSnapshot =
         serde_json::from_value(trade(&app.state, trade_id).await.unwrap().instance.unwrap())
             .unwrap();
-    assert_eq!(snap.equipment, key("mining.pickaxe"));
+    assert_eq!(snap.equipment, key("combat.copper_sword"));
 }
 
 #[sqlx::test(migrator = "MIGRATOR")]

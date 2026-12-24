@@ -29,7 +29,7 @@ public final class AchievementsModel {
             achievements = try await service.list()
             error = nil
         } catch {
-            self.error = AppError(error).message
+            self.error = AppError(error).shown ?? self.error
         }
     }
 
@@ -78,7 +78,7 @@ public struct AchievementsView: View {
             }
         }
         .task { await model.load() }
-        .refreshable { await model.load() }
+        .pullToRefresh { await model.load() }
         .onChange(of: store.snapshot?.achievementTiers) { _, _ in Task { await model.load() } }
     }
 }

@@ -27,6 +27,7 @@ enum AppSheet: Identifiable {
     case quests
     case inventory
     case profile
+    case item(String)
     case info(String)
     case verifyEmail(VerifyEmailModel)
 
@@ -35,9 +36,14 @@ enum AppSheet: Identifiable {
         case .quests: "quests"
         case .inventory: "inventory"
         case .profile: "profile"
+        case .item(let k): "item.\(k)"
         case .info(let k): "info.\(k)"
         case .verifyEmail: "verify"
         }
+    }
+
+    var detents: Set<PresentationDetent> {
+        if case .item = self { [.medium, .large] } else { [.large] }
     }
 }
 
@@ -74,9 +80,9 @@ struct MainTabView: View {
                             }),
                         toolbar: AnyView(profileButton))
                 }
-                tabContent(.skills) { SkillsView(runner: app.runner, requested: $requestedSkill) }
+                tabContent(.skills) { SkillsView(runner: app.runner, requested: $requestedSkill) { sheet = .item($0) } }
                 tabContent(.combat) { CombatView(model: app.combat) }
-                tabContent(.market) { MarketView(model: app.market, onVerifyEmail: openVerify) }
+                tabContent(.market) { MarketView(model: app.market, myUserID: app.userID, onVerifyEmail: openVerify) }
                 tabContent(.social) { SocialView(app: app, onVerifyEmail: openVerify) }
             }
             // Home shows the quest itself, and a replay deserves the whole screen.
@@ -109,7 +115,7 @@ struct MainTabView: View {
         .overlay(alignment: .top) { plaque }
         .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.35), value: shownMoment)
         .sheet(item: $sheet, onDismiss: sheetDismissed) { s in
-            sheetView(s).gameSheet()
+            sheetView(s).gameSheet(s.detents)
         }
         .task { await offerVerificationOnce() }
     }
@@ -181,6 +187,8 @@ struct MainTabView: View {
                     encyclopedia: AnyView(EncyclopediaView()),
                     inventory: AnyView(inventory(onDone: nil))),
                 privacyPolicy: app.privacyPolicy)
+        case .item(let key):
+            ItemSheet(key: key, runner: app.runner, routes: inventoryRoutes)
         case .info(let key):
             EncyclopediaEntryView(key: key)
         case .verifyEmail(let model):
@@ -189,16 +197,17 @@ struct MainTabView: View {
     }
 
     private func inventory(onDone: (() -> Void)?) -> some View {
-        InventoryView(
-            runner: app.runner,
-            routes: InventoryRoutes(
-                listOnMarket: { item, instance in
-                    nextDraft = ListingDraft(item: item, instance: instance)
-                    tab = .market
-                    sheet = nil
-                },
-                showInfo: { key in replaceSheet(with: .info(key)) }),
-            onDone: onDone)
+        InventoryView(runner: app.runner, routes: inventoryRoutes, onDone: onDone)
+    }
+
+    private var inventoryRoutes: InventoryRoutes {
+        InventoryRoutes(
+            listOnMarket: { item, instance in
+                nextDraft = ListingDraft(item: item, instance: instance)
+                tab = .market
+                sheet = nil
+            },
+            showInfo: { key in replaceSheet(with: .info(key)) })
     }
 
     private func openVerify() {

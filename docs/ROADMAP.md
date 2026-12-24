@@ -15,7 +15,7 @@ What is shipped, what v1 still needs, and what waits. One feature per branch and
 | 11–12 | Hardening, `admin-cli`, load test, self-hosted deploy with backups |
 | 13–14 | Workshop look, pixel art, sound; Sign in with Apple |
 
-Merged since v0.14.0 and not released yet: the 12-month limit on the action history (D61).
+Since v0.14.0 and not released yet: the 12-month limit on the action history (D61); fixes and UI changes from testing (D63–D66).
 
 ## Next: v1
 

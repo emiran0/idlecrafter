@@ -278,7 +278,7 @@ The Rust structs in `backend/crates/content/src/schema.rs` are the exact schema;
 | `items/` | `xp`, `tags`, `untradable` | Tags are snake_case. Special tags: `quest_material` (must be untradable, gold 0), `meal` (needs a `restore_energy` consumable). Other tags pick the placeholder icon (`ore`, `bar`, `gem`, `rock`, `log`, `tree`, `seed`, `crop`, `fish`, `meal`, `potion`, `fuel`, `meat`, `pelt`) |
 | `equipment/` | `category` | Required, except for `core.*` |
 | | `slot` | Weapons and armour only, from `config.equipment_slots` |
-| | `max_instances` (default 1), `untradable` | |
+| | `max_instances` (default 1), `untradable` | Tools and stations must be `untradable = true` (D64) |
 | | `tiers[].level_req` (default 1), `craft = { inputs, gold?, seconds }` (absent = not craftable), `stats`, `queue_slots` | Tiers are listed 1, 2, 3…; `queue_slots` is required on stations and only allowed there |
 | `producers/` | `outputs[].inputs` | Consumed per successful roll |
 | `recipes/` | `min_station_tier` (default 1), `level_req` | |
@@ -317,7 +317,7 @@ The directory is `--dir`, else `$CONTENT_DIR`, else `./content`. Output lines lo
 | `unreachable-input` | An input, upgrade material or quest item that nothing reachable produces, or a recipe whose station can't be obtained at `min_station_tier`. Reachability is a fixpoint from the starting kit, tracked per equipment tier: producers count only at their own tier, quest rewards only from reachable non-deprecated quests, loot only from biomes whose unlock quest is reachable |
 | `quest-cycle` | A loop through `unlock.quests` / `unlock.any_of` |
 | `quest-unreachable` | A quest whose unlock can never be met (no chain of claimable quests leads to it) |
-| `untradable` | A tradable or gold-valued quest material, a gold-valued untradable item, or `sell_items` on an untradable item (D15) |
+| `untradable` | A tradable or gold-valued quest material, a gold-valued untradable item, or `sell_items` on an untradable item (D15); a tradable tool or station (D64) |
 | `meal-without-energy` | A `meal` item without a `restore_energy` consumable (D18) |
 | `achievement` | Unknown stat, missing category, or tiers that aren't strictly increasing with xp > 0 (D19) |
 | `deprecated-produced` | Anything still produces a deprecated item (§6) |

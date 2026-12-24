@@ -97,13 +97,13 @@ final class AppDependencies {
 
         content.loadCached()
         store.setNamer { [content] key in content.name(key) }
-        // A producer whose every output is at its storage cap can't change anything (display
-        // only; the server decides).
-        store.setProducerIsFull { [content] inst, snap in
-            guard let def = content.producer(equipment: inst.key, tier: Int(inst.tier)),
-                  let cap = def.storageCap, !def.outputs.isEmpty
-            else { return false }
-            return def.outputs.allSatisfy { snap.qty($0.item) >= cap }
+        // A producer that can't make anything can't change anything (display only; the server
+        // decides).
+        store.setProducerIsStuck { [content] inst, snap in
+            switch Producers.status(inst, snapshot: snap, content: content, now: snap.serverNow()) {
+            case .full, .missing: true
+            case .beingCrafted, .off, .working: false
+            }
         }
         store.onEvents { [weak self] events in self?.gameEvents(events) }
         authModel = makeAuthModel()
@@ -239,7 +239,7 @@ final class AppDependencies {
             Task { await friends.load() }
         }
         if events.contains(where: \.isMarketNote) {
-            Task { await market.loadMine() }
+            Task { await market.changedElsewhere() }
         }
         if events.contains(where: { $0.type == "rank_changed" || $0.type == "level_up" }) {
             Task { await leaderboard.rankChanged() }
@@ -251,7 +251,7 @@ final class AppDependencies {
         moments = Array((moments + events.compactMap { Moment($0, content: content) }).prefix(4))
         let cue = Self.cue(for: events) { [store, content] e in
             guard let open = store.openSkill,
-                  let inst = store.snapshot?.instance(e.int(e.type == "item_crafted" ? "station" : "instance"))
+                  let inst = store.snapshot?.instance(e.int("station"))
             else { return false }
             return content.skillOf(equipment: inst.key, tier: Int(inst.tier)) == open
         }
@@ -263,14 +263,13 @@ final class AppDependencies {
     }
 
     /// The one sound for a batch of events, the most telling first. Plaques, crafting and
-    /// battles play their own. `hears`: whether an item made by this event's producer or station
-    /// is heard (only on its skill's page, DESIGN_UI §7).
+    /// battles play their own. `hears`: whether an item made by this event's station is
+    /// heard (only on its skill's page, DESIGN_UI §7). Producers are silent (D65).
     static func cue(for events: [GameEvent], hears: (GameEvent) -> Bool) -> Feedback.Cue? {
-        let making: Set = ["item_produced", "item_crafted"]
-        let types = Set(events.filter { !making.contains($0.type) || hears($0) }.map(\.type))
+        let types = Set(events.filter { $0.type != "item_crafted" || hears($0) }.map(\.type))
         let order: [(String, Feedback.Cue)] = [
             ("quest_completed", .claim), ("equipment_upgraded", .upgrade), ("item_sold", .coin),
-            ("market_sold", .coin), ("item_crafted", .hammer), ("item_produced", .produce),
+            ("market_sold", .coin), ("item_crafted", .hammer),
         ]
         return order.first { types.contains($0.0) }?.1
     }

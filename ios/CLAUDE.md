@@ -11,6 +11,7 @@ Read first: `../docs/IOS.md`, `../docs/DESIGN_UI.md`. For auth or token code, al
 - Screens are built from `DesignSystem` (`GameScreen`, `.panel()`, `.buttonStyle(.game())`, `Palette`, `Font.game`), never from `List`, `Form`, glass or capsules (DESIGN_UI §1, §5).
 - Sounds and haptics only through `Feedback.shared.play(_:)`, and only when something really happened. Looping decoration uses `.decorativeLoop` so it stops when it should.
 - Tokens only in Keychain. No `print`. Use `Logger` with privacy annotations.
+- Pull to refresh with `.pullToRefresh`, refused writes with `.showsErrors(of:)` (IOS §4).
 - No polling timers for server state. Use `TimelineView` for local progress, and sync on foreground, mutations and WS events, when a visible timer ends, and (Home/Skills only, `.watchesProduction()`) when production can next have moved, at most about every 5 s for all producers together (IOS §5, D49, D60). A timer that reaches zero redraws through `TurnoverSchedule`.
 - Paid Apple account (D59). The only capability in use is Sign in with Apple; don't add Push, App Attest or iCloud entitlements before the feature needs them.
 - Every new user-facing string goes in the String Catalog (build, then `scripts/sync-strings.py`). Every control gets an accessibility label.

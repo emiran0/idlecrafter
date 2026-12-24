@@ -47,6 +47,33 @@ struct CombatModelTests {
         #expect(report.monsterMaxHP == 9)
     }
 
+    /// Reloading the list after every fight is what ran players into the request limit.
+    @Test func aFightAloneDoesntReloadTheBiomes() {
+        var state = StateFixture.state()
+        let before = CombatModel.Conditions(PlayerSnapshot(state))
+        state.energy -= 5
+        state.gold += 3
+        #expect(CombatModel.Conditions(PlayerSnapshot(state)) == before)
+        state.quests.claimed.append("main.new")
+        #expect(CombatModel.Conditions(PlayerSnapshot(state)) != before)
+        #expect(CombatModel.Conditions(nil) == nil)
+    }
+
+    @Test func fightCostComesFromTheList() async {
+        let model = CombatModel(service: StubCombat(), runner: ActionRunner(store: GameStore(service: FixedStateService()), actions: RecordingActions()))
+        #expect(model.energyCost(biome: "forest", difficulty: "hard") == nil)
+        await model.load()
+        #expect(model.energyCost(biome: "forest", difficulty: "hard") == 8)
+    }
+
+    @Test func aRefusedFightStaysOutOfTheLoadout() async {
+        let tired = RecordingActions(failure: .server(code: "not_enough_energy", status: 409, detail: nil))
+        let model = CombatModel(service: StubCombat(), runner: ActionRunner(store: GameStore(service: FixedStateService()), actions: tired))
+        _ = await model.fight(biome: "forest", difficulty: "normal")
+        #expect(model.runner.error != nil)
+        #expect(model.gear.error == nil)
+    }
+
     @Test func fightUsesTheRunnerAndReloadsBiomes() async {
         let actions = RecordingActions(response: StateFixture.response())
         let model = CombatModel(service: StubCombat(), runner: ActionRunner(store: GameStore(service: FixedStateService()), actions: actions))

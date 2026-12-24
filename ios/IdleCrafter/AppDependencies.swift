@@ -255,7 +255,7 @@ final class AppDependencies {
             else { return false }
             return content.skillOf(equipment: inst.key, tier: Int(inst.tier)) == open
         }
-        if !combat.isReplaying, let cue { Feedback.shared.play(cue) }
+        if !combat.isReplaying, let cue { Feedback.shared.play(cue, audible: Self.isAudible(cue)) }
     }
 
     func dismiss(_ m: Moment) {
@@ -264,7 +264,7 @@ final class AppDependencies {
 
     /// The one sound for a batch of events, the most telling first. Plaques, crafting and
     /// battles play their own. `hears`: whether an item made by this event's station is
-    /// heard (only on its skill's page, DESIGN_UI §7). Producers are silent (D65).
+    /// felt (only on its skill's page, DESIGN_UI §7). Producers give no cue (D65).
     static func cue(for events: [GameEvent], hears: (GameEvent) -> Bool) -> Feedback.Cue? {
         let types = Set(events.filter { $0.type != "item_crafted" || hears($0) }.map(\.type))
         let order: [(String, Feedback.Cue)] = [
@@ -273,6 +273,10 @@ final class AppDependencies {
         ]
         return order.first { types.contains($0.0) }?.1
     }
+
+    /// A station's finished items are felt, not heard: they arrive every few seconds, together
+    /// with what the producers made.
+    static func isAudible(_ cue: Feedback.Cue) -> Bool { cue != .hammer }
 }
 
 /// Something worth a plaque.

@@ -686,8 +686,8 @@ impl V<'_> {
                         format!("output `{}` has qty 0", o.item),
                     );
                 }
-                self.qty_map(f, k, "output input", &o.inputs);
             }
+            self.qty_map(f, k, "input", &p.inputs);
         }
     }
 
@@ -1331,12 +1331,8 @@ impl V<'_> {
                 }
             }
             for p in &c.producers {
-                if equip.contains(&(&p.equipment, p.tier)) {
-                    for o in &p.outputs {
-                        if has_all(&items, &o.inputs) {
-                            items.insert(&o.item);
-                        }
-                    }
+                if equip.contains(&(&p.equipment, p.tier)) && has_all(&items, &p.inputs) {
+                    items.extend(p.outputs.iter().map(|o| &o.item));
                 }
             }
             for r in c.recipes.values() {
@@ -1409,9 +1405,7 @@ impl V<'_> {
             }
         }
         for p in &c.producers {
-            for o in &p.outputs {
-                need(&p.file, p.equipment.as_str(), &o.inputs, &items);
-            }
+            need(&p.file, p.equipment.as_str(), &p.inputs, &items);
         }
         for (key, t) in &c.upgrade_tables {
             let mats: QtyMap = t

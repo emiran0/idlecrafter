@@ -16,7 +16,7 @@ use crate::modifiers::{Ctx, factor};
 use crate::num;
 use crate::progression::grant_xp;
 use crate::rng::GameRng;
-use crate::rules::{ModifierStat, Rules};
+use crate::rules::{Equipment, ModifierStat, ProducerOutput, Rules};
 use crate::state::{ActiveEffect, PlayerState, ProducerClock};
 use crate::types::{InstanceId, QtyMap, Quantity, Timestamp};
 
@@ -173,26 +173,22 @@ fn tick(state: &mut PlayerState, rules: &Rules, id: InstanceId, t: Timestamp, to
         return;
     };
 
-    if t >= ready_at {
+    // A roll without its inputs, or with no room for anything it makes, doesn't happen: it
+    // costs nothing and finds nothing.
+    let room = producer.outputs.iter().any(|o| {
+        producer
+            .storage_cap
+            .is_none_or(|cap| state.qty(&o.item) < cap)
+    });
+    if t >= ready_at && room && state.take_items(&producer.inputs).is_ok() {
+        for (k, q) in &producer.inputs {
+            let e = totals.consumed.entry(k.clone()).or_default();
+            *e = e.saturating_add(*q);
+        }
         let mut rng = GameRng::new(slot_seed, clock.tick_index);
         for out in &producer.outputs {
-            let item_cat = rules.items.get(&out.item).map(|i| &i.category);
-            let ctx = Ctx {
-                categories: [eq.category.as_ref(), item_cat],
-                equipment: Some(&key),
-                item: Some(&out.item),
-                biome: None,
-            };
-            let p = out.chance
-                * factor(
-                    rules,
-                    &state.effects,
-                    ModifierStat::ProductionChance,
-                    &ctx,
-                    t,
-                );
-            // Always draw, so one output's inputs never shift another output's roll.
-            if !rng.chance(p) || !state.has_items(&out.inputs) {
+            let p = output_chance(rules, &state.effects, &key, eq, out, t);
+            if !rng.chance(p) {
                 continue;
             }
             let have = state.qty(&out.item);
@@ -202,15 +198,6 @@ fn tick(state: &mut PlayerState, rules: &Rules, id: InstanceId, t: Timestamp, to
             };
             if qty == 0 || state.add_item(&out.item, qty).is_err() {
                 continue;
-            }
-            if state.take_items(&out.inputs).is_err() {
-                // Unreachable: checked above. Undo to keep the ledger exact.
-                let _ = state.remove_item(&out.item, qty);
-                continue;
-            }
-            for (k, q) in &out.inputs {
-                let e = totals.consumed.entry(k.clone()).or_default();
-                *e = e.saturating_add(*q);
             }
             let e = totals.produced.entry((id, out.item.clone())).or_default();
             *e = e.saturating_add(qty);
@@ -245,6 +232,63 @@ pub fn roll_seconds(
     };
     let speed = factor(rules, effects, ModifierStat::TickSpeed, &ctx, t);
     Some(tick_duration(producer.tick_seconds, speed))
+}
+
+/// Chance that a roll at `t` makes this output, boosts included (1 or more: always).
+fn output_chance(
+    rules: &Rules,
+    effects: &[ActiveEffect],
+    key: &ContentKey,
+    eq: &Equipment,
+    out: &ProducerOutput,
+    t: Timestamp,
+) -> f64 {
+    let ctx = Ctx {
+        categories: [
+            eq.category.as_ref(),
+            rules.items.get(&out.item).map(|i| &i.category),
+        ],
+        equipment: Some(key),
+        item: Some(&out.item),
+        biome: None,
+    };
+    out.chance * factor(rules, effects, ModifierStat::ProductionChance, &ctx, t)
+}
+
+/// What a producer uses and makes per minute.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Rates {
+    pub uses: BTreeMap<ContentKey, f64>,
+    /// The average, as rolls are random.
+    pub makes: BTreeMap<ContentKey, f64>,
+}
+
+/// A producer's rates while nothing holds it back, boosts at `t` included. Empty when the
+/// equipment produces nothing at this tier.
+pub fn rates(
+    rules: &Rules,
+    effects: &[ActiveEffect],
+    key: &ContentKey,
+    tier: u32,
+    t: Timestamp,
+) -> Rates {
+    let mut r = Rates::default();
+    let (Some(producer), Some(eq), Some(seconds)) = (
+        rules.producers.get(&(key.clone(), tier)),
+        rules.equipment.get(key),
+        roll_seconds(rules, effects, key, tier, t),
+    ) else {
+        return r;
+    };
+    let rolls = 60.0 / num::f(seconds);
+    for (item, qty) in &producer.inputs {
+        r.uses.insert(item.clone(), num::f(*qty) * rolls);
+    }
+    for out in &producer.outputs {
+        let p = output_chance(rules, effects, key, eq, out, t).clamp(0.0, 1.0);
+        *r.makes.entry(out.item.clone()).or_default() += p * num::f(out.qty) * rolls;
+    }
+    r
 }
 
 /// `tick_seconds / speed`, rounded up, at least 1 s. A speed of 0 stops nothing: it falls back
@@ -450,17 +494,41 @@ mod tests {
     }
 
     #[test]
+    fn every_roll_costs_its_inputs() {
+        let mut r = rules();
+        let hands = k("hands");
+        assert!(rates(&r, &[], &hands, 1, ts(0)).uses.is_empty());
+        assert_eq!(rates(&r, &[], &k("nothing"), 1, ts(0)), Rates::default());
+        let p = r.producers.get_mut(&(hands.clone(), 1)).unwrap();
+        p.outputs[0].chance = 0.0;
+        p.inputs = [(k("bar"), 2)].into_iter().collect();
+        let mut s = PlayerState::new(&r, 1, ts(0)).unwrap();
+        s.add_item(&k("bar"), 7).unwrap();
+        let ore = s.qty(&k("ore"));
+        // One roll every 10 s: two find nothing and still cost 2 each.
+        settle(&mut s, &r, ts(20));
+        assert_eq!((s.qty(&k("bar")), s.qty(&k("ore"))), (3, ore));
+        assert!((rates(&r, &[], &hands, 1, ts(0)).uses[&k("bar")] - 12.0).abs() < 1e-9);
+        // Without enough for a roll nothing is rolled, even a sure find.
+        r.producers.get_mut(&(hands.clone(), 1)).unwrap().outputs[0].chance = 1.0;
+        settle(&mut s, &r, ts(60));
+        assert_eq!((s.qty(&k("bar")), s.qty(&k("ore"))), (1, ore + 1));
+        assert!((rates(&r, &[], &hands, 1, ts(0)).makes[&k("ore")] - 6.0).abs() < 1e-9);
+        // With no room for anything it makes, a roll costs nothing.
+        s.add_item(&k("bar"), 9).unwrap();
+        r.producers.get_mut(&(hands, 1)).unwrap().storage_cap = Some(ore + 1);
+        settle(&mut s, &r, ts(100));
+        assert_eq!((s.qty(&k("bar")), s.qty(&k("ore"))), (10, ore + 1));
+    }
+
+    #[test]
     fn storage_cap_inputs_and_modifiers() {
         let mut r = rules();
         let p = r.producers.get_mut(&(k("hands"), 1)).unwrap();
         p.storage_cap = Some(12);
         p.outputs[0].chance = 1.0;
-        p.outputs.push(crate::rules::ProducerOutput {
-            item: k("bar"),
-            chance: 1.0,
-            qty: 1,
-            inputs: [(k("ore"), 3)].into_iter().collect(),
-        });
+        p.outputs[0].qty = 3;
+        p.inputs = [(k("bar"), 1)].into_iter().collect();
         r.modifiers.push(Modifier {
             key: k("ev"),
             target: Target::Equipment(k("hands")),
@@ -471,9 +539,10 @@ mod tests {
             until: ts(1_000_000),
         });
         let mut s = PlayerState::new(&r, 1, ts(0)).unwrap();
+        s.add_item(&k("bar"), 5).unwrap();
         let ev = settle(&mut s, &r, ts(100));
-        // First tick at the base 10 s, then every 5 s → 19 ticks. Ore is capped at 12 while
-        // bars eat 3 ore each.
+        // First tick at the base 10 s, then every 5 s → 19 ticks. The first fills the 10 ore up
+        // to the cap; the rest have no room, so only one bar is used.
         assert_eq!(
             s.equipment
                 .values()
@@ -484,14 +553,9 @@ mod tests {
                 .tick_index,
             19
         );
-        assert!(s.qty(&k("ore")) <= 12);
-        assert!(s.qty(&k("bar")) > 0);
+        assert_eq!((s.qty(&k("ore")), s.qty(&k("bar"))), (12, 4));
         let l = Ledger::of(&ev);
-        assert_eq!(i128::from(s.qty(&k("bar"))), l.items[&k("bar")]);
-        assert_eq!(
-            i128::from(s.qty(&k("ore"))) - 10,
-            l.items.get(&k("ore")).copied().unwrap_or(0)
-        );
+        assert_eq!((l.items[&k("ore")], l.items[&k("bar")]), (2, -1));
     }
 
     #[test]

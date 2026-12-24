@@ -9,7 +9,7 @@ public enum ProducerStatus: Equatable, Sendable {
     case beingCrafted
     case off
     case working
-    /// Switched on, but nothing it makes can be made: this item has run out.
+    /// Switched on, but there is too little of this item for a roll.
     case missing(String)
     /// Switched on, but everything it makes is at its storage limit.
     case full
@@ -57,23 +57,60 @@ public enum Producers {
         guard let def = content.producer(equipment: piece.key, tier: Int(piece.tier)), !def.outputs.isEmpty else { return .working }
         let open = def.outputs.filter { o in def.storageCap.map { snapshot.qty(o.item) < $0 } ?? true }
         if open.isEmpty { return .full }
-        var short: String?
-        for o in open {
-            guard let item = o.inputs.entries.first(where: { snapshot.qty($0.key) < $0.qty })?.key else { return .working }
-            short = short ?? item
-        }
-        return short.map(ProducerStatus.missing) ?? .working
+        return def.inputs.entries.first { snapshot.qty($0.key) < $0.qty }.map { .missing($0.key) } ?? .working
     }
 
-    /// Everything a group's pieces use up, with the most one roll of an output takes.
-    public static func needs(_ group: ProducerGroup, content: ContentStore) -> [(key: String, qty: Int64)] {
-        var most: [String: Int64] = [:]
-        for tier in Set(group.pieces.map { Int($0.tier) }) {
-            for o in content.producer(equipment: group.key, tier: tier)?.outputs ?? [] {
-                for i in o.inputs.entries { most[i.key] = max(most[i.key] ?? 0, i.qty) }
+    /// What some pieces do together every so many seconds.
+    public struct Cycle: Equatable, Sendable, Identifiable {
+        public struct Amount: Equatable, Sendable, Identifiable {
+            public let item: String
+            public let qty: Int64
+            public var id: String { item }
+
+            public init(item: String, qty: Int64) {
+                self.item = item
+                self.qty = qty
             }
         }
-        return most.sorted { $0.key < $1.key }.map { (key: $0.key, qty: $0.value) }
+
+        public let seconds: Int64
+        public let uses: [Amount]
+        /// Made every time; lucky finds aren't told here.
+        public let makes: [Amount]
+        public var id: Int64 { seconds }
+    }
+
+    /// The cycles of the pieces switched on, or of all while none is. Pieces of different speeds
+    /// are told apart, the quickest first.
+    public static func cycles(_ pieces: [InstanceView], content: ContentStore) -> [Cycle] {
+        let on = pieces.filter(\.enabled)
+        var bySpeed: [Int64: [ProducerDef]] = [:]
+        for piece in on.isEmpty ? pieces : on {
+            guard let def = content.producer(equipment: piece.key, tier: Int(piece.tier)) else { continue }
+            // The server's speed counts boosts; it is sent while the piece is on.
+            bySpeed[piece.tickSeconds ?? def.tickSeconds, default: []].append(def)
+        }
+        return bySpeed.sorted { $0.key < $1.key }.map { cycle($0.value, seconds: $0.key) }
+    }
+
+    public static func cycle(_ defs: [ProducerDef], seconds: Int64) -> Cycle {
+        func sum(_ amounts: [(String, Int64)]) -> [Cycle.Amount] {
+            Dictionary(amounts, uniquingKeysWith: +).sorted { $0.key < $1.key }.map { .init(item: $0.key, qty: $0.value) }
+        }
+        let sure = defs.flatMap(\.outputs).filter { $0.chance >= 1 }
+        return Cycle(
+            seconds: seconds,
+            uses: sum(defs.flatMap { $0.inputs.entries.map { ($0.key, $0.qty) } }),
+            makes: sum(sure.map { ($0.item, $0.qty) }))
+    }
+
+    /// What all the player's running producers make and use of an item per minute
+    /// (server-computed, D44), whatever their speeds. `nil` while none of them uses it.
+    public static func balance(_ item: String, snapshot: PlayerSnapshot) -> (makes: Double, uses: Double)? {
+        let on = snapshot.instances.filter(\.enabled)
+        let uses = on.compactMap { $0.usesPerMinute?.additionalProperties[item] }.reduce(0, +)
+        let makes = on.compactMap { $0.makesPerMinute?.additionalProperties[item] }.reduce(0, +)
+        return uses > 0 ? (makes, uses) : nil
     }
 }
 

@@ -156,7 +156,6 @@ public struct ProducerOutput: Sendable, Hashable {
     public let item: String
     public let chance: Double
     public let qty: Int64
-    public let inputs: Amounts
 }
 
 public struct ProducerDef: Sendable, Hashable, Identifiable {
@@ -164,6 +163,8 @@ public struct ProducerDef: Sendable, Hashable, Identifiable {
     public let tier: Int
     public let tickSeconds: Int64
     public let storageCap: Int64?
+    /// What every roll uses up, whatever it finds (D67).
+    public let inputs: Amounts
     public let outputs: [ProducerOutput]
     public var id: String { "\(equipment)@\(tier)" }
 
@@ -172,10 +173,10 @@ public struct ProducerDef: Sendable, Hashable, Identifiable {
         tier = Int(raw.int("tier", 1))
         tickSeconds = raw.int("tick_seconds", 1)
         storageCap = raw["storage_cap"]?.int64Value
+        inputs = Amounts(raw["inputs"])
         outputs = (raw["outputs"]?.arrayValue ?? []).map {
             ProducerOutput(
-                item: $0.string("item") ?? "", chance: $0.double("chance"), qty: $0.int("qty", 1),
-                inputs: Amounts($0["inputs"]))
+                item: $0.string("item") ?? "", chance: $0.double("chance"), qty: $0.int("qty", 1))
         }
     }
 }

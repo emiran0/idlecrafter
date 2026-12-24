@@ -247,6 +247,9 @@ pub struct Producer {
     pub tick_seconds: u32,
     /// Per output item.
     pub storage_cap: Option<u64>,
+    /// What every roll uses up, whatever it finds. Without them the producer waits.
+    #[serde(default)]
+    pub inputs: QtyMap,
     pub outputs: Vec<ProducerOutput>,
 }
 
@@ -256,9 +259,6 @@ pub struct ProducerOutput {
     pub item: ContentKey,
     pub chance: f64,
     pub qty: u64,
-    /// Consumed per successful roll; the output only rolls when the player has them.
-    #[serde(default)]
-    pub inputs: QtyMap,
 }
 
 // ---------------------------------------------------------------------------------------------

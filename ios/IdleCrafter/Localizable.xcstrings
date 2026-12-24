@@ -169,6 +169,9 @@
     "All tiers reached" : {
 
     },
+    "All together" : {
+      "extractionState" : "stale"
+    },
     "Already at the maximum level." : {
 
     },
@@ -424,6 +427,9 @@
     "Equipped" : {
 
     },
+    "Every %@" : {
+
+    },
     "Expanded" : {
 
     },
@@ -648,9 +654,6 @@
     },
     "New quests open as you level up." : {
 
-    },
-    "Next roll" : {
-      "extractionState" : "stale"
     },
     "No achievements" : {
 
@@ -1223,7 +1226,13 @@
 
     },
     "Uses %@" : {
-
+      "extractionState" : "stale"
+    },
+    "Uses %@ %@ a minute" : {
+      "extractionState" : "stale"
+    },
+    "Uses %@ %@ a minute when on" : {
+      "extractionState" : "stale"
     },
     "Value" : {
 
@@ -1384,10 +1393,16 @@
     "Your session ended. Please log in again." : {
 
     },
+    "generating %@" : {
+
+    },
     "of %@ players" : {
 
     },
     "quest “%@”" : {
+
+    },
+    "using %@" : {
 
     },
     "vs" : {

@@ -147,7 +147,8 @@ outputs = [
 equipment = "mining.oil_factory"
 tier = 1
 tick_seconds = 10
-outputs = [ { item = "mining.fuel", chance = 1.0, qty = 1, inputs = { "mining.crude_oil" = 2 } } ]
+inputs = { "mining.crude_oil" = 2 }   # used by every roll, whatever it finds (optional)
+outputs = [ { item = "mining.fuel", chance = 1.0, qty = 1 } ]
 ```
 
 ```toml

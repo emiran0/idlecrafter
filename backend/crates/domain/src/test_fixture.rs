@@ -254,13 +254,13 @@ pub fn rules() -> Rules {
         item: k(item),
         chance,
         qty: q,
-        inputs: QtyMap::new(),
     };
     r.producers.insert(
         (k("hands"), 1),
         Producer {
             tick_seconds: 10,
             storage_cap: None,
+            inputs: QtyMap::new(),
             outputs: vec![out("ore", 0.5, 1)],
         },
     );
@@ -269,6 +269,7 @@ pub fn rules() -> Rules {
         Producer {
             tick_seconds: 5,
             storage_cap: None,
+            inputs: QtyMap::new(),
             outputs: vec![out("ore", 0.8, 1)],
         },
     );
@@ -277,6 +278,7 @@ pub fn rules() -> Rules {
         Producer {
             tick_seconds: 5,
             storage_cap: Some(1_000),
+            inputs: QtyMap::new(),
             outputs: vec![out("ore", 1.0, 2)],
         },
     );

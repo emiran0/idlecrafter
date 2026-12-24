@@ -51,6 +51,13 @@ pub async fn connect(url: &str, max_connections: u32) -> Result<PgPool, Error> {
         .await
 }
 
+/// A read-only transaction in which every query sees the same moment, for answers built from
+/// several queries. Dropping it is enough.
+pub async fn snapshot(pool: &PgPool) -> Result<Transaction<'static, Postgres>, Error> {
+    pool.begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .await
+}
+
 /// Applies pending migrations. Runs at API startup (INFRA: migrations run at startup).
 ///
 /// Migrations the database has but this binary doesn't know are tolerated, so an automatic

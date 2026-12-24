@@ -496,9 +496,7 @@ fn needed_items(rules: &Rules) -> BTreeSet<ContentKey> {
         }
     }
     for p in rules.producers.values() {
-        for o in &p.outputs {
-            n.extend(o.inputs.keys().cloned());
-        }
+        n.extend(p.inputs.keys().cloned());
     }
     for o in rules.quests.values().flat_map(|q| &q.objectives) {
         match o {

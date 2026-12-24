@@ -38,9 +38,7 @@ struct ProducerGroupRow: View {
                         // Already producing: the step now just waits for output.
                         satisfied: group.pieces.contains(where: \.enabled))
                 }
-                ForEach(Producers.needs(group, content: content), id: \.key) { need in
-                    NeedLine(item: need.key, need: need.qty, have: snapshot.qty(need.key))
-                }
+                CycleStrip(group.pieces, content: content, snapshot: snapshot)
                 if let next = group.nextReady(after: now) { CraftCountdown(next, snapshot: snapshot) }
             }
             .panel()
@@ -109,24 +107,98 @@ struct StatusText: View {
     }
 }
 
-/// What a producer uses up, and whether the player has it.
-private struct NeedLine: View {
-    let item: String
-    let need: Int64
-    let have: Int64
+/// What producers do, as a picture: used items → how often → items made every time. What takes
+/// luck is left to the info sheet. Producers of different speeds get a strip each (D67).
+private struct CycleStrip: View {
+    let cycles: [Producers.Cycle]
+    /// Shows the player's stock under each input when given.
+    var snapshot: PlayerSnapshot?
+    var size: CGFloat = 28
     @Environment(ContentStore.self) private var content
 
+    init(_ pieces: [InstanceView], content: ContentStore, snapshot: PlayerSnapshot? = nil, size: CGFloat = 28) {
+        cycles = Producers.cycles(pieces, content: content)
+        self.snapshot = snapshot
+        self.size = size
+    }
+
+    init(_ def: ProducerDef) {
+        cycles = [Producers.cycle([def], seconds: def.tickSeconds)]
+    }
+
     var body: some View {
-        HStack(spacing: 8) {
-            PixelIcon(key: item, size: 22).accessibilityHidden(true)
-            Text("Uses \(content.name(item))").font(.game(.callout))
-            Spacer(minLength: 0)
-            Text("You have \(Format.number(have, compact: true))")
-                .font(.game(.callout))
-                .foregroundStyle(have >= need ? Palette.textSecondary : Palette.warning)
+        ForEach(cycles) { cycle in
+            strip(cycle)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: spoken(cycle)))
         }
-        .panel(.well, padding: 8)
-        .accessibilityElement(children: .combine)
+    }
+
+    private func strip(_ c: Producers.Cycle) -> some View {
+        HStack(spacing: 6) {
+            ForEach(c.uses) { a in
+                VStack(spacing: 2) {
+                    amount(a, sign: "−", tint: Palette.accentLight)
+                    if let snapshot { StockLabel(item: a.item, snapshot: snapshot) }
+                }
+            }
+            if !c.uses.isEmpty { arrow }
+            HStack(spacing: 3) {
+                GlyphIcon(.clock, size: 16)
+                Text(verbatim: Self.time(c.seconds)).font(.digits(.caption)).foregroundStyle(Palette.textPrimary)
+            }
+            .fixedSize()
+            if !c.makes.isEmpty { arrow }
+            ForEach(c.makes) { amount($0, sign: "+", tint: Palette.success) }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var arrow: some View { GlyphIcon(.right, size: 12).opacity(0.7) }
+
+    private func amount(_ a: Producers.Cycle.Amount, sign: String, tint: Color) -> some View {
+        HStack(spacing: 4) {
+            PixelIcon(key: a.item, size: size)
+            Text(verbatim: sign + Format.number(a.qty, compact: true)).font(.digits(.callout)).foregroundStyle(tint)
+        }
+        .fixedSize()
+    }
+
+    /// The strip in words, for VoiceOver.
+    private func spoken(_ c: Producers.Cycle) -> String {
+        func list(_ amounts: [Producers.Cycle.Amount]) -> String {
+            amounts.map { "\(Format.number($0.qty)) \(content.name($0.item))" }.formatted(.list(type: .and))
+        }
+        let every = Duration.seconds(c.seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
+        var parts = [String(localized: "Every \(every)")]
+        if !c.uses.isEmpty { parts.append(String(localized: "using \(list(c.uses))")) }
+        if !c.makes.isEmpty { parts.append(String(localized: "generating \(list(c.makes))")) }
+        if let snapshot {
+            for a in c.uses { parts.append(String(localized: "You have \(Format.number(snapshot.qty(a.item)))")) }
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    private static func time(_ seconds: Int64) -> String {
+        Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow))
+    }
+}
+
+/// The player's stock of an input, with an arrow for where all running producers take it.
+private struct StockLabel: View {
+    let item: String
+    let snapshot: PlayerSnapshot
+
+    var body: some View {
+        let have = snapshot.qty(item)
+        let trend = Producers.balance(item, snapshot: snapshot).map { $0.makes - $0.uses } ?? 0
+        HStack(spacing: 2) {
+            GlyphIcon(.bag, size: 12)
+            Text(verbatim: Format.number(have, compact: true)).font(.digits(.caption2))
+                .foregroundStyle(have > 0 ? Palette.textSecondary : Palette.warning)
+            if trend != 0 { GlyphIcon(trend > 0 ? .up : .down, size: 10) }
+        }
+        .fixedSize()
     }
 }
 
@@ -176,6 +248,7 @@ struct ProducerPiecesSheet: View {
         } content: {
             if let snap = store.snapshot,
                let group = Producers.groups(snap, content: content, category: category).first(where: { $0.key == key }) {
+                CycleStrip(group.pieces, content: content, snapshot: snap).panel(.well)
                 ForEach(Array(group.pieces.enumerated()), id: \.element.id) { i, piece in
                     WhenReady(piece.readyAt, snapshot: snap) { ready in
                         let status = Producers.status(piece, snapshot: snap, content: content, now: snap.serverNow())
@@ -190,13 +263,16 @@ struct ProducerPiecesSheet: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(verbatim: "\(content.name(key)) \(i + 1)").font(Typography.display(16, relativeTo: .headline))
                                     StatusText(status: status)
-                                    Text("Tier \(piece.tier)").font(.game(.caption)).foregroundStyle(Palette.textSecondary)
+                                    if content.equipment(key)?.tiers.count ?? 0 > 1 {
+                                        Text("Tier \(piece.tier)").font(.game(.caption)).foregroundStyle(Palette.textSecondary)
+                                    }
                                 }
                                 .accessibilityElement(children: .combine)
                                 Spacer(minLength: 0)
                                 ProducerLever(pieces: ready ? [piece] : [], name: "\(content.name(key)) \(i + 1)", all: false, runner: runner)
                                     .accessibilityIdentifier("producer.piece.\(piece.id)")
                             }
+                            CycleStrip([piece], content: content, size: 24)
                             CraftCountdown(piece.readyAt, snapshot: snap)
                         }
                         .panel()
@@ -229,6 +305,8 @@ struct ProducerInfoSheet: View {
                 ForEach(tiers, id: \.self) { tier in
                     if let def = content.producer(equipment: key, tier: tier) {
                         GameSection(text: tiers.count > 1 ? Text("Makes at tier \(tier)") : Text("Makes")) {
+                            CycleStrip(def)
+                            Groove()
                             ForEach(def.outputs, id: \.item) { OutputLine(output: $0) }
                             if let cap = def.storageCap {
                                 Groove()
@@ -250,13 +328,7 @@ private struct OutputLine: View {
     var body: some View {
         HStack(spacing: 12) {
             PixelIcon(key: output.item, size: 30).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: content.name(output.item) + (output.qty > 1 ? " ×\(output.qty)" : ""))
-                if !output.inputs.isEmpty {
-                    let uses = output.inputs.entries.map { "\($0.qty) \(content.name($0.key))" }.formatted(.list(type: .and))
-                    Text("Uses \(uses)").font(.game(.caption)).foregroundStyle(Palette.textSecondary)
-                }
-            }
+            Text(verbatim: content.name(output.item) + (output.qty > 1 ? " ×\(output.qty)" : ""))
             Spacer(minLength: 0)
             Text(verbatim: Self.chance(output.chance)).font(.digits(.callout)).foregroundStyle(Palette.energy)
         }

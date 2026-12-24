@@ -45,7 +45,7 @@ public enum EncyclopediaLogic {
         var keys: [String] = []
         keys += content.recipes.filter { $0.inputs[item] > 0 }.map(\.key)
         keys += content.equipment.filter { $0.tiers.contains { $0.craft?.inputs[item] ?? 0 > 0 } }.map(\.key)
-        keys += content.producers.filter { $0.outputs.contains { $0.inputs[item] > 0 } }.map(\.equipment)
+        keys += content.producers.filter { $0.inputs[item] > 0 }.map(\.equipment)
         var seen = Set<String>()
         return keys.filter { seen.insert($0).inserted }
     }
